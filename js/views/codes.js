@@ -806,7 +806,7 @@ function builtInAllHTML() {
   const rest = list.length - shown.length;
   return `<section class="card" data-testid="codes-607-panel">
     <div class="lib-toolbar">
-      <div class="lib-search"><span>${icon('search', 18)}</span><input class="input" id="codeSearch" data-testid="codes-607-search" type="search" placeholder="예: 요약, 화보, NOAH-0016, ㅎㅂ (초성)" value="${esc(ui.q607)}" aria-label="비밀 코드 607건 검색 — 이름·ID·초성"></div>
+      <div class="lib-search"><span>${icon('search', 18)}</span><input class="input" id="codeSearch" data-testid="codes-607-search" type="search" placeholder="예: 요약, ㅎㅂ, NOAH-0016" value="${esc(ui.q607)}" aria-label="비밀 코드 607건 검색 — 이름·ID·초성"></div>
       <div class="row row-wrap">
         <select class="select" id="codeFieldFilter" data-testid="codes-607-field" aria-label="분야 필터" style="width:auto;min-width:110px">${['전체', '일반', '이미지', '대표'].map((f) => `<option value="${f}" ${ui.field607 === f ? 'selected' : ''}>${f === '전체' ? '분야: 전체' : `${f} (${CODES_607_META.fields[f] || 0})`}</option>`).join('')}</select>
         <select class="select" id="codeStatusFilter" data-testid="codes-607-status" aria-label="확인 상태 필터" style="width:auto;min-width:130px"><option value="전체" ${ui.status607 === '전체' ? 'selected' : ''}>확인 상태: 전체</option>${Object.keys(STATUS_CLS607).map((st) => `<option value="${esc(st)}" ${ui.status607 === st ? 'selected' : ''}>${esc(statusShort(st))}</option>`).join('')}</select>
