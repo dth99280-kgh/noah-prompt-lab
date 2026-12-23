@@ -5,10 +5,11 @@
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
 검사 항목:
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
-  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 2.0.0
+  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 2.1.0
   3) 390×844 · 360×800 · 320×568 · 1280×800 가로 넘침 0 (v2.0 Settings 5개 구역·요약·바로가기·위험 구역·좁은 화면 카드 머리 · Esc 최근 토스트 닫기 · 대화상자 포커스 트랩·inert·최상위 모달만 · 대시보드 빠른 이동 모바일 숨김 · 360px 대시보드 줄바꿈(구분점·‘임의 생성 없음’)과 단어 중간 줄바꿈 0)
-  4) Service Worker 버전 일관성(v2.0 수정): 캐시 이름 `noah-prompt-lab-v2.0.0-r2` · 캐시 키 30개(쿼리 ?v= 없음) · index.html의 버전 쿼리 자산(`css/styles.css?v=2.0.0`·`js/app.js?v=2.0.0`)이 로컬과 SHA-256 일치
-  5) 대표 스크린샷 5장 저장 (noah-prompt-lab-v20-live-desktop-settings.png · desktop-settings-danger.png · mobile390-settings.png · mobile390-dashboard.png · mobile360-dashboard.png)
+  4) Service Worker 버전 일관성(v2.0 수정): 캐시 이름 `noah-prompt-lab-v2.1.0-r1` · 캐시 키 30개(쿼리 ?v= 없음) · index.html의 버전 쿼리 자산(`css/styles.css?v=2.1.0`·`js/app.js?v=2.1.0`)이 로컬과 SHA-256 일치
+  5) 대표 스크린샷 6장 저장 (noah-prompt-lab-v21-live-desktop-settings.png · desktop-settings-danger.png · desktop-research-export.png · mobile390-settings.png · mobile390-dashboard.png · mobile360-dashboard.png)
+  6) v2.1: 링크 미리보기 제목·OG(버전 없음) · 실험·리서치 JSON/CSV 내보내기(다운로드 바이트·파일 이름) · 확인 창 role=alertdialog
 """
 import argparse
 import hashlib
@@ -27,7 +28,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 FILES = [
     "index.html", "manifest.webmanifest", "sw.js", "css/styles.css",
     "js/app.js", "js/router.js", "js/appearance.js", "js/constants.js", "js/store.js", "js/ui.js", "js/audit.js", "js/idb.js", "js/diff.js",
-    "js/snapshot-diff.js", "js/research-io.js", "js/shortcuts.js", "js/help.js", "js/data-library66.js",
+    "js/snapshot-diff.js", "js/research-io.js", "js/csv.js", "js/shortcuts.js", "js/help.js", "js/data-library66.js",
     "js/views/dashboard.js", "js/views/studio.js", "js/views/codes.js", "js/views/library.js", "js/views/image.js",
     "js/views/experiment.js", "js/views/research.js", "js/views/history.js", "js/views/settings.js",
     "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
@@ -39,7 +40,7 @@ C_SCORES = [24, 18, 13, 13, 8, 9, 4]   # 89
 
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/2.0", "Cache-Control": "no-cache"})
+    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/2.1", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.status, dict(r.headers), r.read()
 
@@ -189,13 +190,13 @@ def main():
         if status == 200 and not same:
             report["mismatches"].append(f)
 
-    # 1b) v2.0: 라이브 index.html이 참조하는 버전 쿼리 자산(?v=2.0.0)이 최신 파일과 SHA-256 일치하는지
+    # 1b) v2.0: 라이브 index.html이 참조하는 버전 쿼리 자산(?v=2.1.0)이 최신 파일과 SHA-256 일치하는지
     idx_live = bodies.get("index.html", b"").decode("utf-8", "ignore")
-    report["index_versioned_refs"] = {"css": 'href="css/styles.css?v=2.0.0"' in idx_live, "app": 'src="js/app.js?v=2.0.0"' in idx_live}
+    report["index_versioned_refs"] = {"css": 'href="css/styles.css?v=2.1.0"' in idx_live, "app": 'src="js/app.js?v=2.1.0"' in idx_live}
     if not (report["index_versioned_refs"]["css"] and report["index_versioned_refs"]["app"]):
         report["errors"].append(f"index.html 버전 쿼리 자산 누락: {report['index_versioned_refs']}")
     for f in ["css/styles.css", "js/app.js"]:
-        qurl = base + f + "?v=2.0.0"
+        qurl = base + f + "?v=2.1.0"
         try:
             qstatus, qheaders, qbody = fetch(qurl)
         except Exception as e:
@@ -203,11 +204,11 @@ def main():
             continue
         local = (APP_DIR / f).read_bytes()
         qsame = hashlib.sha256(qbody).hexdigest() == hashlib.sha256(local).hexdigest()
-        report["http"][f + "?v=2.0.0"] = {"status": qstatus, "bytes": len(qbody), "same_as_local": qsame}
+        report["http"][f + "?v=2.1.0"] = {"status": qstatus, "bytes": len(qbody), "same_as_local": qsame}
         if qstatus != 200:
-            report["errors"].append(f"HTTP {qstatus}: {f}?v=2.0.0")
+            report["errors"].append(f"HTTP {qstatus}: {f}?v=2.1.0")
         if qstatus == 200 and not qsame:
-            report["mismatches"].append(f + "?v=2.0.0")
+            report["mismatches"].append(f + "?v=2.1.0")
 
     # 2) 브라우저 검증
     with sync_playwright() as p:
@@ -232,8 +233,21 @@ def main():
             report["errors"].append(f"라이브러리 150개 아님: {lib_len}")
         ver = page.evaluate("() => window.NOAH_LAB && window.NOAH_LAB.version")
         report["version"] = ver
-        if ver != "2.0.0":
-            report["errors"].append(f"앱 버전이 2.0.0이 아님: {ver}")
+        if ver != "2.1.0":
+            report["errors"].append(f"앱 버전이 2.1.0이 아님: {ver}")
+        # v2.1 (최우선): 링크 미리보기 고착 수정 — 문서 제목·OG·manifest에 버전이 없다
+        man_live = bodies.get("manifest.webmanifest", b"").decode("utf-8", "ignore")
+        preview = {
+            "title": page.title(),
+            "html_title_clean": "<title>NOAH AI PROMPT LAB</title>" in idx_live,
+            "og_title": 'property="og:title" content="NOAH AI PROMPT LAB"' in idx_live,
+            "og_desc": 'property="og:description"' in idx_live, "og_image": 'property="og:image"' in idx_live, "og_type": 'property="og:type"' in idx_live,
+            "twitter_card": 'name="twitter:card"' in idx_live,
+            "manifest_name_clean": '"name": "NOAH AI PROMPT LAB"' in man_live,
+        }
+        report["link_preview_v21"] = preview
+        if not (preview["title"] == "대시보드 · NOAH AI PROMPT LAB" and all(preview[k] for k in ("html_title_clean", "og_title", "og_desc", "og_image", "og_type", "twitter_card", "manifest_name_clean"))):
+            report["errors"].append(f"링크 미리보기 메타(v2.1) 이상: {preview}")
         routes = ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]
         for r in routes:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
@@ -258,10 +272,10 @@ def main():
             report["sw"] = sw
             if not sw.get("active") or not sw.get("cached"):
                 report["errors"].append(f"Service Worker 캐시 확인 실패: {sw}")
-            if "noah-prompt-lab-v2.0.0-r2" not in sw.get("caches", []):
-                report["errors"].append(f"SW 캐시 이름이 v2.0.0-r2가 아님: {sw.get('caches')}")
-            if not (sw.get("cached") == 30 and sw.get("hasCss") and sw.get("hasApp") and sw.get("queryKeys") == 0 and sw.get("ctrl")):
-                report["errors"].append(f"SW 캐시 키 정규화 이상(?v= 없는 30개) : {sw}")
+            if "noah-prompt-lab-v2.1.0-r1" not in sw.get("caches", []):
+                report["errors"].append(f"SW 캐시 이름이 v2.1.0-r1이 아님: {sw.get('caches')}")
+            if not (sw.get("cached") == 31 and sw.get("hasCss") and sw.get("hasApp") and sw.get("queryKeys") == 0 and sw.get("ctrl")):
+                report["errors"].append(f"SW 캐시 키 정규화 이상(?v= 없는 31개) : {sw}")
         except Exception as e:
             report["sw"] = {"error": str(e)}
             report["errors"].append(f"Service Worker 확인 실패: {e}")
@@ -317,6 +331,23 @@ def main():
         page.wait_for_timeout(350)
         if len(page.evaluate("() => window.NOAH_LAB.getState().experiments")) != exp_before:
             report["errors"].append("되돌리기 후 실험 복원 실패(desktop)")
+
+        # v2.1: Experiment Lab 묶음 내보내기(JSON 봉투 · CSV BOM) 다운로드 확인
+        with page.expect_download(timeout=8000) as dl_info:
+            page.click('[data-testid="exp-export-json"]')
+        dl = dl_info.value
+        jp = shots / "_live_exp.json"; dl.save_as(str(jp)); jraw = jp.read_bytes(); jp.unlink(missing_ok=True)
+        jobj = json.loads(jraw.decode("utf-8"))
+        page.wait_for_timeout(200)
+        with page.expect_download(timeout=8000) as dl_info:
+            page.click('[data-testid="exp-export-csv"]')
+        dl2 = dl_info.value
+        cp = shots / "_live_exp.csv"; dl2.save_as(str(cp)); craw = cp.read_bytes(); cp.unlink(missing_ok=True)
+        exp_export_v21 = {"json_name": dl.suggested_filename, "kind": jobj.get("kind"), "count": jobj.get("count"), "csv_name": dl2.suggested_filename, "bom": craw[:3] == b"\xef\xbb\xbf", "crlf": b"\r\n" in craw}
+        report["exp_export_v21"] = exp_export_v21
+        if not (dl.suggested_filename.startswith("noah-experiments-") and jobj.get("kind") == "experiment-results" and jobj.get("count") == exp_before and dl2.suggested_filename.startswith("noah-experiments-") and exp_export_v21["bom"] and exp_export_v21["crlf"]):
+            report["errors"].append(f"실험 내보내기(v2.1) 이상: {exp_export_v21}")
+        page.wait_for_timeout(250)
 
         # v1.9: Secret Code Lab — 전체 코드 CSV 내보내기(UTF-8 BOM · CRLF · 헤더 · 중화) + 스크린샷 1
         setup_codes_page(page)
@@ -419,6 +450,52 @@ def main():
         page.wait_for_selector('#main [data-view="research"]', timeout=8000)
         report["shortcuts_ok"] = True
 
+        # v2.1: Research Center 등록 → CSV·JSON 내보내기(다운로드 바이트·파일 이름) + 확인 창 alertdialog + 스크린샷
+        wait_toast_gone(page)
+        page.click('[data-testid="research-new"]')
+        page.wait_for_selector("#rsTitle")
+        page.fill("#rsTitle", "LIVE 리서치 내보내기 점검")
+        page.fill("#rsTech", "Identity Lock, Visual Anchoring")
+        page.select_option("#rsVerdict", "도입")
+        page.click('[data-testid="research-save"]')
+        page.wait_for_timeout(350)
+        wait_toast_gone(page)
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"research-export-row\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 300); }")
+        page.wait_for_timeout(300)
+        with page.expect_download(timeout=8000) as dl_info:
+            page.click('[data-testid="research-export-csv"]')
+        dl = dl_info.value
+        rp = shots / "_live_research.csv"; dl.save_as(str(rp)); rraw = rp.read_bytes(); rp.unlink(missing_ok=True)
+        rtext = rraw.decode("utf-8-sig")
+        page.wait_for_timeout(200)
+        with page.expect_download(timeout=8000) as dl_info:
+            page.click('[data-testid="research-export-json"]')
+        dlj = dl_info.value
+        rjp = shots / "_live_research.json"; dlj.save_as(str(rjp)); rjraw = rjp.read_bytes(); rjp.unlink(missing_ok=True)
+        rjobj = json.loads(rjraw.decode("utf-8"))
+        res_export_v21 = {"csv_name": dl.suggested_filename, "bom": rraw[:3] == b"\xef\xbb\xbf", "header": rtext.startswith("title,type,url,source,collectedAt,keyTech,duplicate,verifyLevel,value,cost,verdict,memo\r\n"), "has_row": "LIVE 리서치 내보내기 점검" in rtext, "json_name": dlj.suggested_filename, "kind": rjobj.get("kind"), "count": rjobj.get("count")}
+        report["research_export_v21"] = res_export_v21
+        if not (dl.suggested_filename.startswith("noah-research-") and res_export_v21["bom"] and res_export_v21["header"] and res_export_v21["has_row"] and dlj.suggested_filename.startswith("noah-research-") and rjobj.get("kind") == "research" and rjobj.get("count") == 1):
+            report["errors"].append(f"리서치 내보내기(v2.1) 이상: {res_export_v21}")
+        wait_toast_gone(page)
+        page.evaluate("() => { const el = document.querySelector('[data-testid=\"research-export-row\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 300); }")
+        page.wait_for_timeout(250)
+        shot = shots / "noah-prompt-lab-v21-live-desktop-research-export.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        # 확인 창: role=alertdialog · aria-describedby · 처음 포커스 「취소」 · Esc 취소 후 호출 버튼으로 복귀
+        page.locator("[data-del]").first.click()
+        page.wait_for_selector('.modal[role="alertdialog"]', timeout=5000)
+        page.wait_for_timeout(150)
+        ad = page.evaluate("() => { const m = document.querySelector('.modal'); const d = document.getElementById(m.getAttribute('aria-describedby') || ''); return { role: m.getAttribute('role'), modal: m.getAttribute('aria-modal'), desc: d ? d.innerText.slice(0, 60) : '', active: document.activeElement && document.activeElement.getAttribute('data-act'), inert: document.getElementById('app').hasAttribute('inert') }; }")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(220)
+        ad["closed"] = page.locator('.modal-backdrop').count() == 0
+        ad["back"] = page.evaluate("() => !!(document.activeElement && document.activeElement.closest('[data-del]'))")
+        report["alertdialog_v21"] = ad
+        if not (ad["role"] == "alertdialog" and ad["modal"] == "true" and ad["desc"] and ad["active"] == "cancel" and ad["inert"] and ad["closed"] and ad["back"]):
+            report["errors"].append(f"alertdialog(v2.1) 이상: {ad}")
+        wait_toast_gone(page)
+
         # v2.0: Settings 5개 구역·요약·바로가기·위험 구역 맨 마지막 + 스크린샷 1·2
         page.evaluate("location.hash='#/settings'")
         page.wait_for_selector('#main [data-view="settings"]')
@@ -441,7 +518,7 @@ def main():
         check_a11y(page, report, "settings-v20", 1280)
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
-        shot = shots / "noah-prompt-lab-v20-live-desktop-settings.png"
+        shot = shots / "noah-prompt-lab-v21-live-desktop-settings.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; }")
         page.click('[data-jump="settings-sec-danger"]')
@@ -450,7 +527,7 @@ def main():
         report["settings_jump_v20"] = jr
         if not (jr["id"] == "settings-h-danger" and jr["y"] > 200 and 0 <= jr["top"] < jr["ih"]):
             report["errors"].append(f"Settings 바로가기(위험 구역) 이상: {jr}")
-        shot = shots / "noah-prompt-lab-v20-live-desktop-settings-danger.png"
+        shot = shots / "noah-prompt-lab-v21-live-desktop-settings-danger.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(150)
@@ -569,7 +646,7 @@ def main():
         if not (s390["headH"] <= 46 and s390["h2H"] <= 30 and s390["btnTop"] >= s390["headBottom"] - 2 and s390["btnW"] >= (s390["cardW"] - 40) * 0.9 and s390["btnH"] >= 44):
             report["errors"].append(f"390 Settings 카드 머리 배치 이상: {s390}")
         check_a11y(page, report, "settings-v20", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v20-live-mobile390-settings.png"
+        shot = shots / "noah-prompt-lab-v21-live-mobile390-settings.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # v2.0 (390): Dashboard — 하단 메뉴와 중복되는 ‘빠른 이동’ 숨김 + 스크린샷 4
         page.evaluate("location.hash='#/dashboard'")
@@ -583,7 +660,7 @@ def main():
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
         check_a11y(page, report, "dashboard-v20", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v20-live-mobile390-dashboard.png"
+        shot = shots / "noah-prompt-lab-v21-live-mobile390-dashboard.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # v1.6 (390): Studio 하단 고정 동작 막대 + 복사됨 + Image 17단계 진행/완료 표시
         setup_studio(page)
@@ -695,7 +772,7 @@ def main():
         if not (d360["toks"] == ["초급 60", "· 중급 45", "· 고급 45"] and d360["sepOk"] and d360["imm"] and d360["imm"]["h"] <= 24 and d360["imm"]["right"] <= d360["imm"]["parentRight"] + 1 and d360["quick"] == "none"):
             report["errors"].append(f"360 대시보드 줄바꿈 이상: {d360}")
         check_a11y(page, report, "dashboard-v20", 360, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v20-live-mobile360-dashboard.png"
+        shot = shots / "noah-prompt-lab-v21-live-mobile360-dashboard.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         mid_bad = {}
         for r in ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]:
@@ -715,7 +792,7 @@ def main():
         ctx.close()
         browser.close()
 
-    report["ok"] = not report["errors"] and not report["mismatches"] and not report["overflow"] and len(report["shots"]) == 5
+    report["ok"] = not report["errors"] and not report["mismatches"] and not report["overflow"] and len(report["shots"]) == 6
     pathlib.Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({k: report[k] for k in ["url", "ok", "version", "library_count", "experiments", "sw", "mismatches", "overflow", "errors", "shots"]}, ensure_ascii=False, indent=2))
     print("report:", args.report)

@@ -279,13 +279,13 @@ function trapTabInside(e, wrap) {
   else if (!e.shiftKey && act === last) { e.preventDefault(); first.focus(); }
 }
 
-export function openModal({ title, subtitle = '', body, size = 'md', onMount = null, dismissible = true }) {
+export function openModal({ title, subtitle = '', body, size = 'md', onMount = null, dismissible = true, role = 'dialog', describedBy = '', initialFocus = null }) {
   const root = document.getElementById('modal-root');
   const prevFocus = document.activeElement;
   const token = {};
   const wrap = document.createElement('div');
   wrap.className = 'modal-backdrop';
-  wrap.innerHTML = `<div class="modal modal-${size}" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  wrap.innerHTML = `<div class="modal modal-${size}" role="${role === 'alertdialog' ? 'alertdialog' : 'dialog'}" aria-modal="true" aria-labelledby="modalTitle"${describedBy ? ` aria-describedby="${describedBy}"` : ''}>
     <div class="modal-head">
       <div class="modal-headtext"><h2 class="modal-title" id="modalTitle"></h2>${subtitle ? '<p class="modal-sub"></p>' : ''}</div>
       <button type="button" class="icon-btn modal-x" data-modal-close aria-label="닫기">${icon('x', 20)}</button>
@@ -320,7 +320,9 @@ export function openModal({ title, subtitle = '', body, size = 'md', onMount = n
   modalStack.push(token);
   openCount++; document.body.classList.add('modal-open'); setBackgroundInert(true);
   requestAnimationFrame(() => {
-    const first = wrap.querySelector('textarea, input:not([type=checkbox]):not([type=radio]), select, button:not(.modal-x)');
+    // v2.1: alertdialog는 안전한 기본값(주로 「취소」)에 처음 포커스를 둔다.
+    const preferred = initialFocus ? wrap.querySelector(initialFocus) : null;
+    const first = preferred || wrap.querySelector('textarea, input:not([type=checkbox]):not([type=radio]), select, button:not(.modal-x)');
     if (first) { try { first.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
   });
   const api = { close, el: wrap, body: bodyEl, reason: null };
@@ -328,12 +330,20 @@ export function openModal({ title, subtitle = '', body, size = 'md', onMount = n
   return api;
 }
 
+let confirmSeq = 0;
+
+/** v2.1: 확인 창은 role="alertdialog" + aria-describedby(본문) + 처음 포커스는 「취소」(덜 파괴적인 선택).
+    배경 클릭·Esc·X는 모두 취소와 같다(실행은 절대 기본값이 아니다). */
 export function confirmModal({ title, message, confirmLabel = '확인', cancelLabel = '취소', danger = false, details = '', detailsClass = '' }) {
   return new Promise((resolve) => {
+    const descId = `confirmDesc-${++confirmSeq}`;
     const api = openModal({
       title,
       size: 'sm',
-      body: `<p class="modal-msg">${esc(message)}</p>${details ? `<div class="notice ${detailsClass || `notice-${danger ? 'warn' : 'info'}`}">${details}</div>` : ''}
+      role: 'alertdialog',
+      describedBy: descId,
+      initialFocus: '[data-act="cancel"]',
+      body: `<p class="modal-msg" id="${descId}">${esc(message)}</p>${details ? `<div class="notice ${detailsClass || `notice-${danger ? 'warn' : 'info'}`}">${details}</div>` : ''}
         <div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="cancel">${esc(cancelLabel)}</button><button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-act="ok">${esc(confirmLabel)}</button></div>`,
     });
     api.el._resolve = (v) => resolve(v === true);

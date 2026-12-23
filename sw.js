@@ -1,9 +1,9 @@
 /* NOAH AI PROMPT LAB — Service Worker (오프라인 셸 캐시 · 네트워크 우선)
-   v2.0 수정: 정적 자산도 네트워크 우선(HTTP 캐시 재검증)으로 받아 버전이 섞이지 않게 하고,
+   정적 자산도 네트워크 우선(HTTP 캐시 재검증)으로 받아 버전이 섞이지 않게 하고,
    install 때는 cache: 'reload'로 받아 GitHub Pages의 HTTP 캐시(max-age=600)에 남은 옛 파일이
    새 캐시에 들어가지 않게 한다. 페이지는 ?v=<APP_VERSION> 쿼리를 붙여 요청하지만
    캐시 키는 쿼리를 뺀 주소로 통일한다(PRECACHE와 일치). */
-const CACHE_NAME = 'noah-prompt-lab-v2.0.0-r2';
+const CACHE_NAME = 'noah-prompt-lab-v2.1.0-r1';
 const PRECACHE = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const PRECACHE = [
   './js/diff.js',
   './js/snapshot-diff.js',
   './js/research-io.js',
+  './js/csv.js',
   './js/shortcuts.js',
   './js/help.js',
   './js/data-library66.js',
@@ -37,7 +38,7 @@ const PRECACHE = [
   './icons/icon-512.png',
 ];
 
-// 버전 쿼리(?v=)를 뺀 캐시 키 — index.html의 ?v=2.0.0 요청과 PRECACHE(순수 경로)를 같은 키로 묶는다.
+// 버전 쿼리(?v=)를 뺀 캐시 키 — index.html의 ?v=<버전> 요청과 PRECACHE(순수 경로)를 같은 키로 묶는다.
 function cacheKey(req) {
   const url = new URL(req.url);
   url.searchParams.delete('v');

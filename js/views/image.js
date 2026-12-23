@@ -1,9 +1,10 @@
 // Image Engine — 10개 핵심 기술 태그 · 17단계 정밀 설계 · 재현·제어 파라미터 · 레퍼런스 시트 4칸 메모 · 레퍼런스(관찰 사실 vs 추정 정보 분리) · 오류 유형 · 조합 프롬프트 · 버전 관리
 import { IMAGE_TAGS, IMAGE_STEPS, IMAGE_PURPOSES, IMAGE_ERROR_TYPES } from '../constants.js';
-import { getState, mutate, restoreDeletedItem } from '../store.js';
-import { icon, esc, toast, toastUndoDelete, copyText, uid, nowISO, fmtDateTime, confirmModal, clone } from '../ui.js';
+import { getState, mutate, restoreDeletedItem, APP_VERSION } from '../store.js';
+import { icon, esc, toast, toastUndoDelete, copyText, uid, nowISO, fmtDateTime, confirmModal, clone, downloadFile } from '../ui.js';
 import { idbPutImage, idbGetImage, idbDeleteImage } from '../idb.js';
 import { rerender } from '../router.js';
+import { buildCSV, datedFilename } from '../csv.js';
 
 /** v1.2: 재현·제어 파라미터 전용 필드(선택 · 기록용). 값이 있는 항목만 조합 프롬프트에 들어갑니다. */
 export const IMAGE_PARAM_FIELDS = [
@@ -166,6 +167,45 @@ export function buildImagePrompt(draft) {
   L.push('');
   L.push('※ 로컬 규칙 기반 조립 · AI 미연결 — 이미지를 생성하거나 검증하지 않습니다. 위 텍스트를 외부 이미지 AI에 직접 붙여넣어 사용하세요.');
   return L.join('\n');
+}
+
+/* ───────────── v2.1: 이미지 설계 묶음 내보내기 (JSON 정본 봉투 · CSV 표) ─────────────
+   레퍼런스 사진의 데이터 URL(base64)은 파일이 수 MB가 되어 빠진다 — 전체 백업과 같은 한계.
+   관됱·추정 메모와 id·이름·크기는 남기고 imageDataOmitted: true 로 표시한다. */
+export function exportImageJSON(projects, { appVersion = '', exportedAt = new Date().toISOString() } = {}) {
+  const list = Array.isArray(projects) ? projects : [];
+  return JSON.stringify({
+    app: 'noah-ai-prompt-lab', kind: 'image-designs', schemaVersion: 1, appVersion, exportedAt,
+    count: list.length, imageDataOmitted: true,
+    note: '레퍼런스 이미지 데이터(IndexedDB·base64)는 빠져 있습니다. 관됱·추정 메모와 프로젝트 설계만 담깁니다.',
+    items: list.map((p) => ({
+      id: p.id, title: p.title || '', purposeId: p.purposeId || '', requestNote: p.requestNote || '',
+      tags: p.tags || [], steps: p.steps || {}, params: p.params || {}, sheet: p.sheet || {},
+      references: (p.references || []).map((r) => ({
+        id: r.id, name: r.name || '', width: r.width ?? null, height: r.height ?? null,
+        observation: r.observation || '', inference: r.inference || '', storage: r.storage || '', at: r.at || '',
+      })),
+      errorTypes: p.errorTypes || [], errorNote: p.errorNote || '', prompt: p.prompt || '', versions: p.versions || [],
+      createdAt: p.createdAt || '', updatedAt: p.updatedAt || '',
+    })),
+  }, null, 2) + '\n';
+}
+
+export const IMAGE_CSV_HEADERS = ['title', 'purpose_id', 'tags', 'steps_enabled', 'seed', 'model', 'aspect', 'resolution', 'sref', 'cref', 'cw', 'updated_at', 'prompt'];
+
+/** 1행 = 1이미지 설계. 활성 단계 수(steps_enabled)는 숫자 칸. */
+export function exportImageCSV(projects) {
+  const list = Array.isArray(projects) ? projects : [];
+  const rows = list.map((p) => {
+    const params = p.params || {};
+    const stepsOn = IMAGE_STEPS.filter((s) => p.steps && p.steps[s.id] && p.steps[s.id].enabled).length;
+    return [
+      p.title || '', p.purposeId || '', (p.tags || []).join(', '), stepsOn,
+      params.seed || '', params.model || '', params.aspect || '', params.resolution || '',
+      params.sref || '', params.cref || '', params.cw || '', p.updatedAt || p.createdAt || '', p.prompt || '',
+    ];
+  });
+  return buildCSV(IMAGE_CSV_HEADERS, rows);
 }
 
 /* v1.6: 17단계 진행 요약 — 활성 단계 수·내용 입력 단계 수·빈 활성 단계 목록(로컬 입력값만 사용) */
@@ -399,6 +439,11 @@ export function renderImage(root) {
     <section class="card">
       <div class="card-head"><div><h2 class="card-title">${icon('layers', 19)} 저장된 이미지 설계 <span class="badge badge-neutral">${projects.length}건</span></h2><p class="card-sub">프로젝트는 이 브라우저에만 저장됩니다. JSON 백업은 설정에서 할 수 있습니다.</p></div><button type="button" class="btn btn-sm" data-act="new" data-testid="image-new-top">${icon('plus', 16)} 새 설계</button></div>
       ${projectsHTML}
+      <div class="btn-row mt-3" data-testid="image-export-row">
+        <button type="button" class="btn btn-ghost btn-sm" data-act="image-export-json" data-testid="image-export-json">${icon('download', 15)} JSON 내보내기</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="image-export-csv" data-testid="image-export-csv">${icon('download', 15)} CSV 내보내기</button>
+        <span class="hint">저장된 설계 ${projects.length}건 전체 · JSON(정본, 레퍼런스 사진 데이터는 제외) / CSV(스프레드시트용) · 이 기기에서만 만들어집니다</span>
+      </div>
     </section>
     ${editorHTML}
   </div>`;
@@ -436,6 +481,20 @@ export function renderImage(root) {
       rerender();
       toast(`「${p.title || '제목 없음'}」 프로젝트를 원래 자리에 되돌렸습니다.`, 'info');
     });
+  }));
+
+  // v2.1: 저장된 이미지 설계 전체 JSON/CSV 내보내기 — 0건이면 내려받지 않고 안내한다.
+  root.querySelectorAll('[data-act="image-export-json"]').forEach((b) => b.addEventListener('click', () => {
+    const list = getState().imageProjects;
+    if (!list.length) { toast('내보낼 이미지 설계가 없습니다. 먼저 프로젝트를 저장하세요.', 'warn'); return; }
+    downloadFile(datedFilename('noah-image-designs', 'json'), exportImageJSON(list, { appVersion: APP_VERSION }), 'application/json;charset=utf-8');
+    toast(`이미지 설계 ${list.length}건을 JSON 파일로 내보냈습니다.（레퍼런스 사진 데이터 제외）`, 'success');
+  }));
+  root.querySelectorAll('[data-act="image-export-csv"]').forEach((b) => b.addEventListener('click', () => {
+    const list = getState().imageProjects;
+    if (!list.length) { toast('내보낼 이미지 설계가 없습니다. 먼저 프로젝트를 저장하세요.', 'warn'); return; }
+    downloadFile(datedFilename('noah-image-designs', 'csv'), exportImageCSV(list), 'text/csv;charset=utf-8');
+    toast(`이미지 설계 ${list.length}건을 CSV 파일로 내보냈습니다. (스프레드시트용)`, 'success');
   }));
 
   root.querySelectorAll('[data-act="new"]').forEach((b) => b.addEventListener('click', () => {

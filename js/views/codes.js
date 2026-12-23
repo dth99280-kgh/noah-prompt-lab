@@ -3,6 +3,10 @@ import { VERIFICATION_LEVELS, CODE_CATEGORIES } from '../constants.js';
 import { getState, mutate, restoreDeletedItem } from '../store.js';
 import { icon, esc, toast, toastUndoDelete, uid, nowISO, fmtDateTime, confirmModal, openModal, downloadFile } from '../ui.js';
 import { rerender } from '../router.js';
+import { formulaGuard, unguardFormula, csvCell, buildCSV, parseCSVTable, datedFilename } from '../csv.js';
+
+// v2.1: CSV 유틸은 js/csv.js로 옮겼다. 기존 import 경로(테스트 포함)를 지키려고 여기서 다시 내보낸다.
+export { formulaGuard, unguardFormula, csvCell };
 
 const ui = {
   q: '', category: '전체', verification: '전체',
@@ -33,58 +37,25 @@ export function buildTemplateCSV() {
   return 'code,name,category,aliases,description,verification,source,tags\n';
 }
 
-/* ───────────── v1.9: 전체 코드 CSV 내보내기 (UTF-8 BOM · RFC 4180 · 수식 주입 중화) ─────────────
-   계약(바이트): UTF-8 BOM(EF BB BF) + 헤더 줄 + 각 행 CRLF. 모든 칸은 텍스트 칸으로 보고
-   앞 공백을 건너뛴 첫 글자가 수식 트리거(= + - @ 탭 CR LF 및 전각 ＝＋－＠)면 ' 를 앞에 붙인다.
+/* ───────────── v1.9: 전체 코드 CSV 내보내기 (v2.1: 공용 js/csv.js 사용) ─────────────
+   계약(바이트): UTF-8 BOM + 헤더 줄 + 각 행 CRLF. 모든 칸은 텍스트 칸으로 보고
+   앞 공백을 건너뛴 첫 글자가 수식 트리거면 ' 를 앞에 붙인다.
    같은 앱의 가져오기(parseCSV)가 BOM과 보호용 ' 를 되돌려 내보내기 → 가져오기 왕복 값이 같다. */
 export const CSV_HEADERS = ['code', 'name', 'category', 'aliases', 'description', 'verification', 'source', 'tags'];
-const FORMULA_TRIGGERS = new Set(['=', '+', '-', '@', '\t', '\r', '\n']);
-
-/** 수식 주입 중화 — 위험하면 작은따옴표를 앞에 붙인다(이미 안전하면 그대로). */
-export function formulaGuard(value) {
-  const s = String(value ?? '');
-  if (!s) return s;
-  const lead = s.match(/^[\s\u00A0\u200B-\u200D\uFEFF]*/)[0];
-  const first = s.charAt(lead.length);
-  if (!first) return s;
-  const n = first.normalize ? first.normalize('NFKC') : first;
-  return n.length === 1 && FORMULA_TRIGGERS.has(n) ? `'${s}` : s;
-}
-
-/** 내보내기가 붙인 보호용 작은따옴표를 가져올 때 되돌린다(왕복 값 보존). */
-export function unguardFormula(value) {
-  const s = String(value ?? '');
-  if (!s.startsWith("'")) return s;
-  const rest = s.slice(1);
-  return formulaGuard(rest) !== rest ? rest : s;
-}
-
-/** RFC 4180 셀 하나: 수식 중화 → 쉼표·큰따옴표·개행·탭·앞뒤 공백이 있으면 큰따옴표로 감싸고 내부 " 는 "". */
-export function csvCell(value) {
-  const safe = formulaGuard(value === null || value === undefined ? '' : String(value));
-  if (/[",\r\n\t]/.test(safe) || /^\s|\s$/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
-  return safe;
-}
 
 /** 등록 코드 전체를 CSV 문자열로 — 맨 앞 UTF-8 BOM, CRLF, 마지막 줄 CRLF. */
 export function exportCodesCSV(codes) {
   const list = Array.isArray(codes) ? codes : [];
-  const lines = [CSV_HEADERS.join(',')];
-  for (const c of list) {
-    const row = [
-      c.code, c.name, c.category || '', (c.aliases || []).join(', '), c.description || '',
-      verLabel(c.verification), c.source || '', (c.tags || []).join(', '),
-    ];
-    lines.push(row.map(csvCell).join(','));
-  }
-  return '\uFEFF' + lines.join('\r\n') + '\r\n';
+  const rows = list.map((c) => [
+    c.code, c.name, c.category || '', (c.aliases || []).join(', '), c.description || '',
+    verLabel(c.verification), c.source || '', (c.tags || []).join(', '),
+  ]);
+  return buildCSV(CSV_HEADERS, rows);
 }
 
 /** 내보내기 파일 이름 — noah-secret-codes-YYYYMMDD.csv (기기 현지 날짜). */
 export function exportFilename(date = new Date()) {
-  const d = date instanceof Date ? date : new Date(date);
-  const p = (n) => String(n).padStart(2, '0');
-  return `noah-secret-codes-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.csv`;
+  return datedFilename('noah-secret-codes', 'csv', date);
 }
 
 /** 충돌 후보를 기존 코드에 병합할 때 바뀌는 값 — 기존 정보는 지우지 않고 빈칸·합집합·등급 상향만 한다 */
@@ -160,27 +131,9 @@ function normalizeItem(raw) {
 }
 
 export function parseCSV(text) {
-  const rows = [];
-  let row = []; let cell = ''; let inQ = false;
-  const s = String(text || '').replace(/^\uFEFF/, '');
-  for (let i = 0; i < s.length; i++) {
-    const ch = s[i];
-    if (inQ) {
-      if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else inQ = false; }
-      else cell += ch;
-    } else if (ch === '"') inQ = true;
-    else if (ch === ',') { row.push(unguardFormula(cell)); cell = ''; }
-    else if (ch === '\n' || ch === '\r') {
-      if (ch === '\r' && s[i + 1] === '\n') i++;
-      row.push(unguardFormula(cell)); cell = '';
-      if (row.some((c) => String(c).trim() !== '')) rows.push(row);
-      row = [];
-    } else cell += ch;
-  }
-  row.push(unguardFormula(cell));
-  if (row.some((c) => String(c).trim() !== '')) rows.push(row);
-  if (!rows.length) return [];
-  const headers = rows[0].map((h) => norm(h));
+  const { headers: rawHeaders, records } = parseCSVTable(text);
+  if (!records.length && !rawHeaders.length) return [];
+  const headers = rawHeaders.map((h) => norm(h));
   const keyMap = {
     code: ['code', '코드', 'id', 'key'], name: ['name', '이름', 'title', '제목', 'label'],
     category: ['category', '분류', 'cat'], aliases: ['aliases', 'alias', '별칭'],
@@ -189,7 +142,8 @@ export function parseCSV(text) {
   };
   const idx = {};
   for (const [field, names] of Object.entries(keyMap)) idx[field] = headers.findIndex((h) => names.includes(h));
-  return rows.slice(1).map((r) => {
+  return records.map((rec) => {
+    const r = rawHeaders.map((h) => rec[h] ?? '');
     const o = {};
     for (const f of Object.keys(keyMap)) if (idx[f] >= 0) o[f] = r[idx[f]] ?? '';
     return o;

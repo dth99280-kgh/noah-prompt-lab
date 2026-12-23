@@ -99,7 +99,8 @@ function renderRoute() {
   const subEl = document.getElementById('pageSub');
   if (titleEl) titleEl.textContent = route.title;
   if (subEl) subEl.textContent = route.sub;
-  document.title = `${route.title} · NOAH AI PROMPT LAB v${APP_VERSION.split('.').slice(0, 2).join('.')}`;
+  // v2.1: 문서 제목에 버전을 넣지 않는다(링크 미리보기 고착 방지). 버전은 사이드바·설정 앱 정보에서 APP_VERSION으로 보인다.
+  document.title = `${route.title} · NOAH AI PROMPT LAB`;
 
   document.querySelectorAll('[data-route]').forEach((a) => {
     const on = a.dataset.route === route.id;

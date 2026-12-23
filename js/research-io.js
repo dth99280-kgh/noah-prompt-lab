@@ -1,5 +1,6 @@
-// NOAH AI PROMPT LAB — Research Center 빈 템플릿 · 가져오기 파서 (순수 함수, 로컬 규칙 전용)
+// NOAH AI PROMPT LAB — Research Center 빈 템플릿 · 가져오기 파서 · 내보내기 (순수 함수, 로컬 규칙 전용)
 import { RESEARCH_TYPES, RESEARCH_VERIFY, RESEARCH_VALUE, RESEARCH_COST, RESEARCH_VERDICTS } from './constants.js';
+import { buildCSV, parseCSVTable } from './csv.js';
 
 export const RESEARCH_FIELDS = [
   { key: 'title', label: '제목' },
@@ -44,6 +45,32 @@ export function buildResearchJsonTemplate() {
   const obj = {};
   for (const f of RESEARCH_FIELDS) obj[f.key] = '';
   return JSON.stringify([obj], null, 2) + '\n';
+}
+
+/* ───────────── v2.1: Research Center 묶음 내보내기 (JSON 정본 봉투 · CSV 표) ─────────────
+   내보낸 JSON·CSV는 같은 화면의 「템플릿·가져오기」에 다시 붙여넣으면 값이 그대로 왕복한다. */
+export const RESEARCH_CSV_HEADERS = RESEARCH_FIELDS.map((f) => f.key);
+
+/** 정본 봉투 — 앱·스키마 버전·내보낸 시각·건수·항목. 값은 로컬에 저장된 사용자 입력만. */
+export function exportResearchJSON(items, { appVersion = '', exportedAt = new Date().toISOString() } = {}) {
+  const list = Array.isArray(items) ? items : [];
+  return JSON.stringify({
+    app: 'noah-ai-prompt-lab', kind: 'research', schemaVersion: 1, appVersion, exportedAt,
+    count: list.length,
+    items: list.map((r) => ({
+      title: r.title || '', type: r.type || '', url: r.url || '', source: r.source || '',
+      collectedAt: r.collectedAt || '', keyTech: r.keyTech || '', duplicate: r.duplicate || '',
+      verifyLevel: r.verifyLevel || '', value: r.value || '', cost: r.cost || '',
+      verdict: r.verdict || '', memo: r.memo || '',
+      createdAt: r.createdAt || '', updatedAt: r.updatedAt || '',
+    })),
+  }, null, 2) + '\n';
+}
+
+/** 표(스프레드시트용) — 1행=1자료, 헤더는 템플릿과 같은 영문 키. */
+export function exportResearchCSV(items) {
+  const list = Array.isArray(items) ? items : [];
+  return buildCSV(RESEARCH_CSV_HEADERS, list.map((r) => RESEARCH_CSV_HEADERS.map((k) => r[k] ?? '')));
 }
 
 const KEY_ALIASES = {
@@ -119,7 +146,13 @@ function parseMarkdown(text) {
 
 function parseJson(text) {
   const parsed = JSON.parse(text);
-  const list = Array.isArray(parsed) ? parsed : [parsed];
+  // v2.1: 내보내기 봉투({ items: [...] } 또는 { research: [...] })도 그대로 되읽는다.
+  let list = Array.isArray(parsed) ? parsed : [parsed];
+  if (parsed && !Array.isArray(parsed) && typeof parsed === 'object') {
+    if (Array.isArray(parsed.items)) list = parsed.items;
+    else if (Array.isArray(parsed.research)) list = parsed.research;
+    else if (parsed.data && Array.isArray(parsed.data.items)) list = parsed.data.items;
+  }
   return list.filter((x) => x && typeof x === 'object' && !Array.isArray(x)).map((x) => {
     const mapped = {};
     for (const [k, v] of Object.entries(x)) {
@@ -130,13 +163,35 @@ function parseJson(text) {
   });
 }
 
+/** v2.1: 내보낸 CSV(헤더 title,type,url,…)를 가져오기 항목으로 — 헤더 이름은 KEY_ALIASES로 풀어 쓴다. */
+function parseResearchCsv(text) {
+  const { headers, records } = parseCSVTable(text);
+  return records.map((rec) => {
+    const raw = {};
+    for (const h of headers) {
+      const key = normKey(h);
+      if (key) raw[key] = rec[h] ?? '';
+    }
+    return raw;
+  });
+}
+
+function looksLikeResearchCsv(src) {
+  const firstLine = src.split(/\r?\n/, 1)[0] || '';
+  if (!firstLine.includes(',')) return false;
+  const { headers } = parseCSVTable(firstLine);
+  if (headers.length < 2) return false;
+  return headers.filter((h) => normKey(h)).length >= 2;
+}
+
 const norm = (s) => String(s || '').trim().toLowerCase();
 const dupKey = (it) => `${norm(it.title)}|${norm(it.url)}`;
 
 /**
  * Research Center 가져오기 파서.
  * - Markdown: `- 제목: ...` 블록(항목 구분은 `---` 한 줄) · 모르는 줄·주석(<!-- -->)은 무시
- * - JSON: 객체 배열(또는 객체 1개) — 같은 키 이름 사용
+ * - JSON: 객체 배열(또는 객체 1개, 또는 v2.1 내보내기 봉투 { items: [...] }) — 같은 키 이름 사용
+ * - CSV: v2.1 내보내기의 표(첫 줄이 헤더 title,type,…) — UTF-8 BOM·보호용 ' 해제
  * 반환: { ok, format, items(새로 가져올 정규화 항목), duplicates(기존·중복 건너뜀), errors(제목 없음 등), total }
  */
 export function parseResearchImport(text, existing = [], now = null) {
@@ -150,6 +205,9 @@ export function parseResearchImport(text, existing = [], now = null) {
     format = 'json';
     try { rawItems = parseJson(src); }
     catch (e) { return { ok: false, format, error: `JSON을 읽을 수 없습니다: ${String(e.message || e).slice(0, 80)}`, items: [], duplicates: [], errors: [], total: 0 }; }
+  } else if (looksLikeResearchCsv(src)) {
+    format = 'csv';
+    rawItems = parseResearchCsv(src);
   } else {
     rawItems = parseMarkdown(src);
   }

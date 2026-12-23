@@ -45,23 +45,26 @@ function parseLegacyPaste() {
 function openResetModal() {
   const s = getState();
   const step1 = `<div class="stack">
-    <p class="modal-msg">이 브라우저에 저장된 모든 앱 데이터를 초기화합니다. 라이브러리 원본 150개(코드 내장)는 그대로 남습니다.</p>
+    <p class="modal-msg" id="resetStep1Desc">이 브라우저에 저장된 모든 앱 데이터를 초기화합니다. 라이브러리 원본 150개(코드 내장)는 그대로 남습니다.</p>
     <div class="notice notice-warn"><strong>삭제될 항목:</strong> 비밀코드 ${s.codes.length}건 · 나만의 프롬프트 ${s.customPrompts.length}개 · 이미지 설계 ${s.imageProjects.length}건 · 실험 ${s.experiments.length}건 · 리서치 ${s.research.length}건 · 프롬프트 버전 ${s.promptVersions.length}건 · 히스토리 ${s.history.length}건 · 즐겨찾기 ${s.libraryFavorites.length}개 · 라이브러리 초안 ${Object.keys(s.libraryDrafts).length}건</div>
     <div class="modal-actions"><button type="button" class="btn btn-ghost" id="rsCancel">취소</button><button type="button" class="btn btn-danger" id="rsNext" data-testid="reset-next">1단계 확인 → 다음</button></div>
   </div>`;
   const step2 = `<div class="stack">
-    <div class="notice notice-danger"><strong>2단계 · 마지막 확인</strong><br>이 작업은 되돌릴 수 없습니다. 필요한 데이터는 먼저 JSON 백업으로 내려받았는지 확인하세요.</div>
+    <div class="notice notice-danger" id="resetStep2Desc"><strong>2단계 · 마지막 확인</strong><br>이 작업은 되돌릴 수 없습니다. 필요한 데이터는 먼저 JSON 백업으로 내려받았는지 확인하세요.</div>
     <label class="checkbox-row"><input type="checkbox" id="rsAgree"> 백업 없이 초기화한다는 것을 이해했습니다</label>
     <div class="modal-actions"><button type="button" class="btn btn-ghost" id="rsBack">이전 단계</button><button type="button" class="btn btn-danger" id="rsGo" data-testid="reset-confirm" disabled>초기화 실행</button></div>
   </div>`;
-  const api = openModal({ title: '전체 데이터 초기화 (2단계 확인)', size: 'sm', body: step1, dismissible: true });
+  // v2.1: 되돌릴 수 없는 전체 초기화는 alertdialog — 경고 본문을 aria-describedby로 묶고 처음 포커스는 「취소」.
+  const api = openModal({ title: '전체 데이터 초기화 (2단계 확인)', size: 'sm', body: step1, dismissible: true, role: 'alertdialog', describedBy: 'resetStep1Desc', initialFocus: '#rsCancel' });
   function bindStep1() {
     api.body.innerHTML = step1;
+    api.el.querySelector('.modal').setAttribute('aria-describedby', 'resetStep1Desc');
     api.body.querySelector('#rsCancel').addEventListener('click', () => api.close());
     api.body.querySelector('#rsNext').addEventListener('click', () => bindStep2());
   }
   function bindStep2() {
     api.body.innerHTML = step2;
+    api.el.querySelector('.modal').setAttribute('aria-describedby', 'resetStep2Desc');
     const agree = api.body.querySelector('#rsAgree'); const go = api.body.querySelector('#rsGo');
     agree.addEventListener('change', () => { go.disabled = !agree.checked; });
     api.body.querySelector('#rsBack').addEventListener('click', () => bindStep1());

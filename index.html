@@ -3,13 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>NOAH AI PROMPT LAB v2.0</title>
+  <title>NOAH AI PROMPT LAB</title>
+  <!-- v2.1: 링크 미리보기 카드가 버전 표기 때문에 낡은 제목으로 고정되지 않게 제목·OG에 버전을 넣지 않는다. 버전은 앱 안(사이드바·설정·window.NOAH_LAB.version)에서만 APP_VERSION으로 보여 준다. -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="NOAH AI PROMPT LAB">
+  <meta property="og:description" content="무료·오프라인·로컬 우선 프롬프트 연구 도구 · 6.6 원본 150 보존 · 로컬 규칙 기반">
+  <meta property="og:image" content="https://dth99280-kgh.github.io/noah-prompt-lab/icons/icon-512.png">
+  <meta name="twitter:card" content="summary">
   <meta name="description" content="NOAH AI PROMPT LAB — 무료·오프라인·로컬 우선 프롬프트 연구 도구. Prompt Studio(요청 분석·조립 근거·항목별 수정·버전 diff·자동 높이 편집·모바일 고정 동작 막대) · Secret Code Lab(빈 템플릿·충돌 비교·병합·UTF-8 BOM 전체 코드 CSV 내보내기·왕복 가져오기) · Prompt Library(6.6 원본 150 보존·검색 강조·최근 본) · Image Engine(17단계 진행 요약·좋은 예/나쁜 예·재현 파라미터·레퍼런스 시트) · Experiment Lab(반복 실행 집계·항목별 통계·비교 표·Markdown 내보내기) · Research Center(기술 태그 필터·상세·빈 템플릿) · History(스냅숏 복원 미리보기·되돌리기) · Settings(화면·데이터·AI 연동·앱 정보·위험 구역 5개 구역·현재 설정 요약·구역 바로가기) · 삭제 직후 10초 「되돌리기」 토스트(포인터·포커스 일시정지, Esc로 최근 토스트 닫기) · 대화상자 포커스 트랩·배경 inert·Esc는 최상위 모달만 · 도움말 센터·키보드 단축키(?, /, g→1~9, Esc). 로컬 규칙 기반 · AI 미연결.">
   <meta name="theme-color" content="#4338ca">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/styles.css?v=2.0.0">
+  <link rel="stylesheet" href="css/styles.css?v=2.1.0">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -45,6 +51,6 @@
       if (document.readyState === 'complete') register(); else window.addEventListener('load', register);
     })();
   </script>
-  <script type="module" src="js/app.js?v=2.0.0"></script>
+  <script type="module" src="js/app.js?v=2.1.0"></script>
 </body>
 </html>

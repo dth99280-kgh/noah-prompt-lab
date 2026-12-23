@@ -1,9 +1,10 @@
 // Experiment Lab v1.8 — A(간결 일반형) / B(외부 상세 원본형) / C(NOAH 최적화형) 비교 실험 · 7항목 100점 배점 · 합계·평균·표준편차 실시간 계산
 // 반복 실행(run) 점수 집계(변형별 평균·표준편차·범위) · 항목별 반복 평균·표본 SD · 항목별 최고/최저 변형 강조 · 실험 목록 검색·필터·정렬·비교 표 · 반복 결과·실패 원인
 import { EXP_CRITERIA, EXP_TOTAL_MAX, EXP_VARIANTS, IMAGE_ERROR_TYPES } from '../constants.js';
-import { getState, mutate, restoreDeletedItem } from '../store.js';
+import { getState, mutate, restoreDeletedItem, APP_VERSION } from '../store.js';
 import { icon, esc, toast, toastUndoDelete, uid, nowISO, fmtDateTime, confirmModal, clampNum, downloadFile } from '../ui.js';
 import { rerender } from '../router.js';
+import { buildCSV, datedFilename } from '../csv.js';
 
 function emptyScores() { const o = {}; for (const c of EXP_CRITERIA) o[c.id] = ''; return o; }
 
@@ -373,6 +374,46 @@ export function buildExperimentMarkdown(d, calc) {
   return L.join('\n');
 }
 
+/* ───────────── v2.1: 실험 묶음 내보내기 (JSON 정본 봉투 · CSV 표) ─────────────
+   값은 로컬에 저장된 사용자가 직접 입력한 실험·점수뿐이다(가상 점수·가상 결과 0건). */
+export function exportExperimentsJSON(experiments, { appVersion = '', exportedAt = new Date().toISOString() } = {}) {
+  const list = Array.isArray(experiments) ? experiments : [];
+  return JSON.stringify({
+    app: 'noah-ai-prompt-lab', kind: 'experiment-results', schemaVersion: 1, appVersion, exportedAt,
+    count: list.length,
+    items: list.map((e) => {
+      const d = fromExperiment(e);
+      const c = computeExperiment(d);
+      return {
+        id: e.id, title: e.title || '', request: e.request || '',
+        variants: d.variants, results: d.results, failureCauses: d.failureCauses, evidence: d.evidence, runs: d.runs,
+        computed: { totals: Object.fromEntries(EXP_VARIANTS.map((v) => [v.key, c.per[v.key].total])), mean: c.mean, sd: c.sd, best: c.best, cells: c.N },
+        createdAt: e.createdAt || '', updatedAt: e.updatedAt || '',
+      };
+    }),
+  }, null, 2) + '\n';
+}
+
+export const EXPORT_CSV_HEADERS = ['title', 'request', 'a_total', 'b_total', 'c_total', 'mean', 'sd', 'best', 'runs', 'results', 'failures', 'updated_at'];
+
+/** 1행 = 1실험. 점수·평균·SD·개수 칸은 숫자 칸(수식 중화 안 함), 제목·요청·최고 변형은 텍스트 칸. */
+export function exportExperimentsCSV(experiments) {
+  const list = Array.isArray(experiments) ? experiments : [];
+  const rows = list.map((e) => {
+    const d = fromExperiment(e);
+    const c = computeExperiment(d);
+    return [
+      e.title || '', e.request || '',
+      c.per.A.total, c.per.B.total, c.per.C.total,
+      c.mean === null ? '' : Math.round(c.mean * 100) / 100,
+      c.sd === null ? '' : Math.round(c.sd * 100) / 100,
+      c.best || '', (d.runs || []).length, (d.results || []).length, (d.failureCauses || []).length,
+      e.updatedAt || e.createdAt || '',
+    ];
+  });
+  return buildCSV(EXPORT_CSV_HEADERS, rows);
+}
+
 function openExperiment(id) {
   const e = getState().experiments.find((x) => x.id === id);
   if (!e) return;
@@ -621,6 +662,11 @@ export function renderExperiment(root) {
     <section class="card">
       <div class="card-head"><div><h2 class="card-title">${icon('experiment', 19)} 비교 실험 목록 <span class="badge badge-neutral">${experiments.length}건</span></h2><p class="card-sub">A / B / C 변형의 점수와 반복 실행을 한 실험으로 묶어 보관합니다. 여러 실험을 검색·필터하고 표로 나란히 비교할 수 있습니다.</p></div><button type="button" class="btn btn-sm" data-act="new" data-testid="exp-new-top">${icon('plus', 16)} 새 실험</button></div>
       ${listHTML}
+      <div class="btn-row mt-3" data-testid="exp-export-row">
+        <button type="button" class="btn btn-ghost btn-sm" data-act="export-json" data-testid="exp-export-json">${icon('download', 15)} JSON 내보내기</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="export-csv" data-testid="exp-export-csv">${icon('download', 15)} CSV 내보내기</button>
+        <span class="hint">저장된 실험 ${experiments.length}건 전체 · JSON(정본) / CSV(스프레드시트용) · 이 기기에서만 만들어집니다</span>
+      </div>
     </section>
     ${editorHTML}
   </div>`;
@@ -628,6 +674,19 @@ export function renderExperiment(root) {
   const $ = (sel) => root.querySelector(sel);
 
   root.querySelectorAll('[data-act="new"]').forEach((b) => b.addEventListener('click', startNew));
+  // v2.1: 목록 전체 JSON/CSV 내보내기 — 0건이면 내려받지 않고 안내한다.
+  $('[data-act="export-json"]')?.addEventListener('click', () => {
+    const list = getState().experiments;
+    if (!list.length) { toast('내보낼 실험이 없습니다. 먼저 실험을 저장하세요.', 'warn'); return; }
+    downloadFile(datedFilename('noah-experiments', 'json'), exportExperimentsJSON(list, { appVersion: APP_VERSION }), 'application/json;charset=utf-8');
+    toast(`실험 ${list.length}건을 JSON 파일로 내보냈습니다.`, 'success');
+  });
+  $('[data-act="export-csv"]')?.addEventListener('click', () => {
+    const list = getState().experiments;
+    if (!list.length) { toast('내보낼 실험이 없습니다. 먼저 실험을 저장하세요.', 'warn'); return; }
+    downloadFile(datedFilename('noah-experiments', 'csv'), exportExperimentsCSV(list), 'text/csv;charset=utf-8');
+    toast(`실험 ${list.length}건을 CSV 파일로 내보냈습니다. (스프레드시트용)`, 'success');
+  });
   $('[data-act="close"]')?.addEventListener('click', () => { ui.editing = false; ui.expId = null; rerender(); });
   root.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { openExperiment(b.dataset.open); rerender(); }));
   root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {

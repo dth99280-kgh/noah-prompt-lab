@@ -1,10 +1,12 @@
 // NOAH AI PROMPT LAB — Research Center — 외부 자료 등록·수정·삭제 · 기술 태그 필터 · 항목 상세 · 빈 템플릿/가져오기
 import { RESEARCH_TYPES, RESEARCH_VERIFY, RESEARCH_VALUE, RESEARCH_COST, RESEARCH_VERDICTS } from '../constants.js';
-import { getState, mutate, restoreDeletedItem } from '../store.js';
+import { getState, mutate, restoreDeletedItem, APP_VERSION } from '../store.js';
 import { icon, esc, toast, toastUndoDelete, uid, nowISO, fmtDateTime, confirmModal, openModal, downloadFile } from '../ui.js';
 import { rerender } from '../router.js';
+import { datedFilename } from '../csv.js';
 import {
   buildResearchMarkdownTemplate, buildResearchJsonTemplate, parseResearchImport, RESEARCH_FIELDS,
+  exportResearchJSON, exportResearchCSV,
 } from '../research-io.js';
 
 const blankForm = () => ({
@@ -73,7 +75,7 @@ function openResearchIO() {
   let api = null;
   api = openModal({
     title: 'Research Center 템플릿 · 가져오기',
-    subtitle: '빈 템플릿(칸 이름만 · 예시 자료 0건)을 내려받아 채우거나, Markdown·JSON을 붙여넣어 가져옵니다. 가져오기는 미리보기 후 반영됩니다.',
+    subtitle: '빈 템플릿(칸 이름만 · 예시 자료 0건)을 내려받아 채우거나, Markdown·JSON·CSV를 붙여넣어 가져옵니다. 내보낸 JSON·CSV를 그대로 다시 넣을 수도 있습니다. 가져오기는 미리보기 후 반영됩니다.',
     size: 'md',
     body: `<div data-testid="research-io-modal" class="stack">
       <section class="card card-accent">
@@ -84,8 +86,8 @@ function openResearchIO() {
         </div>
         <p class="hint mt-1">Markdown 칸: ${RESEARCH_FIELDS.map((f) => f.label).join(' · ')}</p>
       </section>
-      <div class="field"><label class="field-label" for="researchImportText">가져오기 — Markdown 또는 JSON 붙여넣기</label>
-        <textarea class="textarea mono" id="researchImportText" rows="7" placeholder="Markdown 템플릿(- 제목: ...) 또는 JSON 배열을 붙여넣으세요" data-testid="research-import-text"></textarea></div>
+      <div class="field"><label class="field-label" for="researchImportText">가져오기 — Markdown · JSON · CSV 붙여넣기</label>
+        <textarea class="textarea mono" id="researchImportText" rows="7" placeholder="Markdown 템플릿(- 제목: ...), JSON 배열/봉투, 또는 내보낸 CSV를 붙여넣으세요" data-testid="research-import-text"></textarea></div>
       <div class="btn-row">
         <button type="button" class="btn" data-testid="research-import-preview">${icon('eye', 16)} 미리보기</button>
         <span class="hint">여러 항목은 --- 한 줄로 나눕니다. 빈 칸은 기본값으로 가져오고, 이미 있는 자료(제목·URL 같음)와 제목 없는 항목은 건너뜁니다.</span>
@@ -110,7 +112,7 @@ function openResearchIO() {
           area.innerHTML = `<div class="notice notice-warn" data-testid="research-import-preview-card">${esc(res.error || '가져올 수 없는 내용입니다.')}</div>`;
           return;
         }
-        const fmt = res.format === 'json' ? 'JSON' : 'Markdown';
+        const fmt = res.format === 'json' ? 'JSON' : (res.format === 'csv' ? 'CSV' : 'Markdown');
         area.innerHTML = `<div class="notice notice-info" data-testid="research-import-preview-card">
           <strong>가져오기 미리보기 (${fmt})</strong>
           <div class="snap-total" data-testid="research-import-total">가져올 항목 <strong>${res.items.length}</strong> · 중복 건너뜀 <strong>${res.duplicates.length}</strong> · 형식 오류 <strong>${res.errors.length}</strong> · 읽은 항목 ${res.total}</div>
@@ -198,6 +200,11 @@ export function renderResearch(root) {
           ${tags.map((t) => `<button type="button" class="chip ${activeTag === t.key ? 'is-active' : ''}" data-rtag="${esc(t.key)}">${esc(t.label)} <span class="chip-count">${t.count}</span></button>`).join('')}
         </div>` : ''}
       </div>
+      <div class="btn-row mt-3" data-testid="research-export-row">
+        <button type="button" class="btn btn-ghost btn-sm" data-act="research-export-json" data-testid="research-export-json">${icon('download', 15)} JSON 내보내기</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="research-export-csv" data-testid="research-export-csv">${icon('download', 15)} CSV 내보내기</button>
+        <span class="hint">저장된 리서치 자료 ${s.research.length}건 전체 · JSON(정본) / CSV(스프레드시트용) · 내보낸 파일은 「템플릿·가져오기」로 다시 넣을 수 있습니다</span>
+      </div>
     </section>
 
     ${formHTML}
@@ -233,6 +240,19 @@ export function renderResearch(root) {
   root.querySelectorAll('[data-rtag]').forEach((b) => b.addEventListener('click', () => { ui.tag = b.dataset.rtag; rerender(); }));
 
   root.querySelectorAll('[data-act="io"]').forEach((b) => b.addEventListener('click', () => openResearchIO()));
+  // v2.1: 저장된 리서치 자료 전체 JSON/CSV 내보내기 — 0건이면 내려받지 않고 안내한다.
+  root.querySelectorAll('[data-act="research-export-json"]').forEach((b) => b.addEventListener('click', () => {
+    const list = getState().research;
+    if (!list.length) { toast('내보낼 리서치 자료가 없습니다. 먼저 자료를 등록하세요.', 'warn'); return; }
+    downloadFile(datedFilename('noah-research', 'json'), exportResearchJSON(list, { appVersion: APP_VERSION }), 'application/json;charset=utf-8');
+    toast(`리서치 자료 ${list.length}건을 JSON 파일로 내보냈습니다.`, 'success');
+  }));
+  root.querySelectorAll('[data-act="research-export-csv"]').forEach((b) => b.addEventListener('click', () => {
+    const list = getState().research;
+    if (!list.length) { toast('내보낼 리서치 자료가 없습니다. 먼저 자료를 등록하세요.', 'warn'); return; }
+    downloadFile(datedFilename('noah-research', 'csv'), exportResearchCSV(list), 'text/csv;charset=utf-8');
+    toast(`리서치 자료 ${list.length}건을 CSV 파일로 내보냈습니다. (스프레드시트용)`, 'success');
+  }));
   root.querySelectorAll('[data-act="new"]').forEach((b) => b.addEventListener('click', () => {
     ui.editing = true; ui.editId = null; ui.form = blankForm(); ui.formError = ''; ui.verdict = '전체'; ui.tag = '전체'; rerender();
     requestAnimationFrame(() => { document.getElementById('researchForm')?.scrollIntoView({ block: 'start' }); document.getElementById('rsTitle')?.focus(); });
