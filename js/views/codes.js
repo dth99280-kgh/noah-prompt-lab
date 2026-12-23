@@ -465,7 +465,7 @@ export function renderCodes(root) {
             <button type="button" class="seg-btn ${ui.importFormat === 'csv' ? 'is-active' : ''}" data-impfmt="csv" aria-pressed="${ui.importFormat === 'csv'}">CSV</button>
           </div>
           <label class="btn btn-ghost btn-sm" style="cursor:pointer">${icon('file', 16)} 파일 선택<input type="file" id="codeImportFile" accept=".json,.csv,application/json,text/csv,text/plain" style="display:none"></label>
-          <span class="hint">${ui.importFormat === 'json' ? '형식: [{"code","name","category","aliases","description","verification","source","tags"}] 또는 {"codes":[...]}' : '헤더: code,name,category,aliases,description,verification,source,tags'}</span>
+          <span class="hint">${ui.importFormat === 'json' ? '형식: [{"code",<wbr>"name",<wbr>"category",<wbr>"aliases",<wbr>"description",<wbr>"verification",<wbr>"source",<wbr>"tags"}] 또는 {"codes":[...]}' : '헤더: code,<wbr>name,<wbr>category,<wbr>aliases,<wbr>description,<wbr>verification,<wbr>source,<wbr>tags'}</span>
         </div>
         <textarea class="textarea mono" id="codeImportText" rows="5" spellcheck="false" placeholder="${ui.importFormat === 'json' ? '[{"code":"IMG-01","name":"인물 정체성 고정","aliases":["얼굴 고정"],"verification":"의미 추정"}]' : 'code,name,category,aliases,description,verification,source,tags\nIMG-01,인물 정체성 고정,인물,"얼굴 고정,정체성",설명,의미 추정,직접 작성,인물'}" aria-label="가져오기 내용">${esc(ui.importText)}</textarea>
         ${ui.importError ? `<div class="notice notice-danger" data-testid="import-error">${esc(ui.importError)}</div>` : ''}
