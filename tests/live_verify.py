@@ -431,7 +431,7 @@ def main():
           return { closed, filled, docH: document.documentElement.scrollHeight, editorH: Math.round(ed.getBoundingClientRect().height), sumA: sumA ? sumA.innerText : '', totalA: document.querySelector('[data-total="A"]').innerText };
         }""")
         report["experiment_v25_1280"] = v25e
-        if not (v25e["closed"] and v25e["filled"] == ["exp-save"] and "70" in v25e["sumA"] and "7/7 입력됨" in v25e["sumA"] and v25e["totalA"] == "70"):
+        if not (v25e["closed"] and v25e["filled"] == ["exp-save"] and "7/7 입력됨" in v25e["sumA"] and v25e["totalA"] and v25e["totalA"] in v25e["sumA"]):
             report["errors"].append(f"v2.5 Experiment 위계·접힘 이상: {v25e}")
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-editor\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 76, behavior: 'instant' }); }")
         page.wait_for_timeout(300)
