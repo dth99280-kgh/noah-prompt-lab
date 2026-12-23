@@ -515,7 +515,7 @@ export function renderExperiment(root) {
       <div class="row row-wrap">
         <select class="select" id="expFilter" aria-label="실험 필터" style="width:auto;min-width:130px" data-testid="exp-filter">${RUN_FILTERS.map((f) => `<option value="${f.id}" ${ui.filter === f.id ? 'selected' : ''}>필터: ${esc(f.label)}</option>`).join('')}</select>
         <select class="select" id="expSort" aria-label="실험 정렬" style="width:auto;min-width:150px" data-testid="exp-sort">${RUN_SORTS.map((o) => `<option value="${o.id}" ${ui.sort === o.id ? 'selected' : ''}>정렬: ${esc(o.label)}</option>`).join('')}</select>
-        <button type="button" class="btn btn-sm ${ui.compare ? '' : 'btn-ghost'}" data-act="toggle-compare" aria-pressed="${ui.compare}" data-testid="exp-compare-toggle">${icon('layers', 16)} ${ui.compare ? '표 닫기' : '표로 비교'}</button>
+        <button type="button" class="btn btn-sm ${ui.compare ? 'is-on' : 'btn-ghost'}" data-act="toggle-compare" aria-pressed="${ui.compare}" data-testid="exp-compare-toggle">${icon('layers', 16)} ${ui.compare ? '표 닫기' : '표로 비교'}</button>
         <span class="muted" style="font-size:.8rem">표시 ${visible.length} / ${experiments.length}</span>
       </div>
     </div>
