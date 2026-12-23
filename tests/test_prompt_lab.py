@@ -1406,7 +1406,7 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
 def test_13_v12_studio_diff_and_image_params_sheet(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.2.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.3.0"
 
     # ── 순수 함수: 빈 줄·줄 끝 공백만 다른 경우는 변경 없음, 블록/줄 diff 규칙 ──
     pure = page.evaluate("""async () => {
@@ -1679,6 +1679,349 @@ def test_13_v12_studio_diff_and_image_params_sheet(browser):
             assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], f"{w}-{theme} image params overflow {ov}"
             assert not fails, f"{w}-{theme} image params contrast {fails[:5]}"
             assert not bad, f"{w}-{theme} image params touch {bad[:5]}"
+        m.close()
+
+
+# ════════════════ 14. v1.3 신규 기능 (빈 템플릿·충돌 비교·병합·가져오기 결과·코드 상세 / 라이브러리 최근 본·검색 강조) ════════════════
+
+@test
+def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
+    s = Session(browser)
+    page = s.page
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.3.0"
+
+    # ── 순수 함수: 빈 템플릿(가짜 데이터 0) · 병합 규칙 · 검색 강조 ──
+    pure = page.evaluate("""async () => {
+      const m = await import('./js/views/codes.js');
+      const lib = await import('./js/views/library.js');
+      const tpl = JSON.parse(m.buildTemplateJSON());
+      const csv = m.buildTemplateCSV();
+      const merged = m.computeMerge(
+        { code: 'A-1', name: '기존 이름', category: '기타', verification: 'pending', aliases: ['기존별칭'], tags: ['t1'], description: '', source: '' },
+        { code: 'B-2', name: '새 이름', category: '인물', verification: 'verified', aliases: ['기존별칭', '추가별칭'], tags: ['t1', 't2'], description: '새 설명', source: '외부 자료' }
+      );
+      const noChange = m.computeMerge(
+        { code: 'A-1', name: '기존 이름', category: '인물', verification: 'verified', aliases: ['a'], tags: ['t'], description: 'd', source: 's' },
+        { code: 'B-2', name: '기존 이름', category: '공통', verification: 'pending', aliases: ['a'], tags: ['t'], description: 'd2', source: 's2' }
+      );
+      return {
+        tpl, csv, merged, noChange,
+        hl: lib.highlightMatch('인물 정체성 고정 화보', '정체성'),
+        hlEsc: lib.highlightMatch('<b>얼굴</b> & 고정', '얼굴'),
+        hlNone: lib.highlightMatch('인물 <화보>', ''),
+      };
+    }""")
+    tpl = pure["tpl"]
+    assert set(tpl.keys()) == {"_guide", "codes"}, tpl.keys()
+    assert len(tpl["codes"]) == 1
+    blank = tpl["codes"][0]
+    assert set(blank.keys()) == {"code", "name", "category", "aliases", "description", "verification", "source", "tags"}
+    assert all(v == "" or v == [] for v in blank.values()), blank
+    assert "예시 코드는 들어 있지 않습니다" in tpl["_guide"]
+    assert pure["csv"] == "code,name,category,aliases,description,verification,source,tags\n"
+    mm = pure["merged"]
+    assert mm["patch"] == {
+        "description": "새 설명", "source": "외부 자료", "category": "인물", "verification": "verified",
+        "aliases": ["기존별칭", "추가별칭", "새 이름"], "tags": ["t1", "t2"],
+    }, mm
+    assert "가져온 이름을 별칭으로 추가 (새 이름)" in mm["changes"] and "검증 등급 올리기 (검증 대기 → 검증 완료)" in mm["changes"]
+    assert pure["noChange"]["patch"] == {} and pure["noChange"]["changes"] == [], pure["noChange"]
+    assert '<mark class="hl">정체성</mark>' in pure["hl"]
+    assert pure["hlEsc"] == '&lt;b&gt;<mark class="hl">얼굴</mark>&lt;/b&gt; &amp; 고정', pure["hlEsc"]
+    assert pure["hlNone"] == "인물 &lt;화보&gt;"
+
+    # ── 빈 템플릿 다운로드 버튼 ──
+    s.goto("codes")
+    with page.expect_download() as d1:
+        page.click('[data-testid="code-template-json"]')
+    dl1 = d1.value
+    assert dl1.suggested_filename == "noah-secret-codes-template.json"
+    jbody = json.loads(pathlib.Path(dl1.path()).read_text(encoding="utf-8"))
+    assert len(jbody["codes"]) == 1 and jbody["codes"][0]["code"] == "" and jbody["codes"][0]["name"] == ""
+    with page.expect_download() as d2:
+        page.click('[data-testid="code-template-csv"]')
+    dl2 = d2.value
+    assert dl2.suggested_filename == "noah-secret-codes-template.csv"
+    assert pathlib.Path(dl2.path()).read_text(encoding="utf-8").strip() == "code,name,category,aliases,description,verification,source,tags"
+
+    # ── 기준 코드 1건 추가 (설명·출처는 빈칸) ──
+    page.click('[data-testid="code-add-toggle"]')
+    page.fill("#cfCode", "V13-BASE-01")
+    page.fill("#cfName", "인물 정체성 고정")
+    page.select_option("#cfCategory", "기타")
+    page.select_option("#cfVer", "inferred")
+    page.fill("#cfAliases", "identity lock, 얼굴 고정")
+    page.fill("#cfTags", "인물, 일관성")
+    page.click('[data-testid="code-save"]')
+    page.wait_for_timeout(200)
+    assert len(s.state()["codes"]) == 1 and s.state()["codes"][0]["description"] == ""
+
+    # ── JSON 가져오기: 충돌 후보 2건 중 1건은 기존에 병합, 1건은 건너뛰기 + 신규 1건 ──
+    import_items = [
+        {"code": "V13-MERGE-02", "name": "인물 정체성 고정", "category": "인물", "verification": "정의 확인",
+         "aliases": ["얼굴 고정", "새 별칭"], "tags": ["인물", "병합 태그"], "description": "가져온 설명", "source": "외부 자료"},
+        {"code": "V13-SKIP-03", "name": "identity lock", "category": "인물", "verification": "의미 추정"},
+        {"code": "V13-NEW-04", "name": "새 코드 이름", "category": "조명", "verification": "정의 확인", "source": "직접 작성"},
+    ]
+    page.fill("#codeImportText", json.dumps(import_items, ensure_ascii=False))
+    page.click('[data-testid="import-preview-btn"]')
+    page.wait_for_selector('[data-testid="import-preview"]')
+    pv = page.locator('[data-testid="import-preview"]').inner_text()
+    assert "신규 1" in pv and "충돌 후보 2" in pv and "중복 0" in pv and "형식 오류 0" in pv, pv
+    assert page.locator('[data-testid="import-compare-0"]').count() == 1 and page.locator('[data-testid="import-compare-1"]').count() == 1
+    assert "처리: 새 코드로 유지" in page.locator('[data-testid="imp-resolution-0"]').inner_text()
+    assert "선택 항목 반영 (3)" in page.locator('[data-testid="import-merge"]').inner_text()
+
+    # 비교 모달: 기존 vs 가져올 항목 나란히 + 다른 필드 강조
+    page.click('[data-testid="import-compare-0"]')
+    page.wait_for_selector('[data-testid="conflict-compare-table"]')
+    modal = page.locator('[data-testid="conflict-compare"]')
+    mtxt = modal.inner_text()
+    assert "기존 코드 · V13-BASE-01" in mtxt and "가져올 항목 · V13-MERGE-02" in mtxt, mtxt[:400]
+    assert page.locator('[data-cmp-row="이름"]').get_attribute("class") is None or "cmp-diff" not in (page.locator('[data-cmp-row="이름"]').get_attribute("class") or "")
+    assert "cmp-diff" in (page.locator('[data-cmp-row="별칭"]').get_attribute("class") or "")
+    assert "cmp-diff" in (page.locator('[data-cmp-row="설명"]').get_attribute("class") or "")
+    assert "cmp-diff" in (page.locator('[data-cmp-row="검증 등급"]').get_attribute("class") or "")
+    page.click('[data-cmp-res="merge"]')
+    desc_txt = page.locator('[data-testid="conflict-resolution-desc"]').inner_text()
+    for frag in ["바뀔 항목", "설명 채우기", "출처 채우기 (외부 자료)", "분류 → 인물", "별칭 합치기 (+1)", "태그 합치기 (+1)", "검증 등급 올리기 (의미 추정 → 정의 확인)"]:
+        assert frag in desc_txt, f"병합 안내에 {frag} 누락: {desc_txt}"
+    page.click('[data-cmp-res="keep"]')
+    assert "새 코드로 추가" in page.locator('[data-testid="conflict-resolution-desc"]').inner_text()
+    page.click('[data-cmp-res="merge"]')
+    page.click('[data-testid="conflict-apply"]')
+    page.wait_for_timeout(200)
+    assert page.locator('[data-testid="conflict-compare"]').count() == 0
+    assert "처리: 기존 코드에 병합" in page.locator('[data-testid="imp-resolution-0"]').inner_text()
+
+    # 두 번째 충돌은 건너뛰기로
+    page.click('[data-testid="import-compare-1"]')
+    page.wait_for_selector('[data-testid="conflict-compare"]')
+    page.click('[data-cmp-res="skip"]')
+    page.click('[data-testid="conflict-apply"]')
+    page.wait_for_timeout(200)
+    assert "처리: 건너뜀" in page.locator('[data-testid="imp-resolution-1"]').inner_text()
+    assert not page.locator('[data-imp-check="1"]').is_checked()
+    assert "선택 항목 반영 (2)" in page.locator('[data-testid="import-merge"]').inner_text()
+
+    # 체크박스 해제 → 건너뜀, 다시 체크 → 유지
+    page.locator('[data-imp-check="0"]').uncheck()
+    page.wait_for_timeout(150)
+    assert "처리: 건너뜀" in page.locator('[data-testid="imp-resolution-0"]').inner_text()
+    page.locator('[data-imp-check="0"]').check()
+    page.wait_for_timeout(150)
+
+    # 반영 → 결과 요약 카드 + 스냅숏
+    page.click('[data-testid="import-merge"]')
+    page.wait_for_selector('[data-testid="import-result"]')
+    st = s.state()
+    codes_now = {c["code"]: c for c in st["codes"]}
+    assert sorted(codes_now.keys()) == ["V13-BASE-01", "V13-NEW-04"], codes_now.keys()
+    base = codes_now["V13-BASE-01"]
+    assert base["description"] == "가져온 설명" and base["source"] == "외부 자료" and base["category"] == "인물", base
+    assert base["verification"] == "defined", base["verification"]
+    assert base["aliases"] == ["identity lock", "얼굴 고정", "새 별칭"], base["aliases"]
+    assert base["tags"] == ["인물", "일관성", "병합 태그"], base["tags"]
+    res_txt = page.locator('[data-testid="import-result"]').inner_text()
+    for frag in ["가져오기 결과", "새 코드 1건", "기존에 병합 1건", "건너뜀 1건", "V13-NEW-04", "V13-MERGE-02", "→ 기존 V13-BASE-01", "설명 채우기"]:
+        assert frag in res_txt, f"결과 카드에 {frag} 누락: {res_txt[:600]}"
+    h0 = st["history"][0]
+    assert h0["action"] == "비밀코드 가져오기" and h0["snapshot"] is not None
+    assert len(h0["snapshot"]["codes"]) == 1 and h0["snapshot"]["codes"][0]["code"] == "V13-BASE-01"
+    page.click('[data-act="dismiss-result"]')
+    page.wait_for_timeout(150)
+    assert page.locator('[data-testid="import-result"]').count() == 0
+
+    # ── 기본값(새 코드로 유지): 충돌 후보를 비교하지 않고 그대로 반영하면 새 코드로 추가 + 충돌 표시 ──
+    page.fill("#codeImportText", json.dumps([{"code": "V13-KEEP-05", "name": "얼굴 고정", "category": "인물", "verification": "의미 추정"}], ensure_ascii=False))
+    page.click('[data-testid="import-preview-btn"]')
+    page.wait_for_selector('[data-testid="import-preview"]')
+    assert "충돌 후보 1" in page.locator('[data-testid="import-preview"]').inner_text()
+    page.click('[data-testid="import-merge"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    keep = {c["code"]: c for c in st["codes"]}.get("V13-KEEP-05")
+    assert keep is not None and keep.get("conflictFlag"), keep
+    assert "V13-KEEP-05" in page.locator('[data-testid="import-result"]').inner_text()
+    assert "새 코드로 유지" in page.locator('[data-testid="import-result"]').inner_text()
+    page.click('[data-act="dismiss-result"]')
+    page.wait_for_timeout(100)
+
+    # ── 코드 상세 모달: 정의·별칭·검증 등급·출처 + 사용 이력 타임라인 ──
+    s.goto("studio")
+    page.fill("#studioRequest", "얼굴 고정으로 인물 화보 프롬프트 설계")
+    page.click('[data-testid="studio-assemble"]')
+    page.wait_for_selector("#studioResult")
+    page.wait_for_timeout(200)
+    assert any(c["code"] == "V13-BASE-01" and c["usageCount"] >= 1 for c in s.state()["codes"])
+    s.goto("codes")
+    code_card(page, "V13-BASE-01").locator('[data-detail]').click()
+    page.wait_for_selector('[data-testid="code-detail"]')
+    dtxt = page.locator('[data-testid="code-detail"]').inner_text()
+    for frag in ["V13-BASE-01", "인물 정체성 고정", "정의 확인", "출처 문서에 정의가 명시되어 있음", "가져온 설명", "외부 자료", "새 별칭", "사용 이력 타임라인 (1건)", "스튜디오 추천"]:
+        assert frag in dtxt, f"상세 모달에 {frag} 누락: {dtxt[:500]}"
+    assert page.locator('[data-testid="code-usage-timeline"] .timeline-item').count() == 1
+    page.locator('.modal [data-modal-close]').first.click()
+    page.wait_for_timeout(150)
+    # 사용 이력이 없는 코드는 안내 문구
+    code_card(page, "V13-NEW-04").locator('[data-detail]').click()
+    page.wait_for_selector('[data-testid="code-detail"]')
+    assert "아직 사용 이력이 없습니다" in page.locator('[data-testid="code-detail"]').inner_text()
+    page.locator('.modal [data-modal-close]').first.click()
+    page.wait_for_timeout(150)
+    s.close()
+
+    # ── Prompt Library: 최근 본 항목 + 검색어 강조 ──
+    s = Session(browser)
+    page = s.page
+    s.goto("library")
+    assert page.locator('[data-testid="lib-recent-only"]').inner_text().strip().endswith("0")
+    page.click('[data-testid="lib-recent-only"]')
+    page.wait_for_timeout(150)
+    assert page.locator('[data-testid="lib-recent-empty"]').count() == 1
+    page.click('[data-testid="lib-recent-only"]')
+    page.wait_for_timeout(150)
+    # 두 항목 열기 → 최근 순으로 기록 (최신이 앞). 데스크톱(1280)은 목록과 상세가 같이 보여서 바로 다음 카드를 누른다
+    page.locator('[data-select="1"]').click()
+    page.wait_for_selector('[data-testid="lib-detail"]')
+    page.locator('[data-select="2"]').click()
+    page.wait_for_timeout(250)
+    rec = s.state()["libraryRecent"]
+    assert [str(r["id"]) for r in rec] == ["2", "1"], rec
+    assert "최근 본" in page.locator('[data-testid="lib-recent-only"]').inner_text() and page.locator('[data-testid="lib-recent-only"]').inner_text().strip().endswith("2")
+    page.click('[data-testid="lib-recent-only"]')
+    page.wait_for_timeout(200)
+    cards = page.locator(".lib-card").all()
+    assert len(cards) == 2 and cards[0].get_attribute("data-select") == "2" and cards[1].get_attribute("data-select") == "1"
+    page.click('[data-testid="lib-recent-only"]')
+    page.wait_for_timeout(150)
+    # 검색어 강조
+    page.fill('[data-testid="lib-search"]', "얼굴")
+    page.wait_for_timeout(300)
+    assert page.locator(".lib-card mark.hl").count() > 0
+    assert page.locator(".lib-card mark.hl").first.inner_text() == "얼굴"
+    # 6.6 원본 150개 보존 확인 (강조는 표시만 바꿈)
+    assert page.evaluate("() => import('./js/data-library66.js').then(m => m.LIBRARY66.length)") == 150
+    # 상세 제목도 강조 (검색어가 상세 제목에 들어간 경우)
+    page.fill('[data-testid="lib-search"]', "질문") 
+    page.wait_for_timeout(300)
+    page.locator('[data-select="1"]').click()
+    page.wait_for_selector('[data-testid="lib-detail"]')
+    assert page.locator('[data-testid="lib-detail"] h2 mark.hl').count() == 1
+    assert page.locator('[data-testid="lib-detail"] h2 mark.hl').inner_text() == "질문"
+    page.fill('[data-testid="lib-search"]', "")
+    page.wait_for_timeout(200)
+    # 최근 본 5개 초과 → 최신 8개만 유지
+    rec_test = page.evaluate("""async () => {
+      const st = window.NOAH_LAB.getState();
+      const list = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, at: '2026-12-23T00:00:0' + i + 'Z' }));
+      const copy = JSON.parse(JSON.stringify(st)); copy.libraryRecent = list;
+      localStorage.setItem('noah_prompt_lab_v1', JSON.stringify(copy));
+      return copy.libraryRecent.length;
+    }""")
+    assert rec_test == 8
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main .view', timeout=15000)
+    s.goto("library")
+    assert len(s.state()["libraryRecent"]) == 8
+    # 다시 열면 1번이 맨 앞으로 + 최대 8개 유지
+    page.locator('[data-select="1"]').click()
+    page.wait_for_selector('[data-testid="lib-detail"]')
+    rec2 = s.state()["libraryRecent"]
+    assert len(rec2) == 8 and str(rec2[0]["id"]) == "1" and len({str(r["id"]) for r in rec2}) == 8
+    assert isinstance(rec2[0]["at"], str) and len(rec2[0]["at"]) > 10
+
+    # v1.2 상태(libraryRecent 없음) 호환: 기본 빈 배열, 백업 검증도 통과
+    compat = page.evaluate("""async () => {
+      const store = await import('./js/store.js');
+      const st = window.NOAH_LAB.getState();
+      const old = JSON.parse(JSON.stringify(st));
+      delete old.libraryRecent;
+      const v = store.validateBackup({ app: 'noah-ai-prompt-lab', schemaVersion: 1, data: old });
+      localStorage.setItem('noah_prompt_lab_v1', JSON.stringify(old));
+      return { ok: v.ok, errors: v.errors, count: v.counts.libraryRecent, norm: v.data.libraryRecent };
+    }""")
+    assert compat["ok"] is True and compat["errors"] == [] and compat["count"] == 0 and compat["norm"] == [], compat
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main .view', timeout=15000)
+    assert s.state()["libraryRecent"] == []
+    s.goto("library")
+    assert page.locator('[data-testid="lib-recent-only"]').inner_text().strip().endswith("0")
+    assert len(page.locator(".lib-card").all()) == 150
+    s.close()
+
+    # ── 모바일(390·320) 새 UI: 가로 넘침 0 · 대비 4.5:1 · 터치 44px ──
+    for (w, h, themes) in [(390, 844, ["light", "dark"]), (320, 568, ["light"])]:
+        m = Session(browser, viewport={"width": w, "height": h})
+        mp = m.page
+        for theme in themes:
+            m.goto("settings")
+            mp.click(f'[data-testid="theme-{theme}"]')
+            mp.wait_for_timeout(120)
+            # 코드: 기준 코드 + 충돌 미리보기 + 비교 모달 (곱은 테마 반복에서는 이미 있으면 재사용)
+            m.goto("codes")
+            if not any(c["code"] == "MOB-BASE-01" for c in m.state()["codes"]):
+                mp.click('[data-testid="code-add-toggle"]')
+                mp.fill("#cfCode", "MOB-BASE-01")
+                mp.fill("#cfName", "모바일 기준 코드")
+                mp.select_option("#cfVer", "inferred")
+                mp.fill("#cfAliases", "모바일 별칭, 얼굴 고정")
+                mp.click('[data-testid="code-save"]')
+                mp.wait_for_timeout(150)
+            mp.fill("#codeImportText", json.dumps([{"code": "MOB-MERGE-02", "name": "모바일 기준 코드", "aliases": ["새 모바일 별칭"], "description": "가져온 설명", "source": "외부 자료", "verification": "정의 확인"}], ensure_ascii=False))
+            mp.click('[data-testid="import-preview-btn"]')
+            mp.wait_for_selector('[data-testid="import-preview"]')
+            mp.click('[data-testid="import-compare-0"]')
+            mp.wait_for_selector('[data-testid="conflict-compare-table"]')
+            mp.wait_for_timeout(120)
+            fails = mp.evaluate(CONTRAST_JS)
+            bad = mp.evaluate(TOUCH_JS)
+            assert not fails, f"{w}-{theme} conflict modal contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} conflict modal touch {bad[:5]}"
+            mp.click('[data-cmp-res="merge"]')
+            mp.click('[data-testid="conflict-apply"]')
+            mp.wait_for_timeout(150)
+            mp.click('[data-testid="import-merge"]')
+            mp.wait_for_selector('[data-testid="import-result"]')
+            mp.wait_for_timeout(150)
+            ov = mp.evaluate(OVERFLOW_JS)
+            fails = mp.evaluate(CONTRAST_JS)
+            bad = mp.evaluate(TOUCH_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], f"{w}-{theme} codes result overflow {ov}"
+            assert not fails, f"{w}-{theme} codes result contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} codes result touch {bad[:5]}"
+            # 코드 상세 모달
+            code_card(mp, "MOB-BASE-01").locator('[data-detail]').click()
+            mp.wait_for_selector('[data-testid="code-detail"]')
+            mp.wait_for_timeout(120)
+            fails = mp.evaluate(CONTRAST_JS)
+            bad = mp.evaluate(TOUCH_JS)
+            assert not fails, f"{w}-{theme} code detail contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} code detail touch {bad[:5]}"
+            mp.locator('.modal [data-modal-close]').first.click()
+            mp.wait_for_timeout(100)
+            # 라이브러리: 최근 본 + 검색 강조 (이전 테마 반복에서 남은 검색어·필터 초기화)
+            m.goto("library")
+            mp.fill('[data-testid="lib-search"]', "")
+            if mp.locator('[data-testid="lib-recent-only"]').get_attribute("aria-pressed") == "true":
+                mp.click('[data-testid="lib-recent-only"]')
+            mp.wait_for_timeout(150)
+            mp.locator('[data-select="1"]').click()
+            mp.wait_for_selector('[data-testid="lib-detail"]')
+            mp.click('[data-act="back"]')
+            mp.wait_for_timeout(120)
+            mp.click('[data-testid="lib-recent-only"]')
+            mp.wait_for_timeout(150)
+            mp.fill('[data-testid="lib-search"]', "얼굴")
+            mp.wait_for_timeout(300)
+            mp.evaluate("() => window.scrollTo(0, 0)")
+            mp.wait_for_timeout(100)
+            ov = mp.evaluate(OVERFLOW_JS)
+            fails = mp.evaluate(CONTRAST_JS)
+            bad = mp.evaluate(TOUCH_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], f"{w}-{theme} library recent overflow {ov}"
+            assert not fails, f"{w}-{theme} library recent contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} library recent touch {bad[:5]}"
         m.close()
 
 

@@ -7,9 +7,36 @@ import { auditPrompt, renderAuditHTML } from '../audit.js';
 import { rerender } from '../router.js';
 
 const ui = {
-  q: '', cat: '전체', level: '전체', favOnly: false,
+  q: '', cat: '전체', level: '전체', favOnly: false, recentOnly: false,
   selId: null, answers: [], extra: '', mode: 'basic', edited: '', audit: null,
 };
+
+/** 검색어와 일치하는 부분을 <mark>로 강조 (나머지는 escape) */
+export function highlightMatch(text, query) {
+  const raw = String(text ?? '');
+  const term = String(query || '').trim();
+  if (!term) return esc(raw);
+  const lower = raw.toLowerCase(); const t = term.toLowerCase();
+  let out = ''; let i = 0;
+  while (i <= raw.length) {
+    const idx = lower.indexOf(t, i);
+    if (idx < 0) { out += esc(raw.slice(i)); break; }
+    out += esc(raw.slice(i, idx)) + `<mark class="hl">${esc(raw.slice(idx, idx + t.length))}</mark>`;
+    i = idx + t.length;
+    if (t.length === 0) break;
+  }
+  return out;
+}
+
+const RECENT_MAX = 8;
+function recordRecent(id) {
+  const key = String(id);
+  const storeId = /^\d+$/.test(key) ? Number(key) : key;
+  update((st) => {
+    const list = Array.isArray(st.libraryRecent) ? st.libraryRecent : [];
+    st.libraryRecent = [{ id: storeId, at: nowISO() }, ...list.filter((r) => String(r.id) !== key)].slice(0, RECENT_MAX);
+  });
+}
 
 export function allLibraryItems() {
   const s = getState();
@@ -153,16 +180,21 @@ export function renderLibrary(root) {
   const s = getState();
   const items = allLibraryItems();
   const favSet = new Set(s.libraryFavorites.map(Number));
+  const recentList = Array.isArray(s.libraryRecent) ? s.libraryRecent : [];
+  const recentIdx = new Map(recentList.map((r, i) => [String(r.id), i]));
   const q = ui.q.trim().toLowerCase();
   const cats = ['전체', ...LIB_CATEGORIES];
-  const filtered = items.filter((it) => {
+  let filtered = items.filter((it) => {
     const isCustom = it.origin === 'custom';
     if (ui.cat !== '전체' && it.cat !== ui.cat) return false;
     if (ui.level !== '전체' && it.level !== ui.level) return false;
     if (ui.favOnly && !(isCustom ? it.favorite : favSet.has(Number(it.id)))) return false;
+    if (ui.recentOnly && !recentIdx.has(String(it.id))) return false;
     if (!q) return true;
     return [it.topic, it.cat, it.level, it.fields, it.rule, it.format, it.task, ...(it.check || [])].join(' ').toLowerCase().includes(q);
   });
+  if (ui.recentOnly) filtered = [...filtered].sort((a, b) => recentIdx.get(String(a.id)) - recentIdx.get(String(b.id)));
+  const hl = (text) => highlightMatch(text, ui.q);
   const countsByCat = {};
   for (const it of items) countsByCat[it.cat] = (countsByCat[it.cat] || 0) + 1;
   const selItem = ui.selId !== null ? findItem(ui.selId) : null;
@@ -179,8 +211,8 @@ export function renderLibrary(root) {
           <span class="tag">${esc(it.cat)}</span>
           <span class="badge ${it.level === '초급' ? 'badge-ok' : it.level === '중급' ? 'badge-cyan' : 'badge-accent'}">${esc(it.level)}</span>
         </div>
-        <div class="lib-card-title">${esc(it.topic)}</div>
-        <div class="lib-card-desc">${esc(it.rule || it.task || '')}</div>
+        <div class="lib-card-title">${hl(it.topic)}</div>
+        <div class="lib-card-desc">${hl(it.rule || it.task || '')}</div>
       </div>
       <button type="button" class="fav-btn ${fav ? 'is-on' : ''}" data-fav="${esc(it.id)}" aria-label="${esc(it.topic)} 즐겨찾기 ${fav ? '해제' : '추가'}" aria-pressed="${fav}">${icon('star', 20)}</button>
     </div>`;
@@ -197,7 +229,7 @@ export function renderLibrary(root) {
             <span class="tag">${esc(selItem.cat)}</span>
             <span class="badge ${selItem.level === '초급' ? 'badge-ok' : selItem.level === '중급' ? 'badge-cyan' : 'badge-accent'}">${esc(selItem.level)}</span>
           </div>
-          <h2 class="detail-title">${esc(selItem.topic)}</h2>
+          <h2 class="detail-title">${hl(selItem.topic)}</h2>
         </div>
         <div class="row">
           <button type="button" class="fav-btn ${isFav ? 'is-on' : ''}" data-fav="${esc(selItem.id)}" aria-label="즐겨찾기" aria-pressed="${isFav}">${icon('star', 22)}</button>
@@ -259,6 +291,7 @@ export function renderLibrary(root) {
           <select class="select" id="libCat" aria-label="분야 필터" style="width:auto;min-width:150px"><option value="전체" ${ui.cat === '전체' ? 'selected' : ''}>분야: 전체 (${items.length})</option>${cats.slice(1).map((c) => `<option value="${esc(c)}" ${ui.cat === c ? 'selected' : ''}>${esc(c)} (${countsByCat[c] || 0})</option>`).join('')}</select>
           <select class="select" id="libLevel" aria-label="난이도 필터" style="width:auto;min-width:120px"><option value="전체" ${ui.level === '전체' ? 'selected' : ''}>난이도: 전체</option>${LIB_LEVELS.map((l) => `<option value="${esc(l)}" ${ui.level === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
           <button type="button" class="chip ${ui.favOnly ? 'is-active' : ''}" id="libFavOnly" aria-pressed="${ui.favOnly}">${icon('star', 15)} 즐겨찾기만</button>
+          <button type="button" class="chip ${ui.recentOnly ? 'is-active' : ''}" id="libRecentOnly" aria-pressed="${ui.recentOnly}" data-testid="lib-recent-only">${icon('clock', 15)} 최근 본 <span class="chip-count">${recentList.length}</span></button>
           <span class="muted" style="font-size:.8rem" data-testid="lib-count">표시 ${filtered.length} / ${items.length} · 원본 6.6 ${LIBRARY66.length} · 나만의 ${s.customPrompts.length}</span>
         </div>
         <div class="chip-scroll" aria-label="분야 빠른 필터">
@@ -270,7 +303,7 @@ export function renderLibrary(root) {
 
     <div class="lib-layout ${selItem ? 'has-selection' : ''}" data-testid="lib-layout">
       <div class="lib-list-wrap">
-        ${filtered.length ? `<div class="lib-list">${cards}</div>` : `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 프롬프트가 없습니다</div><div class="empty-desc">검색어를 지우거나 분야·난이도 필터를 넓혀 보세요.</div></div>`}
+        ${filtered.length ? `<div class="lib-list">${cards}</div>` : (ui.recentOnly && recentList.length === 0 && !q && ui.cat === '전체' && ui.level === '전체' && !ui.favOnly ? `<div class="empty" data-testid="lib-recent-empty"><span class="empty-icon">${icon('clock', 22)}</span><div class="empty-title">최근 본 프롬프트가 없습니다</div><div class="empty-desc">목록에서 프롬프트를 열면 여기에 최근 순으로 최대 ${RECENT_MAX}개까지 표시됩니다. 이 기록은 이 브라우저에만 저장됩니다.</div></div>` : `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 프롬프트가 없습니다</div><div class="empty-desc">검색어를 지우거나 분야·난이도·최근 본 필터를 넓혀 보세요.</div></div>`)}
       </div>
       ${detailHTML}
     </div>
@@ -289,11 +322,12 @@ export function renderLibrary(root) {
   $('#libCat')?.addEventListener('change', (e) => { ui.cat = e.target.value; rerender(); });
   $('#libLevel')?.addEventListener('change', (e) => { ui.level = e.target.value; rerender(); });
   $('#libFavOnly')?.addEventListener('click', () => { ui.favOnly = !ui.favOnly; rerender(); });
+  $('#libRecentOnly')?.addEventListener('click', () => { ui.recentOnly = !ui.recentOnly; rerender(); });
   root.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => { ui.cat = b.dataset.cat; rerender(); }));
 
   // 카드 선택 + 즐겨찾기
   root.querySelectorAll('[data-select]').forEach((card) => {
-    const pick = () => { const id = card.dataset.select; loadDetail(/^\d+$/.test(id) ? Number(id) : id); rerender(); if (window.matchMedia('(max-width: 1079px)').matches) requestAnimationFrame(() => root.querySelector('.lib-detail')?.scrollIntoView({ block: 'start' })); };
+    const pick = () => { const id = card.dataset.select; recordRecent(id); loadDetail(/^\d+$/.test(id) ? Number(id) : id); rerender(); if (window.matchMedia('(max-width: 1079px)').matches) requestAnimationFrame(() => root.querySelector('.lib-detail')?.scrollIntoView({ block: 'start' })); };
     card.addEventListener('click', (e) => { if (e.target.closest('[data-fav]')) return; pick(); });
     card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
   });
@@ -364,6 +398,7 @@ export function renderLibrary(root) {
       mutate('prompt', '나만의 프롬프트 삭제', selItem.topic, idStr, (st) => {
         st.customPrompts = st.customPrompts.filter((c) => c.id !== idStr);
         delete st.libraryDrafts[idStr];
+        st.libraryRecent = (st.libraryRecent || []).filter((r) => String(r.id) !== idStr);
       });
       ui.selId = null; ui.edited = ''; ui.audit = null;
       toast('나만의 프롬프트를 삭제했습니다.', 'success');

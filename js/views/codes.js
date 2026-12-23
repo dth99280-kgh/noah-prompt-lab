@@ -1,19 +1,64 @@
-// Secret Code Lab — 원본 607건 미확보 빈 상태 · 수동 CRUD · JSON/CSV 가져오기 미리보기 · 충돌 탐지 · 4단계 검증 등급 · 사용 이력
+// Secret Code Lab — 원본 607건 미확보 빈 상태 · 수동 CRUD · JSON/CSV 가져오기 미리보기 · 빈 템플릿 · 충돌 후보 비교·해소 · 결과 요약 · 4단계 검증 등급 · 사용 이력 · 코드 상세
 import { VERIFICATION_LEVELS, CODE_CATEGORIES } from '../constants.js';
 import { getState, mutate } from '../store.js';
-import { icon, esc, toast, uid, nowISO, fmtDateTime, confirmModal } from '../ui.js';
+import { icon, esc, toast, uid, nowISO, fmtDateTime, confirmModal, openModal, downloadFile } from '../ui.js';
 import { rerender } from '../router.js';
 
 const ui = {
   q: '', category: '전체', verification: '전체',
   showForm: false, editId: null, formError: '',
   form: { code: '', name: '', category: '공통', verification: 'pending', aliases: '', source: '', tags: '', description: '' },
-  importFormat: 'json', importText: '', importPreview: null, importError: '',
+  importFormat: 'json', importText: '', importPreview: null, importError: '', lastImport: null,
 };
 
 const VER_CLS = { verified: 'ok', defined: 'cyan', inferred: 'warn', pending: 'neutral' };
+const VER_RANK = { verified: 4, defined: 3, inferred: 2, pending: 1 };
+const RES_LABEL = { keep: '새 코드로 유지', merge: '기존 코드에 병합', skip: '건너뜀' };
+const RES_CLS = { keep: 'badge-warn', merge: 'badge-cyan', skip: 'badge-neutral' };
 const norm = (s) => String(s || '').trim().toLowerCase();
 const splitList = (s) => [...new Set(String(s || '').split(/[,\n;]+/).map((x) => x.trim()).filter(Boolean))];
+function verLabel(id) { return (VERIFICATION_LEVELS.find((x) => x.id === id) || VERIFICATION_LEVELS[3]).label; }
+function willApply(it) { return it.status === 'new' ? !!it.checked : it.status === 'conflict' && it.resolution !== 'skip'; }
+
+/** 빈 JSON 템플릿 — 필드 이름만 있고 예시 코드·가짜 데이터는 없음 */
+export function buildTemplateJSON() {
+  return JSON.stringify({
+    _guide: '빈 템플릿입니다. 예시 코드는 들어 있지 않습니다. code와 name을 채워 저장한 뒤 JSON 가져오기에 붙여넣거나 파일로 선택하세요. verification에는 검증 완료 / 정의 확인 / 의미 추정 / 검증 대기 중 하나를 적습니다.',
+    codes: [{ code: '', name: '', category: '', aliases: [], description: '', verification: '', source: '', tags: [] }],
+  }, null, 2) + '\n';
+}
+
+/** 빈 CSV 템플릿 — 헤더 줄만 있음 */
+export function buildTemplateCSV() {
+  return 'code,name,category,aliases,description,verification,source,tags\n';
+}
+
+/** 충돌 후보를 기존 코드에 병합할 때 바뀌는 값 — 기존 정보는 지우지 않고 빈칸·합집합·등급 상향만 한다 */
+export function computeMerge(existing, incoming) {
+  const patch = {}; const changes = [];
+  const ex = existing || {};
+  if (!String(ex.description || '').trim() && String(incoming.description || '').trim()) { patch.description = incoming.description; changes.push('설명 채우기'); }
+  if (!String(ex.source || '').trim() && String(incoming.source || '').trim()) { patch.source = incoming.source; changes.push(`출처 채우기 (${incoming.source})`); }
+  if ((!ex.category || ex.category === '기타') && incoming.category && incoming.category !== '기타') { patch.category = incoming.category; changes.push(`분류 → ${incoming.category}`); }
+  const curAliases = Array.isArray(ex.aliases) ? ex.aliases : [];
+  const newAliases = [...curAliases];
+  const aliasNorm = new Set(newAliases.map(norm));
+  for (const a of incoming.aliases || []) { const k = norm(a); if (k && !aliasNorm.has(k)) { newAliases.push(a); aliasNorm.add(k); } }
+  if (incoming.name && norm(incoming.name) !== norm(ex.name) && !aliasNorm.has(norm(incoming.name))) {
+    newAliases.push(incoming.name); aliasNorm.add(norm(incoming.name)); changes.push(`가져온 이름을 별칭으로 추가 (${incoming.name})`);
+  }
+  if (newAliases.length !== curAliases.length) { patch.aliases = newAliases; changes.push(`별칭 합치기 (+${newAliases.length - curAliases.length})`); }
+  const curTags = Array.isArray(ex.tags) ? ex.tags : [];
+  const newTags = [...curTags];
+  const tagNorm = new Set(newTags.map(norm));
+  for (const t of incoming.tags || []) { const k = norm(t); if (k && !tagNorm.has(k)) { newTags.push(t); tagNorm.add(k); } }
+  if (newTags.length !== curTags.length) { patch.tags = newTags; changes.push(`태그 합치기 (+${newTags.length - curTags.length})`); }
+  if ((VER_RANK[incoming.verification] || 0) > (VER_RANK[ex.verification] || 0)) {
+    patch.verification = incoming.verification;
+    changes.push(`검증 등급 올리기 (${verLabel(ex.verification)} → ${verLabel(incoming.verification)})`);
+  }
+  return { patch, changes };
+}
 
 export function computeConflicts(codes) {
   const map = new Map();
@@ -121,25 +166,35 @@ function buildPreview() {
     ui.importError = `읽기 실패: ${e.message}`; ui.importPreview = null; return;
   }
   const existingCodes = new Map(s.codes.map((c) => [norm(c.code), c]));
-  const existingNames = new Map(s.codes.map((c) => [norm(c.name), c]));
-  const existingAliases = new Map();
-  for (const c of s.codes) for (const a of c.aliases || []) existingAliases.set(norm(a), c);
   const seenCodes = new Set();
   const items = raws.map((r) => {
     const it = normalizeItem(r);
     let status = 'new'; let note = '';
+    let conflictExistingId = null; let conflictOverlap = [];
     if (it.invalidReason) { status = 'invalid'; note = it.invalidReason; }
     else if (existingCodes.has(norm(it.code))) { status = 'duplicate'; note = `이미 등록된 코드 (${existingCodes.get(norm(it.code)).name}) — 건너뜁니다`; }
     else if (seenCodes.has(norm(it.code))) { status = 'duplicate'; note = '가져오기 목록 안에서 코드가 중복 — 건너뜁니다'; }
     else {
-      const conflicts = [];
-      if (existingNames.has(norm(it.name))) conflicts.push(`이름 "${existingNames.get(norm(it.name)).code}"`);
-      for (const a of it.aliases) { if (existingAliases.has(norm(a))) conflicts.push(`별칭 "${a}" → ${existingAliases.get(norm(a)).code}`); if (existingNames.has(norm(a))) conflicts.push(`별칭 "${a}" → ${existingNames.get(norm(a)).code}`); }
-      if (existingAliases.has(norm(it.name))) conflicts.push(`이름이 ${existingAliases.get(norm(it.name)).code}의 별칭`);
-      if (conflicts.length) { status = 'conflict'; note = `충돌 후보: ${conflicts.slice(0, 2).join(' / ')}`; }
+      // 이름·별칭이 기존 코드의 코드·이름·별칭과 겹치는지 (computeConflicts와 같은 규칙)
+      const inKeys = new Set([it.code, it.name, ...it.aliases].map(norm).filter(Boolean));
+      const matches = [];
+      for (const c of s.codes) {
+        const cKeys = new Set([c.code, c.name, ...(c.aliases || [])].map(norm).filter(Boolean));
+        const overlap = [...inKeys].filter((k) => cKeys.has(k));
+        if (overlap.length) matches.push({ existing: c, overlap });
+      }
+      if (matches.length) {
+        status = 'conflict';
+        conflictExistingId = matches[0].existing.id;
+        conflictOverlap = matches[0].overlap.slice(0, 4);
+        note = `충돌 후보: ${matches.slice(0, 2).map((m) => `${m.existing.code}와 겹침(${m.overlap.slice(0, 3).join(', ')})`).join(' / ')}`;
+      }
     }
     if (!it.invalidReason) seenCodes.add(norm(it.code));
-    return { ...it, status, note, checked: status === 'new' || status === 'conflict' };
+    return {
+      ...it, status, note, checked: status === 'new' || status === 'conflict',
+      resolution: status === 'conflict' ? 'keep' : null, prevResolution: status === 'conflict' ? 'keep' : null, conflictExistingId, conflictOverlap,
+    };
   });
   const counts = { new: 0, conflict: 0, duplicate: 0, invalid: 0 };
   for (const it of items) counts[it.status]++;
@@ -154,6 +209,106 @@ function startEdit(c) {
   };
   rerender();
   requestAnimationFrame(() => document.getElementById('codeForm')?.scrollIntoView({ block: 'start' }));
+}
+
+function openConflictModal(index) {
+  const p = ui.importPreview; if (!p) return;
+  const it = p.items[index]; if (!it || it.status !== 'conflict') return;
+  const existing = getState().codes.find((c) => c.id === it.conflictExistingId);
+  if (!existing) { toast('비교할 기존 코드를 찾지 못했습니다.', 'warn'); return; }
+  const rows = [
+    ['코드', existing.code, it.code], ['이름', existing.name, it.name],
+    ['분류', existing.category || '기타', it.category || '기타'],
+    ['검증 등급', verLabel(existing.verification), verLabel(it.verification)],
+    ['별칭', (existing.aliases || []).join(', ') || '-', (it.aliases || []).join(', ') || '-'],
+    ['태그', (existing.tags || []).join(', ') || '-', (it.tags || []).join(', ') || '-'],
+    ['출처', existing.source || '-', it.source || '-'],
+    ['설명', existing.description || '-', it.description || '-'],
+  ];
+  const diffRows = rows.map(([label, exV, inV]) => {
+    const diff = String(exV).trim().toLowerCase() !== String(inV).trim().toLowerCase();
+    return `<tr data-cmp-row="${esc(label)}" class="${diff ? 'cmp-diff' : ''}">
+      <th scope="row">${esc(label)}${diff ? ' <span class="badge badge-warn">다름</span>' : ''}</th>
+      <td>${esc(exV)}</td><td>${esc(inV)}</td></tr>`;
+  }).join('');
+  const mergeInfo = computeMerge(existing, it);
+  const body = `<div class="stack" data-testid="conflict-compare">
+    <div class="notice notice-warn"><strong>충돌 후보 — ${esc(String(it.note || '').replace(/^충돌 후보: /, ''))}</strong><br>원본은 덮어쓰지 않습니다. 기존 코드와 가져올 항목 중 무엇을 어떻게 남길지 직접 고르세요.</div>
+    <div class="table-wrap"><table class="table cmp-table" data-testid="conflict-compare-table">
+      <thead><tr><th scope="col">항목</th><th scope="col">기존 코드 · ${esc(existing.code)}</th><th scope="col">가져올 항목 · ${esc(it.code)}</th></tr></thead>
+      <tbody>${diffRows}</tbody>
+    </table></div>
+    <div class="field">
+      <span class="field-label" id="cmpChoiceLbl">이 충돌을 어떻게 처리할까요?</span>
+      <div class="segmented" role="group" aria-labelledby="cmpChoiceLbl" data-testid="conflict-resolution">
+        <button type="button" class="seg-btn" data-cmp-res="keep" aria-pressed="false">새 코드로 유지</button>
+        <button type="button" class="seg-btn" data-cmp-res="merge" aria-pressed="false">기존 코드에 병합</button>
+        <button type="button" class="seg-btn" data-cmp-res="skip" aria-pressed="false">건너뛰기</button>
+      </div>
+    </div>
+    <div class="notice notice-info" id="cmpResDesc" data-testid="conflict-resolution-desc"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-modal-close>취소</button>
+      <button type="button" class="btn" id="cmpApply" data-testid="conflict-apply">이 설정 적용</button>
+    </div>
+  </div>`;
+  const api = openModal({ title: `충돌 후보 비교 — ${it.code} ↔ ${existing.code}`, subtitle: '기존 코드와 가져올 항목을 나란히 보고 처리 방법을 고릅니다.', size: 'lg', body });
+  let choice = it.resolution || 'keep';
+  const desc = {
+    keep: '기존 코드는 그대로 두고, 가져올 항목을 별도의 새 코드로 추가합니다. 충돌 후보 표시가 남습니다.',
+    merge: `가져올 항목을 새로 추가하지 않고 기존 코드 ${existing.code}에 없는 정보만 합칩니다. ${mergeInfo.changes.length ? '바뀔 항목: ' + mergeInfo.changes.join(' · ') : '바뀌는 항목이 없습니다(기존 정보가 더 많음).'}`,
+    skip: '가져오지 않고 건너뜁니다. 기존 코드는 그대로입니다.',
+  };
+  const renderChoice = () => {
+    api.body.querySelectorAll('[data-cmp-res]').forEach((b) => {
+      const on = b.dataset.cmpRes === choice;
+      b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on));
+    });
+    const el = api.body.querySelector('#cmpResDesc'); if (el) el.textContent = desc[choice];
+  };
+  api.body.querySelectorAll('[data-cmp-res]').forEach((b) => b.addEventListener('click', () => { choice = b.dataset.cmpRes; renderChoice(); }));
+  renderChoice();
+  api.body.querySelector('#cmpApply').addEventListener('click', () => {
+    it.resolution = choice;
+    if (choice !== 'skip') it.prevResolution = choice;
+    it.checked = choice !== 'skip';
+    api.close();
+    rerender();
+    toast(choice === 'merge' ? `기존 코드 ${existing.code}에 병합하도록 설정했습니다.` : choice === 'skip' ? '가져오기에서 건너뛰도록 설정했습니다.' : '새 코드로 유지하도록 설정했습니다.', 'success');
+  });
+}
+
+function openCodeDetail(id) {
+  const c = getState().codes.find((x) => x.id === id); if (!c) return;
+  const v = VERIFICATION_LEVELS.find((x) => x.id === c.verification) || VERIFICATION_LEVELS[3];
+  const logs = c.usageLog || [];
+  const cf = computeConflicts(getState().codes).get(c.id) || [];
+  const body = `<div class="stack" data-testid="code-detail">
+    <div class="row-wrap" style="gap:6px">
+      <span class="badge badge-neutral">${esc(c.category || '기타')}</span>
+      <span class="badge badge-${VER_CLS[c.verification] || 'neutral'}">${esc(v.label)}</span>
+      ${cf.length ? `<span class="badge badge-warn">충돌 후보 ${cf.length}</span>` : ''}
+      <span class="tag">사용 ${c.usageCount || 0}회</span>
+    </div>
+    <dl class="kv">
+      <dt>코드</dt><dd><span class="code-id">${esc(c.code)}</span></dd>
+      <dt>이름</dt><dd>${esc(c.name)}</dd>
+      <dt>정의 · 검증 등급</dt><dd>${esc(v.label)} — ${esc(v.desc)}</dd>
+      <dt>설명 · 규칙</dt><dd style="white-space:pre-wrap">${esc(c.description || '미기록')}</dd>
+      <dt>별칭</dt><dd>${(c.aliases || []).length ? c.aliases.map((a) => `<span class="tag">${esc(a)}</span>`).join(' ') : '없음'}</dd>
+      <dt>태그</dt><dd>${(c.tags || []).length ? c.tags.map((a) => `<span class="tag">${esc(a)}</span>`).join(' ') : '없음'}</dd>
+      <dt>출처</dt><dd>${esc(c.source || '미기록')}</dd>
+      <dt>최초 등록</dt><dd>${esc(fmtDateTime(c.createdAt))}</dd>
+      <dt>최근 수정</dt><dd>${esc(fmtDateTime(c.updatedAt))}</dd>
+      <dt>최근 사용</dt><dd>${c.lastUsedAt ? esc(fmtDateTime(c.lastUsedAt)) : '없음'}</dd>
+    </dl>
+    ${cf.length ? `<div class="notice notice-warn">충돌 후보: ${cf.map(esc).join(' / ')}</div>` : ''}
+    <div>
+      <div class="section-label">사용 이력 타임라인 (${logs.length}건)</div>
+      ${logs.length ? `<ol class="timeline" data-testid="code-usage-timeline">${logs.map((l) => `<li class="timeline-item"><span class="timeline-dot" aria-hidden="true"></span><div><div class="strong" style="font-size:.82rem">${esc(fmtDateTime(l.at))}</div><div class="muted" style="font-size:.78rem">${esc(l.note || '사용 기록')}</div></div></li>`).join('')}</ol>` : '<p class="hint mt-2">아직 사용 이력이 없습니다. Prompt Studio에서 이 코드가 추천되면 사용 시각과 함께 여기에 기록됩니다.</p>'}
+    </div>
+  </div>`;
+  openModal({ title: `${c.code} · ${c.name}`, subtitle: '비밀코드 상세 — 정의·별칭·검증 등급·출처·사용 이력', size: 'md', body });
 }
 
 export function renderCodes(root) {
@@ -171,6 +326,24 @@ export function renderCodes(root) {
   const cats = ['전체', ...new Set([...CODE_CATEGORIES, ...s.codes.map((c) => c.category).filter(Boolean)])];
 
   const preview = ui.importPreview;
+  const lastImport = ui.lastImport;
+  const resultHTML = lastImport ? (() => {
+    const sd = lastImport.skippedDetail || { duplicate: 0, invalid: 0 };
+    const excluded = Math.max(0, lastImport.skipped - (sd.duplicate || 0) - (sd.invalid || 0));
+    const rows = [
+      ...lastImport.added.map((a) => `<div class="list-item"><div class="list-item-main"><div class="list-item-title"><span class="code-id">${esc(a.code)}</span> · ${esc(a.name)}</div><div class="list-item-sub">${a.conflict ? '새 코드로 유지 — 충돌 후보 표시가 남습니다.' : '새 코드로 추가했습니다.'}</div></div><span class="badge badge-ok">추가</span></div>`),
+      ...lastImport.merged.map((m) => `<div class="list-item"><div class="list-item-main"><div class="list-item-title"><span class="code-id">${esc(m.code)}</span> · ${esc(m.name)} → 기존 ${esc(m.existingCode)} (${esc(m.existingName)})</div><div class="list-item-sub">${esc(m.changes.length ? m.changes.join(' · ') : '바뀐 항목 없음')}</div></div><span class="badge badge-cyan">병합</span></div>`),
+    ].join('');
+    return `<section class="card card-accent" data-testid="import-result">
+      <div class="card-head" style="flex-wrap:wrap">
+        <div class="grow"><h2 class="card-title">${icon('check', 19)} 가져오기 결과 <span class="badge badge-neutral">${esc(fmtDateTime(lastImport.at))} · ${esc(lastImport.format)}</span></h2>
+        <p class="card-sub">새 코드 ${lastImport.added.length}건 · 기존에 병합 ${lastImport.merged.length}건 · 건너뜀 ${lastImport.skipped}건 (중복 ${sd.duplicate || 0} · 형식 오류 ${sd.invalid || 0} · 제외 ${excluded})</p></div>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="dismiss-result">${icon('x', 16)} 닫기</button>
+      </div>
+      ${rows ? `<div class="list">${rows}</div>` : '<p class="hint">추가되거나 병합된 항목이 없습니다.</p>'}
+      <p class="fineprint mt-2">가져오기 직전 상태는 History에 스냅숏으로 남아 있어 「복원」으로 되돌릴 수 있습니다. 빈 템플릿과 직접 가져온 항목만 저장하며 원본 607건을 지어내지 않습니다.</p>
+    </section>`;
+  })() : '';
 
   root.innerHTML = `<div class="view" data-view="codes">
     ${s.codes.length === 0 ? `<div class="empty card" data-testid="codes-empty" style="border-style:dashed">
@@ -181,6 +354,8 @@ export function renderCodes(root) {
     </div>` : ''}
 
     <div class="notice notice-info"><strong>Secret Code Lab</strong> — 비밀코드는 프롬프트 조립에 참조할 짧은 규칙·코드 조각입니다. 4단계 검증 등급과 출처를 함께 기록하며, 이름·별칭이 겹치면 충돌 후보로 표시합니다.</div>
+
+    ${resultHTML}
 
     <section class="card">
       <div class="card-head">
@@ -216,8 +391,14 @@ export function renderCodes(root) {
     </section>` : ''}
 
     <section class="card" id="codeImport">
-      <div class="card-head"><div><h2 class="card-title">${icon('upload', 19)} JSON · CSV 가져오기</h2><p class="card-sub">붙여넣거나 파일을 선택해 미리보기 → 중복 후보 확인 → 사용자 승인 후에만 병합합니다.</p></div></div>
+      <div class="card-head"><div><h2 class="card-title">${icon('upload', 19)} JSON · CSV 가져오기</h2><p class="card-sub">빈 템플릿으로 작성하거나 붙여넣어 미리보기 → 충돌 후보 비교·해소 → 사용자 승인 후에만 반영합니다.</p></div></div>
       <div class="stack">
+        <div class="row row-wrap" data-testid="code-template-row">
+          <span class="field-label">빈 템플릿 다운로드</span>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="tpl-json" data-testid="code-template-json">${icon('download', 16)} JSON 템플릿</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="tpl-csv" data-testid="code-template-csv">${icon('download', 16)} CSV 템플릿</button>
+          <span class="hint">예시 코드 없이 칸 이름만 있는 빈 템플릿입니다. 값을 채워 저장한 뒤 파일을 선택하거나 붙여넣으세요.</span>
+        </div>
         <div class="row row-wrap">
           <div class="segmented" role="group" aria-label="가져오기 형식">
             <button type="button" class="seg-btn ${ui.importFormat === 'json' ? 'is-active' : ''}" data-impfmt="json" aria-pressed="${ui.importFormat === 'json'}">JSON</button>
@@ -231,13 +412,17 @@ export function renderCodes(root) {
         <div class="btn-row"><button type="button" class="btn btn-soft" data-act="preview-import" data-testid="import-preview-btn">${icon('eye', 17)} 미리보기 · 중복 탐지</button>${preview ? '<button type="button" class="btn btn-ghost" data-act="clear-import">지우기</button>' : ''}</div>
         ${preview ? `<div class="stack" data-testid="import-preview">
           <div class="row-wrap"><span class="badge badge-ok">신규 ${preview.counts.new}</span><span class="badge badge-warn">충돌 후보 ${preview.counts.conflict}</span><span class="badge badge-neutral">중복 ${preview.counts.duplicate}</span><span class="badge badge-bad">형식 오류 ${preview.counts.invalid}</span><span class="muted" style="font-size:.78rem">${preview.items.length}행 · ${preview.format}</span></div>
-          <div class="list">${preview.items.map((it, i) => `<div class="import-row ${it.status === 'duplicate' ? 'is-dup' : ''} ${it.status === 'invalid' ? 'is-invalid' : ''}">
-            <input type="checkbox" data-imp-check="${i}" ${it.checked ? 'checked' : ''} ${it.status === 'invalid' || it.status === 'duplicate' ? 'disabled' : ''} aria-label="가져오기 선택 ${esc(it.code || i + 1)}" style="width:20px;height:20px;accent-color:var(--accent-bg)">
-            <div class="grow"><div><span class="code-id">${esc(it.code || '(코드 없음)')}</span> · <span class="strong">${esc(it.name || '(이름 없음)')}</span></div><div class="muted" style="font-size:.76rem">${esc(it.description || '설명 없음')}${it.aliases.length ? ` · 별칭: ${esc(it.aliases.join(', '))}` : ''}</div>${it.note ? `<div style="font-size:.76rem" class="${it.status === 'conflict' ? 'notice-warn' : 'muted'}">${esc(it.note)}</div>` : ''}</div>
+          <div class="list">${preview.items.map((it, i) => {
+            const chkOn = it.status === 'conflict' ? it.resolution !== 'skip' : it.checked;
+            const res = it.status === 'conflict' ? (it.resolution || 'keep') : null;
+            return `<div class="import-row ${it.status === 'duplicate' ? 'is-dup' : ''} ${it.status === 'invalid' ? 'is-invalid' : ''}" data-imp-status="${it.status}">
+            <input type="checkbox" data-imp-check="${i}" ${chkOn ? 'checked' : ''} ${it.status === 'invalid' || it.status === 'duplicate' ? 'disabled' : ''} aria-label="가져오기 선택 ${esc(it.code || i + 1)}" style="width:20px;height:20px;accent-color:var(--accent-bg)">
+            <div class="grow"><div><span class="code-id">${esc(it.code || '(코드 없음)')}</span> · <span class="strong">${esc(it.name || '(이름 없음)')}</span></div><div class="muted" style="font-size:.76rem">${esc(it.description || '설명 없음')}${it.aliases.length ? ` · 별칭: ${esc(it.aliases.join(', '))}` : ''}</div>${it.note ? `<div style="font-size:.76rem" class="${it.status === 'conflict' ? 'notice-warn' : 'muted'}">${esc(it.note)}</div>` : ''}${res ? `<div class="row-wrap mt-1"><span class="badge ${RES_CLS[res]}" data-testid="imp-resolution-${i}">처리: ${RES_LABEL[res]}</span></div>` : ''}</div>
             <span class="badge ${it.status === 'new' ? 'badge-ok' : it.status === 'conflict' ? 'badge-warn' : it.status === 'duplicate' ? 'badge-neutral' : 'badge-bad'}">${it.status === 'new' ? '신규' : it.status === 'conflict' ? '충돌 후보' : it.status === 'duplicate' ? '중복' : '오류'}</span>
-          </div>`).join('')}</div>
-          <div class="btn-row"><button type="button" class="btn" data-act="merge-import" data-testid="import-merge" ${preview.items.some((it) => it.checked) ? '' : 'disabled'}>${icon('check', 17)} 선택 항목 병합 (${preview.items.filter((it) => it.checked && it.status !== 'invalid' && it.status !== 'duplicate').length})</button><button type="button" class="btn btn-ghost" data-act="clear-import">취소</button></div>
-          <p class="fineprint">중복·형식 오류 행은 병합 대상에서 제외됩니다. 체크한 항목만 사용자 승인으로 병합됩니다.</p>
+            ${it.status === 'conflict' ? `<button type="button" class="btn btn-sm btn-soft" data-cmp="${i}" data-testid="import-compare-${i}">${icon('eye', 15)} 비교·해소</button>` : ''}
+          </div>`; }).join('')}</div>
+          <div class="btn-row"><button type="button" class="btn" data-act="merge-import" data-testid="import-merge" ${preview.items.some(willApply) ? '' : 'disabled'}>${icon('check', 17)} 선택 항목 반영 (${preview.items.filter(willApply).length})</button><button type="button" class="btn btn-ghost" data-act="clear-import">취소</button></div>
+          <p class="fineprint">중복·형식 오류 행은 반영 대상에서 제외됩니다. 충돌 후보는 「비교·해소」로 새 코드로 유지 / 기존 코드에 병합 / 건너뛰기를 고를 수 있고, 체크한 항목만 사용자 승인으로 반영됩니다.</p>
         </div>` : ''}
       </div>
     </section>
@@ -254,6 +439,7 @@ export function renderCodes(root) {
             <span class="badge badge-${VER_CLS[c.verification] || 'neutral'}">${esc(v.label)}</span>
             ${cf.length ? `<span class="badge badge-warn">${icon('alert', 13)} 충돌 ${cf.length}</span>` : ''}
             <span class="grow"></span>
+            <button type="button" class="icon-btn" data-detail="${c.id}" aria-label="코드 상세 보기" data-testid="code-detail-btn">${icon('eye', 18)}</button>
             <button type="button" class="icon-btn" data-edit="${c.id}" aria-label="코드 수정">${icon('edit', 18)}</button>
             <button type="button" class="icon-btn" data-del="${c.id}" aria-label="코드 삭제">${icon('trash', 18)}</button>
           </div>
@@ -311,6 +497,7 @@ export function renderCodes(root) {
     rerender();
   });
 
+  root.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => openCodeDetail(b.dataset.detail)));
   root.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => { const c = getState().codes.find((x) => x.id === b.dataset.edit); if (c) startEdit(c); }));
   root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
     const c = getState().codes.find((x) => x.id === b.dataset.del);
@@ -349,19 +536,47 @@ export function renderCodes(root) {
     }
   });
   $('[data-act="clear-import"]')?.addEventListener('click', () => { ui.importPreview = null; ui.importText = ''; ui.importError = ''; rerender(); });
+  $('[data-act="tpl-json"]')?.addEventListener('click', () => {
+    downloadFile('noah-secret-codes-template.json', buildTemplateJSON(), 'application/json;charset=utf-8');
+    toast('빈 JSON 템플릿을 내려받았습니다. (예시 코드 없음)', 'success');
+  });
+  $('[data-act="tpl-csv"]')?.addEventListener('click', () => {
+    downloadFile('noah-secret-codes-template.csv', buildTemplateCSV(), 'text/csv;charset=utf-8');
+    toast('빈 CSV 템플릿을 내려받았습니다. (예시 코드 없음)', 'success');
+  });
+  $('[data-act="dismiss-result"]')?.addEventListener('click', () => { ui.lastImport = null; rerender(); });
   root.querySelectorAll('[data-imp-check]').forEach((chk) => chk.addEventListener('change', () => {
     if (!ui.importPreview) return;
     const it = ui.importPreview.items[Number(chk.dataset.impCheck)];
-    if (it && it.status !== 'invalid' && it.status !== 'duplicate') it.checked = chk.checked;
+    if (!it || it.status === 'invalid' || it.status === 'duplicate') return;
+    if (it.status === 'conflict') {
+      if (chk.checked) it.resolution = it.resolution === 'skip' ? (it.prevResolution || 'keep') : it.resolution;
+      else { if (it.resolution !== 'skip') it.prevResolution = it.resolution; it.resolution = 'skip'; }
+      it.checked = chk.checked;
+    } else it.checked = chk.checked;
     rerender();
   }));
+  root.querySelectorAll('[data-cmp]').forEach((b) => b.addEventListener('click', () => openConflictModal(Number(b.dataset.cmp))));
   $('[data-act="merge-import"]')?.addEventListener('click', () => {
     const p = ui.importPreview; if (!p) return;
-    const approved = p.items.filter((it) => it.checked && it.status !== 'invalid' && it.status !== 'duplicate');
-    if (!approved.length) { toast('병합할 항목이 없습니다.', 'warn'); return; }
+    const approved = p.items.filter(willApply);
+    if (!approved.length) { toast('반영할 항목이 없습니다.', 'warn'); return; }
     const skipped = p.items.length - approved.length;
-    mutate('code', '비밀코드 가져오기', `${p.format} 가져오기`, `승인 ${approved.length}건 병합 · ${skipped}건 건너뜀`, (state) => {
+    const result = {
+      at: nowISO(), format: p.format, added: [], merged: [], skipped,
+      skippedDetail: { duplicate: p.counts.duplicate, invalid: p.counts.invalid },
+    };
+    mutate('code', '비밀코드 가져오기', `${p.format} 가져오기`, `승인 ${approved.length}건 반영 · ${skipped}건 건너뜀`, (state) => {
       for (const it of approved) {
+        if (it.status === 'conflict' && it.resolution === 'merge') {
+          const target = state.codes.find((c) => c.id === it.conflictExistingId);
+          if (target) {
+            const { patch, changes } = computeMerge(target, it);
+            Object.assign(target, patch, { updatedAt: nowISO() });
+            result.merged.push({ code: it.code, name: it.name, existingCode: target.code, existingName: target.name, changes });
+            continue;
+          }
+        }
         const entry = {
           id: uid('code'), code: it.code, name: it.name, category: it.category, verification: it.verification,
           aliases: it.aliases, source: it.source, tags: it.tags, description: it.description,
@@ -369,10 +584,12 @@ export function renderCodes(root) {
         };
         if (it.status === 'conflict') entry.conflictFlag = it.note || true;
         state.codes.push(entry);
+        result.added.push({ code: it.code, name: it.name, conflict: it.status === 'conflict' });
       }
     });
+    ui.lastImport = result;
     ui.importPreview = null; ui.importText = ''; ui.importError = '';
-    toast(`${approved.length}건을 병합했습니다. (건너뜀 ${skipped}건)`, 'success');
+    toast(`${approved.length}건 반영 — 새 코드 ${result.added.length} · 기존에 병합 ${result.merged.length} · 건너뜀 ${skipped}`, 'success');
     rerender();
   });
 }

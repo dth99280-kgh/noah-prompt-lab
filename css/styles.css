@@ -701,3 +701,15 @@ html[data-theme="dark"] .fav-btn.is-on { color: #fbbf24; }
   .studio-ver-item .li-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; }
   .studio-ver-item .li-actions .btn { flex: 0 1 auto; }
 }
+
+/* ───────────── v1.3: Secret Code Lab 충돌 비교·사용 이력 타임라인 · Prompt Library 검색 강조·최근 본 ───────────── */
+.hl { background: var(--warn-soft); color: var(--ink); padding: 0 2px; border-radius: 4px; }
+.timeline { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.timeline-item { position: relative; display: flex; gap: 8px; align-items: flex-start; padding: 0 0 0 18px; }
+.timeline-item::before { content: ""; position: absolute; left: 4px; top: 14px; bottom: -10px; width: 2px; background: var(--border); }
+.timeline-item:last-child::before { display: none; }
+.timeline-dot { position: absolute; left: 0; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.cmp-table th[scope="row"] { white-space: normal; min-width: 62px; }
+.cmp-table td { min-width: 88px; }
+.cmp-table tr.cmp-diff td { background: var(--warn-soft); color: var(--ink); }
+.cmp-table tr.cmp-diff th[scope="row"] { background: var(--warn-soft); color: var(--warn); }

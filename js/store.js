@@ -1,5 +1,5 @@
-// NOAH AI PROMPT LAB v1.2 — 로컬 상태 저장소 (localStorage + 선택적 IndexedDB 이미지 보관)
-export const APP_VERSION = '1.2.0';
+// NOAH AI PROMPT LAB v1.3 — 로컬 상태 저장소 (localStorage + 선택적 IndexedDB 이미지 보관)
+export const APP_VERSION = '1.3.0';
 export const SCHEMA_VERSION = 1;
 export const STORAGE_KEY = 'noah_prompt_lab_v1';
 
@@ -30,6 +30,7 @@ export function defaultState() {
     meta: { appVersion: APP_VERSION, createdAt: t, updatedAt: t, lastBackupAt: null },
     settings: { theme: 'light', fontSize: 'md', aiIntegration: false },
     libraryFavorites: [],
+    libraryRecent: [],
     libraryDrafts: {},
     customPrompts: [],
     codes: [],
@@ -43,7 +44,7 @@ export function defaultState() {
   };
 }
 
-const ARRAY_KEYS = ['libraryFavorites', 'customPrompts', 'codes', 'studioSessions', 'promptVersions', 'imageProjects', 'experiments', 'research', 'history', 'imports66'];
+const ARRAY_KEYS = ['libraryFavorites', 'libraryRecent', 'customPrompts', 'codes', 'studioSessions', 'promptVersions', 'imageProjects', 'experiments', 'research', 'history', 'imports66'];
 
 export function normalizeState(raw) {
   const base = defaultState();
@@ -57,6 +58,19 @@ export function normalizeState(raw) {
   if (!['sm', 'md', 'lg', 'xl'].includes(out.settings.fontSize)) out.settings.fontSize = 'md';
   out.settings.aiIntegration = false; // v1.0: AI 연동은 항상 비활성
   for (const k of ARRAY_KEYS) if (!Array.isArray(out[k])) out[k] = [];
+  // v1.3: 최근 본 라이브러리 항목 — 이전 백업에 없으면 빈 배열, 잘못된 항목은 버리고 최신 8개·중복 제거
+  {
+    const seen = new Set(); const recent = [];
+    for (const r of out.libraryRecent) {
+      if (!r || (typeof r.id !== 'string' && typeof r.id !== 'number')) continue;
+      const id = typeof r.id === 'number' ? r.id : String(r.id).trim();
+      if (id === '' || seen.has(String(id))) continue;
+      seen.add(String(id));
+      recent.push({ id, at: typeof r.at === 'string' ? r.at : '' });
+      if (recent.length >= 8) break;
+    }
+    out.libraryRecent = recent;
+  }
   if (!out.libraryDrafts || typeof out.libraryDrafts !== 'object' || Array.isArray(out.libraryDrafts)) out.libraryDrafts = {};
   return out;
 }
@@ -210,6 +224,7 @@ export function validateBackup(obj) {
     codes: normalized.codes.length,
     customPrompts: normalized.customPrompts.length,
     libraryFavorites: normalized.libraryFavorites.length,
+    libraryRecent: normalized.libraryRecent.length,
     libraryDrafts: Object.keys(normalized.libraryDrafts).length,
     imageProjects: normalized.imageProjects.length,
     experiments: normalized.experiments.length,
@@ -292,6 +307,16 @@ export function applyBackup(validation, mode) {
       if (!state.libraryFavorites.includes(n)) { state.libraryFavorites.push(n); favAdded++; }
     }
     add.libraryFavorites = favAdded;
+    let recentAdded = 0;
+    {
+      const curIds = new Set(state.libraryRecent.map((r) => String(r.id)));
+      for (const r of incoming.libraryRecent) {
+        if (!curIds.has(String(r.id))) { state.libraryRecent.push(clone(r)); curIds.add(String(r.id)); recentAdded++; }
+      }
+      state.libraryRecent.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      state.libraryRecent = state.libraryRecent.slice(0, 8);
+    }
+    add.libraryRecent = recentAdded;
     let draftAdded = 0;
     for (const [id, d] of Object.entries(incoming.libraryDrafts)) {
       if (!state.libraryDrafts[id]) { state.libraryDrafts[id] = clone(d); draftAdded++; }

@@ -1,4 +1,4 @@
-# 🧪 NOAH AI PROMPT LAB v1.2
+# 🧪 NOAH AI PROMPT LAB v1.3
 
 무료 · 오프라인 · 로컬 우선 **프롬프트 연구 도구** (무빌드 정적 웹앱 / PWA).
 HTML + CSS + Vanilla ES Modules + localStorage(+IndexedDB 이미지 보관) + Service Worker로 만들었으며, 빌드 도구(Node.js 등) 없이 GitHub Pages에서 그대로 동작합니다.
@@ -16,8 +16,8 @@ HTML + CSS + Vanilla ES Modules + localStorage(+IndexedDB 이미지 보관) + Se
 |---|---|
 | **Dashboard** | 원본 150개 무결성 표시(난이도 문구는 nowrap 토막으로 정리), 시크릿 코드 0건(원본 607건 미확보) 배지, 검증 등급 분포, 이미지 설계·실험·리서치 수, 마지막 백업 시각 알림과 백업 버튼, 빠른 이동, 최근 활동 |
 | **Prompt Studio** | 자연어 요청 → 목적·유형 분석(키워드 규칙) → 등록 코드 중 최대 3개 자동 추천(일치 점수·겹친 단어 근거 표시, 0건이면 「코드 미확보 · 코드 없이 규칙 조립」 안내) → 역할·맥락·작업·제약·출력 형식 조립(기본형/전문가형) → **「왜 이렇게 조립했나요?」 근거 패널**(요청 분석·적용 규칙·제약 정규화·코드 추천 근거·검수 요약) → **항목별(블록) 수정**(`[역할]`·`[맥락]` 등 블록 하나만 고치면 나머지 블록 유지, 전체 즉시 재조립) · **복사용 코드블록 보기** → 규칙 기반 검수(길이·역할·맥락·작업·제약·출력형식·검증·스마트입력·구체성·중복·모순·개인정보·주장·자리표시자) → 복사(폴백·수동 복사 모달) · 저장 · 직접 수정 · 버전 불러오기/삭제 → **버전 비교(diff)**: 저장 버전 간 또는 「현재와 비교」, 블록 이름·줄 단위 LCS 비교로 변경/추가/삭제 블록·줄 강조(빈 줄·줄 끝 공백 차이는 무시, 바뀐 블록만 보기 토글) |
-| **Secret Code Lab** | 빈 상태(「원본 607건 미확보 · 임의 생성 없음」), 코드 수동 추가/수정/삭제, **JSON·CSV 가져오기**(미리보기 → 중복·충돌 후보·형식 오류 탐지 → 체크한 항목만 사용자 승인 후 병합), 검색·분류·검증 등급 4단계(검증 완료/정의 확인/의미 추정/검증 대기)·별칭(aliases)·출처·충돌 감지·사용 이력 |
-| **Prompt Library** | 6.6 원본 **150개 무손실** + 분야 15종 필터 + 난이도·검색 + 즐겨찾기 + 스마트 입력 질문(`questions`) + 기본형/전문가형 생성 + 직접 편집 + 자동 검수 + 복사/공유/TXT 저장 + 사용 설명서 모달 + 나만의 프롬프트 추가·수정·삭제 |
+| **Secret Code Lab** | 빈 상태(「원본 607건 미확보 · 임의 생성 없음」), 코드 수동 추가/수정/삭제, **빈 JSON·CSV 템플릿 다운로드**(칸 이름만 있고 예시 코드 0건), **JSON·CSV 가져오기**(미리보기 → 중복·충돌 후보·형식 오류 탐지 → 충돌 후보는 「비교·해소」 모달에서 기존 코드와 가져올 항목을 나란히 비교하고 **새 코드로 유지 / 기존 코드에 병합 / 건너뛰기** 선택 → 승인 후 반영), **가져오기 결과 요약 카드**(추가·병합·건너뜀, 직전 상태는 History 스냅숏으로 복원 가능), **코드 상세 모달**(정의·별칭·검증 등급·출처·전체 사용 이력 타임라인), 검색·분류·검증 등급 4단계(검증 완료/정의 확인/의미 추정/검증 대기)·별칭(aliases)·출처·충돌 감지·사용 이력 |
+| **Prompt Library** | 6.6 원본 **150개 무손실** + 분야 15종 필터 + 난이도·검색(**검색어 하이라이트** `<mark>`) + **최근 본 항목**(최신 8개, 기기 로컬, 「최근 본」 칩) + 즐겨찾기(「즐겨찾기만」 칩) + 스마트 입력 질문(`questions`) + 기본형/전문가형 생성 + 직접 편집 + 자동 검수 + 복사/공유/TXT 저장 + 사용 설명서 모달 + 나만의 프롬프트 추가·수정·삭제 |
 | **Image Engine** | **10개 핵심 기술 태그**(Reverse Prompting, Identity Lock, Structured Prompting, Constraint Prompting, Visual Anchoring, Negative Prompting, Iterative Refinement, Signature Branding, Character Consistency, Prompt Optimization), **17단계 정밀 설계**(목적별 자동 추천·선택 단계만 활성, 전부 필수 아님), **재현·제어 파라미터 전용 필드**(시드·모델·버전·화면 비율·해상도·스타일 참조 `--sref`·캐릭터 참조 `--cref`·캐릭터 가중치 `--cw`)와 **레퍼런스 시트 4칸 메모**(인물·의상·배경·스타일), 레퍼런스 이미지 로컬 등록(1280px JPEG 압축 → IndexedDB, 실패 시 인라인 폴백), **관찰 사실 vs 추정 정보 분리 입력**, 오류 유형 기록, 조합 프롬프트 생성·복사·버전 관리 |
 | **Experiment Lab** | A(간결 일반형) / B(외부 상세 원본형) / C(NOAH 최적화형) 비교 실험, 7개 항목 **100점 배점**(인물 정체성 25 · 명령 준수율 20 · 자연스러움/해부학 15 · 시각적 완성도 15 · 디테일 10 · 반복 일관성 10 · 효율성 5), 합계·평균·표준편차 실시간 자동 계산, **인라인 SVG 7축 레이더 차트 + 총점 막대**(입력 즉시 갱신), **항목별 점수 근거 메모**, **Markdown 결과 내보내기**, 반복 결과·실패 원인 기록. **초기 가상 실험·점수 0건** |
 | **Research Center** | 외부 자료(프롬프트·이미지·PDF·강의·문서) 등록·수정·삭제, 출처/수집일/핵심 기술/중복 여부/검증 수준/가치/비용/판정(도입·부분 도입·보류·불필요) |
@@ -86,7 +86,7 @@ LD_LIBRARY_PATH=/workspace/pwlibs/usr/lib/x86_64-linux-gnu:/workspace/.libs/usr/
 python3 tests/test_prompt_lab.py
 ```
 
-`tests/test_prompt_lab.py`는 로컬 서버를 띄워 Playwright Chromium으로 13개 테스트를 실행합니다.
+`tests/test_prompt_lab.py`는 로컬 서버를 띄워 Playwright Chromium으로 14개 테스트를 실행합니다.
 
 1. `test_01_data_lossless_150` — 원본 6.6 `DATA` 150개와 추출 데이터 필드별 100% 일치, 15분야·60/45/45 확인
 2. `test_02_navigation_all_menus` — 데스크톱 사이드바 / 모바일 하단 내비게이션으로 9개 메뉴 이동
@@ -104,6 +104,8 @@ python3 tests/test_prompt_lab.py
 
 13. `test_13_v12_studio_diff_and_image_params_sheet` — v1.2 신규 기능: 스튜디오 버전 diff(블록·줄 단위, 빈 줄·공백 무시, 「현재와 비교」·「이전 버전과 비교」·바뀐 블록만 보기), Image Engine 재현·제어 파라미터·레퍼런스 시트 4칸 메모(조합 프롬프트 반영·버전 스냅숏·v1.1 데이터 호환), 390/320 모바일 넘침 0·대비·터치 검사
 
+14. `test_14_v13_codes_conflict_merge_template_and_library_recent` — v1.3 신규 기능: 빈 JSON/CSV 템플릿 다운로드(예시 코드 0건)·병합 규칙 순수 함수, 충돌 후보 나란히 비교 모달(다른 필드 강조)·기존 코드에 병합/새 코드로 유지/건너뛰기·가져오기 결과 요약 카드·직전 스냅숏, 코드 상세 모달·사용 이력 타임라인, Prompt Library 최근 본(최신 8개·중복 제거)·검색어 강조·v1.2 상태(libraryRecent 없음) 호환, 390/320 모바일 넘침 0·대비·터치 검사
+
 라이브 배포 검증(HTTP 200 · 로컬과 SHA-256 일치 · Service Worker 캐시 · 넘침 · 콘솔 오류 · 스크린샷):
 
 ```bash
@@ -115,7 +117,7 @@ python3 tests/live_verify.py --url https://dth99280-kgh.github.io/noah-prompt-la
 ```
 index.html                 앱 셸
 manifest.webmanifest       PWA 매니페스트
-sw.js                      Service Worker (v1.2.0 셸 캐시, navigation network-first)
+sw.js                      Service Worker (v1.3.0 셸 캐시, navigation network-first)
 css/styles.css             디자인 시스템 · 반응형 · 다크/라이트 · 글자 크기
 icons/                     icon.svg · icon-192.png · icon-512.png
 js/
@@ -132,7 +134,7 @@ js/
   views/                   dashboard · studio · codes · library · image · experiment · research · history · settings
 scripts/extract_66.py      6.6 HTML → data-library66 추출 스크립트
 scripts/make_icons.py      PNG 아이콘 생성 스크립트
-tests/test_prompt_lab.py   로컬 자동 검증 13종 (Playwright)
+tests/test_prompt_lab.py   로컬 자동 검증 14종 (Playwright)
 tests/live_verify.py       라이브 검증 + 대표 스크린샷
 ```
 
@@ -144,7 +146,7 @@ localStorage 키 `noah_prompt_lab_v1`에 아래 상태를 JSON으로 저장합�
 { schemaVersion: 1,
   meta: { appVersion, createdAt, updatedAt, lastBackupAt },
   settings: { theme: 'light'|'dark', fontSize: 'sm'|'md'|'lg'|'xl', aiIntegration: false },
-  libraryFavorites: number[], libraryDrafts: { [libraryId]: { answers, extra, mode, edited } },
+  libraryFavorites: number[], libraryRecent: [{ id, at }] /* v1.3, 최신 8개 */, libraryDrafts: { [libraryId]: { answers, extra, mode, edited } },
   customPrompts: [...], codes: [...], studioSessions: [...], promptVersions: [...],
   imageProjects: [... /* v1.2: params { seed, model, aspect, resolution, sref, cref, cw } · sheet { character, outfit, background, style } 추가 */],
   experiments: [... /* evidence: {criterionId: memo} 추가(v1.1) */], research: [...],
@@ -174,6 +176,23 @@ localStorage 키 `noah_prompt_lab_v1`에 아래 상태를 JSON으로 저장합�
 - **모바일 정리**: 저장 버전 목록의 비교 버튼이 늘어 390·320px에서 넘치지 않도록 좁은 화면에서만 비교 버튼 줄을 아래로 내려 줄바꿈합니다.
 - **버전**: 앱 `1.2.0`, `sw.js` 캐시 `noah-prompt-lab-v1.2.0-r1` (셸 26개, `schemaVersion: 1` 유지).
 - 채택하지 않은 것: 라이브러리 최근 항목 고도화, Experiment Lab 통계 검정 확장, 자동 의미 diff(임베딩/LLM 판사), 레퍼런스 시트 이미지 생성 — 사유는 레퍼런스 노트 4절 참고.
+
+## 7-3. v1.3 변경 사항 (2026-12-23)
+
+레퍼런스 수집 노트: `/workspace/research/noah-prompt-lab-v1.3-refs.md` (Threads·GitHub·공개 문서, 수집일 2026-12-23; Threads 내용은 「수집됨 / 검증 대기」, 인스타그램은 이번에도 403으로 새 자료 없음).
+
+- **Secret Code Lab — 빈 템플릿·충돌 비교·병합·결과 요약·코드 상세**
+  - **빈 템플릿 다운로드(JSON·CSV)**: 필드 이름만 있고 예시 코드·가짜 데이터는 없는 빈 템플릿을 내려받아 채운 뒤 그대로 가져오기에 사용할 수 있습니다(JSON은 빈 코드 1개 스켈레톤, CSV는 헤더 줄만).
+  - **충돌 후보 비교·해소**: 가져오기 미리보기의 충돌 후보 행마다 「비교·해소」 버튼 → 기존 코드와 가져올 항목을 표로 나란히 보고, 다른 필드는 `다름` 배지와 배경으로 강조합니다. 처리 방법을 **새 코드로 유지 / 기존 코드에 병합 / 건너뛰기** 중 고르고, 병합은 기존 정보를 지우지 않고 **빈 설명·출처·분류(기타)만 채우고, 별칭·태그는 합집합, 가져온 이름은 별칭으로 추가, 검증 등급은 더 높은 쪽으로 상향**합니다(바뀔 항목을 모달에 미리 표시).
+  - **가져오기 결과 요약 카드**: 반영 후 새 코드·기존에 병합·건너뜀(중복·형식 오류·제외) 건수와 항목별 결과를 화면에 남기고, 가져오기 직전 상태는 History 스냅숏으로 되돌릴 수 있음을 안내합니다.
+  - **코드 상세 모달**: 정의·별칭·검증 등급·출처·태그·생성/수정/최근 사용 시각과 **전체 사용 이력 타임라인**(스튜디오 추천 등)을 보여 줍니다.
+  - 원칙 유지: 미확보 607건·가상 코드 0건, 빈 템플릿 외 어떤 데이터도 자동 생성하지 않음.
+- **Prompt Library — 최근 본 항목 + 검색어 하이라이트**
+  - 카드를 열 때마다 `libraryRecent`(최신 8개, 중복 제거, 기기 로컬)에 기록하고 툴바의 **「최근 본 N」** 칩으로 최근 순 목록을 봅니다. 기록이 없을 때는 별도 빈 상태 안내를 보여 줍니다.
+  - 검색어와 일치하는 제목·규칙·상세 제목 부분을 `<mark class="hl">`로 강조합니다(검색 대상·원본 데이터는 그대로).
+  - 기존 상태·백업에 `libraryRecent`가 없으면 빈 배열로 채워 **v1.1·v1.2 백업 호환**을 유지합니다(테스트로 확인).
+- **버전**: 앱 `1.3.0`, `sw.js` 캐시 `noah-prompt-lab-v1.3.0-r1` (셸 26개, `schemaVersion: 1` 유지).
+- 채택하지 않은 것: Research Center 기술 태그 필터·Markdown 템플릿, History 스냅숏 미리보기, 코드 전체 CSV 내보내기 — 사유는 레퍼런스 노트 4절 참고.
 
 ## 8. 접근성 · 반응형
 
