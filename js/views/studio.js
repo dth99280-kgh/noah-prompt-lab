@@ -122,7 +122,7 @@ export function renderStudio(root) {
         <div class="field">
           <label class="field-label" for="studioRequest">요청 내용 <span class="opt">필수</span></label>
           <textarea id="studioRequest" class="textarea" rows="3" placeholder="예: 30대 직장인을 위한 인스타그램 인물 화보 4컷 프롬프트를 설계하고 싶어">${xml(ui.request)}</textarea>
-          <div class="row-wrap" style="gap:6px">${EXAMPLES.map((e, i) => `<button type="button" class="chip" data-example="${i}">${esc(e)}</button>`).join('')}</div>
+          <div class="chip-scroll" style="gap:6px" aria-label="예시 요청">${EXAMPLES.map((e, i) => `<button type="button" class="chip" data-example="${i}">${esc(e)}</button>`).join('')}</div>
         </div>
         <div class="grid cols-2">
           <div class="field"><label class="field-label" for="studioAudience">대상 · 사용자 <span class="opt">선택</span></label><input id="studioAudience" class="input" type="text" value="${xml(ui.audience)}" placeholder="예: 30대 직장인, 초보 운영자"></div>

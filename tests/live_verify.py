@@ -50,7 +50,7 @@ def main():
 
     # 1) HTTP + 내용 일치
     for f in FILES:
-        url = base + f + ("?v=1.0.0" if f in ("sw.js",) else "")
+        url = base + f + ("?cb=" + str(int(time.time())) if f in ("sw.js",) else "")
         for attempt in range(4):
             try:
                 status, headers, body = fetch(url)
