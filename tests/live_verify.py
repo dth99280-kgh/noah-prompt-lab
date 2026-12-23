@@ -302,7 +302,7 @@ def main():
           return { hero: heroTitle ? heroTitle.textContent.trim() : '', pill: pill ? pill.innerText.trim() : '', pillH: pill ? Math.round(pill.getBoundingClientRect().height) : 0,
             form: fr ? { w: Math.round(fr.width), h: Math.round(fr.height) } : null, input: !!document.querySelector('[data-testid="command-input"]'),
             send: !!document.querySelector('[data-testid="command-send"]'), chips: document.querySelectorAll('.qa-row .qa-chip').length,
-            detailsOpen: details ? details.hasAttribute('open') : null, statVisible: !!(stat && stat.getBoundingClientRect().height > 0),
+            detailsOpen: details ? details.hasAttribute('open') : null, statVisible: !!(stat && stat.checkVisibility && stat.checkVisibility()),
             strip: strip ? strip.innerText : '', empty: !!document.querySelector('[data-testid="recent-empty"]'), quickDisplay: (() => { const q = document.querySelector('.dash-quick'); return q ? getComputedStyle(q).display : 'missing'; })() };
         }""")
         report["home_v22_desktop"] = home22
