@@ -615,3 +615,52 @@ html[data-theme="dark"] .fav-btn.is-on { color: #fbbf24; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ───────────── v1.1: Studio 조립 근거 · 블록 편집 · Experiment 차트 ───────────── */
+.stat-sub-levels { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; }
+.stat-sub-levels .sep { color: var(--muted); }
+
+.studio-reason .card-head { margin-bottom: 8px; }
+.reason-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.reason-list li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 0.82rem; line-height: 1.55; }
+.reason-k { font-weight: 800; color: var(--ink-2); font-size: 0.76rem; padding-top: 1px; }
+.reason-v { color: var(--ink-2); overflow-wrap: anywhere; min-width: 0; }
+.reason-v .tag { margin-right: 3px; }
+@media (max-width: 420px) { .reason-list li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+.block-edit-grid { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.block-edit-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); padding: 11px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.block-edit-card .textarea { background: var(--surface); }
+.studio-code { max-height: 320px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.exp-chart-wrap { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: center; }
+@media (min-width: 720px) { .exp-chart-wrap { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); } }
+.exp-radar-box { width: 100%; max-width: 340px; margin: 0 auto; min-width: 0; }
+.radar-svg { width: 100%; height: auto; display: block; }
+.radar-grid { fill: none; stroke: var(--border-strong); stroke-width: 1; opacity: .75; }
+.radar-axis { stroke: var(--border-strong); stroke-width: 1; opacity: .65; }
+.radar-label { font-size: 11px; font-weight: 700; fill: var(--ink-2); }
+.radar-poly { stroke-width: 2; stroke-linejoin: round; fill-opacity: .12; }
+.radar-a { stroke: var(--accent); fill: var(--accent); }
+.radar-b { stroke: var(--cyan); fill: var(--cyan); }
+.radar-c { stroke: var(--violet); fill: var(--violet); }
+
+.exp-bars-box { min-width: 0; }
+.exp-bars { display: flex; flex-direction: column; gap: 9px; }
+.exp-bar-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 62px; gap: 8px; align-items: center; font-size: 0.8rem; }
+.exp-bar-key { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-weight: 850; font-size: 0.78rem; background: var(--accent-soft); color: var(--accent); }
+.exp-bar-key.v-b { background: var(--cyan-soft); color: var(--cyan); }
+.exp-bar-key.v-c { background: var(--violet-soft); color: var(--violet); }
+.exp-bar-track { display: block; height: 14px; border-radius: 999px; background: var(--surface-3); overflow: hidden; border: 1px solid var(--border); }
+.exp-bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.exp-bar-fill.bar-b { background: var(--cyan); }
+.exp-bar-fill.bar-c { background: var(--violet); }
+.exp-bar-val { text-align: right; font-weight: 750; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.exp-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 12px; font-size: 0.76rem; color: var(--muted); }
+.legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 2px; }
+.legend-dot.dot-a { background: var(--accent); }
+.legend-dot.dot-b { background: var(--cyan); }
+.legend-dot.dot-c { background: var(--violet); }
+
+.evidence-grid { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px) { .evidence-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

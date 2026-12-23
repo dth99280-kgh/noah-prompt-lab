@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NOAH AI PROMPT LAB v1.0 — GitHub Pages 라이브 검증 + 대표 스크린샷
+"""NOAH AI PROMPT LAB v1.1 — GitHub Pages 라이브 검증 + 대표 스크린샷
 사용:
   LD_LIBRARY_PATH=... python3 tests/live_verify.py [--url https://dth99280-kgh.github.io/noah-prompt-lab/]
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
@@ -7,7 +7,7 @@
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
   2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성
   3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (주요 화면)
-  4) 대표 스크린샷 4장 저장
+  4) 대표 스크린샷 4장 저장 (데스크톱 스튜디오·실험 차트, 모바일 대시보드·스튜디오)
 """
 import argparse
 import hashlib
@@ -117,7 +117,7 @@ def main():
         if errs:
             report["errors"].extend([f"desktop {e}" for e in errs])
 
-        # 데스크톱 대표 스크린샷: 사이드바 + 스튜디오(조립·검수)
+        # 데스크톱 대표 스크린샷 1: 사이드바 + 스튜디오(조립·검수·조립 근거·항목별 수정)
         page.evaluate("location.hash='#/studio'"); page.wait_for_selector('[data-view="studio"]')
         page.fill("#studioRequest", "인스타그램용 인물 화보 4컷 프롬프트 설계")
         page.fill("#studioAudience", "30대 직장인")
@@ -125,8 +125,26 @@ def main():
         page.fill("#studioFormat", "4컷 목록")
         page.click('[data-testid="studio-assemble"]'); page.wait_for_timeout(500)
         page.click('[data-testid="studio-audit"]'); page.wait_for_timeout(500)
-        page.evaluate("window.scrollTo(0, 0)")
-        shot = shots / "noah-prompt-lab-v10-live-desktop-studio.png"
+        page.click('[data-testid="studio-block-toggle"]'); page.wait_for_timeout(300)
+        page.evaluate("document.getElementById('studioResult')?.scrollIntoView({ block: 'start' })"); page.wait_for_timeout(300)
+        shot = shots / "noah-prompt-lab-v11-live-desktop-studio.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+
+        # 데스크톱 대표 스크린샷 2: Experiment Lab 비교 차트(레이더·막대)·근거 메모
+        page.evaluate("location.hash='#/experiment'"); page.wait_for_selector('[data-view="experiment"]'); page.wait_for_timeout(300)
+        page.click('[data-testid="exp-new"]'); page.wait_for_selector('[data-testid="exp-editor"]')
+        page.fill("#expTitle", "카페 인물 화보 — A/B/C 비교 1차")
+        page.fill("#expRequest", "창가 자연광 카페 인물 화보 4:5")
+        page.click('[data-testid="exp-generate"]'); page.wait_for_timeout(300)
+        for k, vals in (("A", [20, 15, 10, 10, 6, 6, 3]), ("B", [18, 14, 12, 12, 8, 7, 2]), ("C", [24, 18, 13, 13, 8, 9, 4])):
+            inputs = page.locator(f'[data-variant="{k}"] [data-score]')
+            for i, v in enumerate(vals):
+                inputs.nth(i).fill(str(v))
+        page.wait_for_timeout(400)
+        page.fill('[data-testid="exp-evidence-identity"]', "C는 2회 모두 얼굴 유지, B는 2회차에 눈·턱선이 달라짐")
+        page.wait_for_timeout(200)
+        page.evaluate("document.querySelector('[data-testid=\"exp-chart-card\"]')?.scrollIntoView({ block: 'start' })"); page.wait_for_timeout(300)
+        shot = shots / "noah-prompt-lab-v11-live-desktop-experiment.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         ctx.close()
 
@@ -135,7 +153,7 @@ def main():
         page.goto(base, wait_until="load", timeout=60000)
         page.wait_for_selector('#main [data-view="dashboard"]', timeout=30000)
         page.wait_for_timeout(700)
-        shot = shots / "noah-prompt-lab-v10-live-dashboard-390.png"
+        shot = shots / "noah-prompt-lab-v11-live-dashboard-390.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         ov = page.evaluate(OVERFLOW_JS)
         if ov["scrollWidth"] > ov["innerWidth"] + 1: report["overflow"].append({"route": "dashboard", "w": 390, **ov})
@@ -145,12 +163,12 @@ def main():
         page.fill("#studioAudience", "30대 직장인")
         page.click('[data-testid="studio-assemble"]'); page.wait_for_timeout(500)
         page.click('[data-testid="studio-audit"]'); page.wait_for_timeout(500)
-        page.evaluate("window.scrollTo(0, 0)"); page.wait_for_timeout(200)
-        shot = shots / "noah-prompt-lab-v10-live-studio-390.png"
+        page.evaluate("document.getElementById('studioResult')?.scrollIntoView({ block: 'start' })"); page.wait_for_timeout(300)
+        shot = shots / "noah-prompt-lab-v11-live-studio-390.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         ov = page.evaluate(OVERFLOW_JS)
         if ov["scrollWidth"] > ov["innerWidth"] + 1: report["overflow"].append({"route": "studio", "w": 390, **ov})
-        # 라이브러리
+        # 라이브러리(넘침 점검만)
         page.evaluate("location.hash='#/library'"); page.wait_for_selector('[data-view="library"]'); page.wait_for_timeout(300)
         ov = page.evaluate(OVERFLOW_JS)
         if ov["scrollWidth"] > ov["innerWidth"] + 1: report["overflow"].append({"route": "library-list", "w": 390, **ov})
@@ -158,9 +176,6 @@ def main():
         page.fill('[data-q="0"]', "20대 후반 여성 프로필")
         page.fill('[data-q="1"]', "30대 직장인")
         page.click('[data-testid="lib-generate"]'); page.wait_for_timeout(500)
-        page.evaluate("window.scrollTo(0, 0)"); page.wait_for_timeout(200)
-        shot = shots / "noah-prompt-lab-v10-live-library-390.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         ov = page.evaluate(OVERFLOW_JS)
         if ov["scrollWidth"] > ov["innerWidth"] + 1: report["overflow"].append({"route": "library-detail", "w": 390, **ov})
         for r in ["codes", "image", "experiment", "research", "history", "settings"]:

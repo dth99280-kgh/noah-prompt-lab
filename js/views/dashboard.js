@@ -85,7 +85,8 @@ export function renderDashboard(root) {
       <div class="stat" data-testid="stat-library">
         <div class="stat-label">${icon('library', 15)} 원본 6.6 라이브러리</div>
         <div class="stat-value">${integ.count}<small> / 150</small></div>
-        <div class="stat-sub">${integ.ok ? '<span class="badge badge-ok">무결성 OK</span>' : '<span class="badge badge-bad">확인 필요</span>'} 15개 분야 · 초 ${integ.levels.초급}/중 ${integ.levels.중급}/고 ${integ.levels.고급}</div>
+        <div class="stat-sub">${integ.ok ? '<span class="badge badge-ok">무결성 OK</span>' : '<span class="badge badge-bad">확인 필요</span>'} <span class="nowrap">15개 분야</span></div>
+        <div class="stat-sub stat-sub-levels"><span class="nowrap">초급 ${integ.levels.초급}</span><span class="sep" aria-hidden="true">·</span><span class="nowrap">중급 ${integ.levels.중급}</span><span class="sep" aria-hidden="true">·</span><span class="nowrap">고급 ${integ.levels.고급}</span></div>
       </div>
       <div class="stat" data-testid="stat-codes">
         <div class="stat-label">${icon('codes', 15)} 시크릿 코드</div>

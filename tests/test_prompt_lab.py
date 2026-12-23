@@ -1285,6 +1285,121 @@ def test_11_responsive_overflow_contrast_touch(browser):
     print("    responsive viewports ok:", ", ".join(summary.keys()))
 
 
+# ════════════════ 12. v1.1 신규 기능 (스튜디오 근거·블록 수정·코드블록 / 실험 차트·근거 메모·내보내기 / 대시보드 줄바꿈) ════════════════
+
+@test
+def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
+    s = Session(browser)
+    page = s.page
+
+    # 대시보드: 난이도 문구가 nowrap 토막으로 분리되어 있는지
+    levels = page.locator('[data-testid="stat-library"] .stat-sub-levels .nowrap').all_inner_texts()
+    assert levels == ["초급 60", "중급 45", "고급 45"], levels
+
+    # ── Prompt Studio: 조립 근거 패널 ──
+    s.goto("studio")
+    page.fill("#studioRequest", "인스타그램용 인물 화보 4컷 프롬프트 설계")
+    page.fill("#studioAudience", "30대 직장인")
+    page.fill("#studioConstraints", "500자 이내\n과장 표현 금지")
+    page.fill("#studioFormat", "4컷 목록")
+    page.click('[data-testid="studio-assemble"]')
+    page.wait_for_selector("#studioResult")
+    reason = page.locator('[data-testid="studio-reason"]')
+    reason_txt = reason.inner_text()
+    for key in ["왜 이렇게 조립했나요", "요청 분석", "적용 규칙", "제약 정규화", "코드 추천", "검수 요약", "이미지 제작", "500자 이내", "과장 표현 금지"]:
+        assert key in reason_txt, f"조립 근거에 {key} 누락: {reason_txt[:400]}"
+    assert "로컬 규칙 기반 · AI 미연결" in reason_txt
+
+    # 검수 후 근거 패널에 점수 요약 반영
+    page.click('[data-testid="studio-audit"]')
+    page.wait_for_selector("#studioAudit .audit-head")
+    reason_txt2 = page.locator('[data-testid="studio-reason"]').inner_text()
+    assert "준비도" in reason_txt2 and "/100" in reason_txt2, reason_txt2[-300:]
+
+    # ── 항목별 수정: 블록 하나만 고쳐도 나머지 블록 유지 ──
+    page.click('[data-testid="studio-block-toggle"]')
+    page.wait_for_selector('[data-testid="studio-block-editor"]')
+    blocks = page.locator('[data-testid="studio-block-editor"] [data-block-idx]')
+    assert blocks.count() == 5, blocks.count()
+    assert blocks.nth(0).input_value().find("전문가") >= 0
+    before_work = page.input_value("#studioResult")
+    blocks.nth(2).fill("인스타그램 4컷 인물 화보 프롬프트를 항목별로 설계해 주세요.")
+    page.wait_for_timeout(200)
+    after = page.input_value("#studioResult")
+    assert "항목별로 설계해 주세요" in after and "[역할]" in after and "[제약]" in after
+    assert "500자 이내" in after and before_work != after
+
+    # ── 코드블록 보기: 원문과 일치 ──
+    page.click('[data-testid="studio-code-toggle"]')
+    page.wait_for_selector('[data-testid="studio-codeblock"]')
+    code_txt = page.locator('[data-testid="studio-codeblock"]').inner_text()
+    assert code_txt == page.input_value("#studioResult")
+    assert "항목별로 설계해 주세요" in code_txt
+
+    # ── Experiment Lab: 레이더 SVG · 막대 · 근거 메모 · 내보내기 ──
+    s.goto("experiment")
+    page.click('[data-testid="exp-new"]')
+    page.wait_for_selector('[data-testid="exp-editor"]')
+    page.fill("#expTitle", "v1.1 차트 검증 실험")
+    page.fill("#expRequest", "창가 카페 인물 화보 4:5")
+    page.click('[data-testid="exp-generate"]')
+    page.wait_for_timeout(250)
+    assert page.locator('[data-testid="exp-radar"]').count() == 1
+    assert page.locator('[data-testid="exp-radar"] .radar-grid').count() == 4
+
+    A = [20, 15, 10, 10, 6, 6, 3]   # 70
+    B = [18, 14, 12, 12, 8, 7, 2]   # 73
+    C = [24, 18, 13, 13, 8, 9, 4]   # 89
+    for k, vals in zip("ABC", [A, B, C]):
+        inputs = page.locator(f'[data-variant="{k}"] [data-score]')
+        for i, v in enumerate(vals):
+            inputs.nth(i).fill(str(v))
+    page.wait_for_timeout(250)
+    assert page.locator('[data-testid="exp-radar"] .radar-poly').count() == 3
+    bars = page.locator('[data-testid="exp-bars"]').inner_text()
+    assert "70 / 100" in bars and "73 / 100" in bars and "89 / 100" in bars, bars
+    assert "최고 점수 변형: C" in page.locator('[data-sum="chart-hint"]').inner_text()
+
+    # 점수 변경 → 차트 즉시 갱신
+    page.locator('[data-variant="A"] [data-score]').nth(0).fill("25")
+    page.wait_for_timeout(200)
+    assert "75 / 100" in page.locator('[data-testid="exp-bars"]').inner_text()
+
+    # 항목별 근거 메모
+    page.fill('[data-testid="exp-evidence-identity"]', "C는 2회 모두 얼굴 유지, B는 2회차에 눈이 달라짐")
+    page.fill('[data-testid="exp-evidence-consistency"]', "같은 시드 3회에서 C만 헤어 동일")
+    page.wait_for_timeout(100)
+
+    page.click('[data-testid="exp-save"]')
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["experiments"]) == 1
+    ev = st["experiments"][0].get("evidence") or {}
+    assert "얼굴 유지" in ev.get("identity", "") and "헤어 동일" in ev.get("consistency", ""), ev
+    assert st["experiments"][0]["computed"]["totals"]["A"] == 75
+
+    # 다시 열어 차트·근거 메모 복원 확인
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main .view', timeout=15000)
+    s.goto("experiment")
+    page.locator("[data-open]").first.click()
+    page.wait_for_selector('[data-testid="exp-editor"]')
+    assert page.locator('[data-testid="exp-radar"] .radar-poly').count() == 3
+    assert "75 / 100" in page.locator('[data-testid="exp-bars"]').inner_text()
+    assert page.input_value('[data-testid="exp-evidence-identity"]').startswith("C는 2회")
+
+    # Markdown 내보내기
+    with page.expect_download(timeout=8000) as dl_info:
+        page.click('[data-testid="exp-export"]')
+    dl = dl_info.value
+    assert dl.suggested_filename.endswith(".md"), dl.suggested_filename
+    md = pathlib.Path(dl.path()).read_text(encoding="utf-8")
+    for key in ["# 실험 결과 — v1.1 차트 검증 실험", "## 점수표 (100점 배점)", "| **합계 / 100** | **75** | **73** | **89** |", "## 항목별 점수 근거 메모", "C는 2회 모두 얼굴 유지", "## 변형별 프롬프트", "## 반복 결과", "## 실패 원인 기록", "로컬 규칙 기반 · AI 미연결"]:
+        assert key in md, f"내보내기 누락 {key}: {md[:500]}"
+
+    s.close()
+
+
 # ════════════════ 실행기 ════════════════
 
 def main():
