@@ -1292,9 +1292,10 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
     s = Session(browser)
     page = s.page
 
-    # 대시보드: 난이도 문구가 nowrap 토막으로 분리되어 있는지
+    # 대시보드: 난이도 문구가 nowrap 토막으로 분리되어 있는지 (v2.0: 구분점 ‘·’은 다음 토막과 붙어 있어 줄 끝에 남지 않는다)
     levels = page.locator('[data-testid="stat-library"] .stat-sub-levels .nowrap').all_inner_texts()
-    assert levels == ["초급 60", "중급 45", "고급 45"], levels
+    assert levels == ["초급 60", "· 중급 45", "· 고급 45"], levels
+    assert page.locator('[data-testid="stat-library"] .stat-sub-levels > .sep').count() == 0, "줄 끝에 남는 별도 구분점 요소가 없어야 함"
 
     # ── Prompt Studio: 조립 근거 패널 ──
     s.goto("studio")
@@ -3027,7 +3028,7 @@ def test_19_v18_delete_undo_and_experiment_criterion_stats(browser):
     assert page.evaluate("() => window.NOAH_LAB.version") == "2.0.0"
     assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.0.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.0.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.0.0-r2" in sw_src
 
     # ── 순수 함수: criterionRunStats · fmtStatText · aggregateRuns.sd · restoreDeletedItem · toastUndoDelete ──
     pure = page.evaluate("""async () => {
@@ -3319,7 +3320,7 @@ def test_20_v19_version_cleanup_codes_csv_export_and_toast_pause(browser):
     assert page.evaluate("() => window.NOAH_LAB.version") == "2.0.0"
     assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.0.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.0.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.0.0-r2" in sw_src
     assert "v2.0" in page.title(), page.title()
     assert "v2.0.0" in page.locator(".side-foot-meta").inner_text()
     manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
@@ -3524,6 +3525,40 @@ def test_20_v19_version_cleanup_codes_csv_export_and_toast_pause(browser):
 
 # ════════════════ 21. v2.0 Settings 구역 위계 · Esc 토스트 닫기 · 대화상자 키보드(트랩·스택·inert) · UX/UI 점검 패스 ════════════════
 
+MIDWORD_JS = r"""
+() => {
+  // 한국어·영숫자 단어 내부에서 줄이 바뀐 곳(어색한 단어 중간 줄바꿈)을 찾는다. 구두점(·, 「 등) 인접 교체는 제외.
+  const skip = new Set(['SCRIPT','STYLE','TEXTAREA','INPUT','SELECT','OPTION','CODE','PRE','NOSCRIPT']);
+  const out = [];
+  const main = document.getElementById('main'); if (!main) return out;
+  const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    const t = node.textContent; if (!t || !t.trim()) continue;
+    const el = node.parentElement; if (!el || skip.has(el.tagName)) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) continue;
+    if (el.closest('.sr-only')) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+    const range = document.createRange();
+    let prevTop = null, prevCh = '';
+    for (let i = 0; i < t.length; i++) {
+      const ch = t[i];
+      if (/\s/.test(ch)) { prevTop = null; prevCh = ''; continue; }
+      range.setStart(node, i); range.setEnd(node, i + 1);
+      const rect = range.getClientRects()[0]; if (!rect) continue;
+      if (prevTop !== null && Math.abs(rect.top - prevTop) > 3 && /[가-힣A-Za-z0-9]/.test(prevCh) && /[가-힣A-Za-z0-9]/.test(ch)) {
+        out.push({ text: t.trim().slice(0, 50), around: prevCh + ch, cls: String(el.className).slice(0, 40) });
+        break;
+      }
+      prevTop = rect.top; prevCh = ch;
+    }
+  }
+  return out.slice(0, 20);
+}
+"""
+
+
 def _toast_msgs(page):
     return [t.inner_text().strip() for t in page.locator("#toast-root .toast:not(.toast-out) .toast-msg").all()]
 
@@ -3543,7 +3578,7 @@ def test_21_v20_settings_ia_esc_toast_and_dialog_keyboard(browser):
     assert page.evaluate("() => window.NOAH_LAB.version") == "2.0.0"
     assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.0.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.0.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.0.0-r2" in sw_src
     assert "v2.0" in page.title(), page.title()
     assert "v2.0.0" in page.locator(".side-foot-meta").inner_text()
     manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
@@ -3766,6 +3801,76 @@ def test_21_v20_settings_ia_esc_toast_and_dialog_keyboard(browser):
     assert dp.locator(".dash-quick").evaluate("el => getComputedStyle(el).display") != "none"
     assert dp.locator('[data-testid="quick-settings"]').is_visible()
     d.close()
+
+    # ── ⑥ Service Worker 버전 뒤섞임 수정: 캐시 무시 install · network-first · 버전 쿼리 · updateViaCache none ──
+    sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert "noah-prompt-lab-v2.0.0-r2" in sw_src
+    assert "new Request(u, { cache: 'reload' })" in sw_src, "install이 HTTP 캐시를 무시하지 않음"
+    assert "fetch(req, { cache: 'no-cache' })" in sw_src, "network-first(HTTP 캐시 재검증)가 아님"
+    assert "searchParams.delete('v')" in sw_src, "캐시 키에서 ?v= 제거 안 함"
+    assert "if (cached) return cached" not in sw_src, "옛 cache-first 분기가 남아 있음"
+    idx_html = (APP_DIR / "index.html").read_text(encoding="utf-8")
+    assert 'href="css/styles.css?v=2.0.0"' in idx_html and 'src="js/app.js?v=2.0.0"' in idx_html, "index.html에 버전 쿼리 누락"
+    assert "updateViaCache: 'none'" in idx_html and "controllerchange" in idx_html and "__swReloaded" in idx_html
+    app_src = (APP_DIR / "js/app.js").read_text(encoding="utf-8")
+    assert "updateViaCache: 'none'" in app_src and "reg.update()" in app_src and "controllerchange" in app_src and "__swReloaded" in app_src
+    # 실제 브라우저: SW 활성화 후 캐시는 쿼리 없는 정규 주소 30개 · 버전 요청 200 · 오프라인에서도 열린다
+    sw_s = Session(browser)
+    sp = sw_s.page
+    sp.wait_for_function("() => navigator.serviceWorker && navigator.serviceWorker.ready.then(r => !!r.active)", timeout=15000)
+    sp.wait_for_timeout(700)
+    swinfo = sp.evaluate("""async () => {
+      const keys = await caches.keys();
+      const c = await caches.open(keys[0]);
+      const reqs = await c.keys();
+      const urls = reqs.map(r => r.url);
+      const r = await fetch('css/styles.css?v=2.0.0');
+      return { keys, n: urls.length, hasCss: urls.some(u => u.endsWith('/css/styles.css')), hasApp: urls.some(u => u.endsWith('/js/app.js')), queryKeys: urls.filter(u => u.includes('?v=')).length, verStatus: r.status, ctrl: !!navigator.serviceWorker.controller };
+    }""")
+    assert swinfo["keys"] == ["noah-prompt-lab-v2.0.0-r2"] and swinfo["n"] == 30, swinfo
+    assert swinfo["hasCss"] and swinfo["hasApp"] and swinfo["queryKeys"] == 0 and swinfo["verStatus"] == 200 and swinfo["ctrl"], swinfo
+    sw_s.ctx.set_offline(True)
+    sp.reload(wait_until="load", timeout=15000)
+    sp.wait_for_selector('#main [data-view="dashboard"]', timeout=15000)
+    assert sp.evaluate("() => window.NOAH_LAB.version") == "2.0.0"
+    sw_s.ctx.set_offline(False)
+    sw_s.close()
+
+    # ── ⑦ 360px(사용자 휴대폰 폭) 점검: 대시보드 줄바꿈 정리 · 9개 메뉴 넘침 0 · 단어 중간 줄바꿈 0 ──
+    ROUTES9 = ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]
+    for theme in ["light", "dark"]:
+        p360 = Session(browser, viewport={"width": 360, "height": 800})
+        pg = p360.page
+        p360.goto("settings")
+        pg.click(f'[data-testid="theme-{theme}"]')
+        pg.wait_for_timeout(150)
+        _wait_no_toast(pg)
+        p360.goto("dashboard")
+        _wait_no_toast(pg)
+        dash = pg.evaluate("""() => {
+          const lv = document.querySelector('.stat-sub-levels');
+          const toks = [...lv.querySelectorAll('.nowrap')].map(t => t.textContent.replace(/\\s+/g, ' ').trim());
+          const seps = [...lv.querySelectorAll('.sep')];
+          const sepOk = seps.length === 2 && seps.every(s => s.closest('.nowrap'));
+          const imm = [...document.querySelectorAll('[data-view="dashboard"] .stat-sub .nowrap')].map(e => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height), right: Math.round(e.getBoundingClientRect().right) })).find(c => c.t === '임의 생성 없음');
+          const stat = [...document.querySelectorAll('[data-view="dashboard"] .stat-sub')].find(el => el.innerText.includes('임의'));
+          const fit = imm && stat ? imm.right <= Math.round(stat.getBoundingClientRect().right) + 1 : false;
+          return { toks, sepOk, imm, fit, lines: Math.round(lv.getBoundingClientRect().height) };
+        }""")
+        assert dash["toks"] == ["초급 60", "· 중급 45", "· 고급 45"], dash
+        assert dash["sepOk"] is True, dash
+        assert dash["imm"] is not None and dash["imm"]["h"] <= 24 and dash["fit"], dash
+        for r in ROUTES9:
+            p360.goto(r)
+            ov = pg.evaluate(OVERFLOW_JS)
+            cf = pg.evaluate(CONTRAST_JS)
+            tc = pg.evaluate(TOUCH_JS)
+            mw = pg.evaluate(MIDWORD_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], (theme, r, ov)
+            assert not cf, (theme, r, cf[:5])
+            assert not tc, (theme, r, tc[:5])
+            assert not mw, (theme, r, mw[:5])
+        p360.close()
 
 
 # ════════════════ 실행기 ════════════════

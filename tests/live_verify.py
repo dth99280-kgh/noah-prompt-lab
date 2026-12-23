@@ -6,8 +6,9 @@
 검사 항목:
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
   2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 2.0.0
-  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (v2.0 Settings 5개 구역·요약·바로가기·위험 구역·좁은 화면 카드 머리 · Esc 최근 토스트 닫기 · 대화상자 포커스 트랩·inert·최상위 모달만 · 대시보드 빠른 이동 모바일 숨김)
-  4) 대표 스크린샷 4장 저장 (noah-prompt-lab-v20-live-desktop-settings.png · desktop-settings-danger.png · mobile390-settings.png · mobile390-dashboard.png)
+  3) 390×844 · 360×800 · 320×568 · 1280×800 가로 넘침 0 (v2.0 Settings 5개 구역·요약·바로가기·위험 구역·좁은 화면 카드 머리 · Esc 최근 토스트 닫기 · 대화상자 포커스 트랩·inert·최상위 모달만 · 대시보드 빠른 이동 모바일 숨김 · 360px 대시보드 줄바꿈(구분점·‘임의 생성 없음’)과 단어 중간 줄바꿈 0)
+  4) Service Worker 버전 일관성(v2.0 수정): 캐시 이름 `noah-prompt-lab-v2.0.0-r2` · 캐시 키 30개(쿼리 ?v= 없음) · index.html의 버전 쿼리 자산(`css/styles.css?v=2.0.0`·`js/app.js?v=2.0.0`)이 로컬과 SHA-256 일치
+  5) 대표 스크린샷 5장 저장 (noah-prompt-lab-v20-live-desktop-settings.png · desktop-settings-danger.png · mobile390-settings.png · mobile390-dashboard.png · mobile360-dashboard.png)
 """
 import argparse
 import hashlib
@@ -20,7 +21,7 @@ import urllib.request
 HERE = pathlib.Path(__file__).resolve().parent
 APP_DIR = HERE.parent
 sys.path.insert(0, str(HERE))
-from test_prompt_lab import CONTRAST_JS, OVERFLOW_JS, TOUCH_JS, CHROME_ARGS  # noqa: E402
+from test_prompt_lab import CONTRAST_JS, OVERFLOW_JS, TOUCH_JS, MIDWORD_JS, CHROME_ARGS  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 FILES = [
@@ -167,6 +168,7 @@ def main():
     report = {"url": base, "at": time.strftime("%Y-%m-%d %H:%M:%S"), "http": {}, "mismatches": [], "errors": [], "shots": [], "overflow": [], "sw": {}, "ok": False}
 
     # 1) HTTP + 내용 일치
+    bodies = {}
     for f in FILES:
         url = base + f + ("?cb=" + str(int(time.time())) if f in ("sw.js",) else "")
         for attempt in range(4):
@@ -178,6 +180,7 @@ def main():
                     report["errors"].append(f"fetch 실패 {f}: {e}")
                     status, headers, body = 0, {}, b""
                 time.sleep(3)
+        bodies[f] = body
         local = (APP_DIR / f).read_bytes()
         same = hashlib.sha256(body).hexdigest() == hashlib.sha256(local).hexdigest()
         report["http"][f] = {"status": status, "bytes": len(body), "same_as_local": same, "cache_control": headers.get("Cache-Control") or headers.get("cache-control")}
@@ -185,6 +188,26 @@ def main():
             report["errors"].append(f"HTTP {status}: {f}")
         if status == 200 and not same:
             report["mismatches"].append(f)
+
+    # 1b) v2.0: 라이브 index.html이 참조하는 버전 쿼리 자산(?v=2.0.0)이 최신 파일과 SHA-256 일치하는지
+    idx_live = bodies.get("index.html", b"").decode("utf-8", "ignore")
+    report["index_versioned_refs"] = {"css": 'href="css/styles.css?v=2.0.0"' in idx_live, "app": 'src="js/app.js?v=2.0.0"' in idx_live}
+    if not (report["index_versioned_refs"]["css"] and report["index_versioned_refs"]["app"]):
+        report["errors"].append(f"index.html 버전 쿼리 자산 누락: {report['index_versioned_refs']}")
+    for f in ["css/styles.css", "js/app.js"]:
+        qurl = base + f + "?v=2.0.0"
+        try:
+            qstatus, qheaders, qbody = fetch(qurl)
+        except Exception as e:
+            report["errors"].append(f"버전 쿼리 fetch 실패 {f}: {e}")
+            continue
+        local = (APP_DIR / f).read_bytes()
+        qsame = hashlib.sha256(qbody).hexdigest() == hashlib.sha256(local).hexdigest()
+        report["http"][f + "?v=2.0.0"] = {"status": qstatus, "bytes": len(qbody), "same_as_local": qsame}
+        if qstatus != 200:
+            report["errors"].append(f"HTTP {qstatus}: {f}?v=2.0.0")
+        if qstatus == 200 and not qsame:
+            report["mismatches"].append(f + "?v=2.0.0")
 
     # 2) 브라우저 검증
     with sync_playwright() as p:
@@ -228,13 +251,17 @@ def main():
                 const keys = await caches.keys();
                 const c = keys.length ? await caches.open(keys[0]) : null;
                 const reqs = c ? await c.keys() : [];
-                return { scope: reg.scope, active: !!(reg.active), caches: keys, cached: reqs.length };
+                const urls = reqs.map(r => r.url);
+                return { scope: reg.scope, active: !!(reg.active), caches: keys, cached: reqs.length,
+                  hasCss: urls.some(u => u.endsWith('/css/styles.css')), hasApp: urls.some(u => u.endsWith('/js/app.js')), queryKeys: urls.filter(u => u.includes('?v=')).length, ctrl: !!navigator.serviceWorker.controller };
             }""")
             report["sw"] = sw
             if not sw.get("active") or not sw.get("cached"):
                 report["errors"].append(f"Service Worker 캐시 확인 실패: {sw}")
-            if not any("v2.0.0" in k for k in sw.get("caches", [])):
-                report["errors"].append(f"SW 캐시 이름이 v2.0.0이 아님: {sw.get('caches')}")
+            if "noah-prompt-lab-v2.0.0-r2" not in sw.get("caches", []):
+                report["errors"].append(f"SW 캐시 이름이 v2.0.0-r2가 아님: {sw.get('caches')}")
+            if not (sw.get("cached") == 30 and sw.get("hasCss") and sw.get("hasApp") and sw.get("queryKeys") == 0 and sw.get("ctrl")):
+                report["errors"].append(f"SW 캐시 키 정규화 이상(?v= 없는 30개) : {sw}")
         except Exception as e:
             report["sw"] = {"error": str(e)}
             report["errors"].append(f"Service Worker 확인 실패: {e}")
@@ -648,9 +675,47 @@ def main():
             if ov["scrollWidth"] > ov["innerWidth"] + 1: report["overflow"].append({"route": r, "w": 320, **ov})
         if errs: report["errors"].extend([f"mobile320 {e}" for e in errs])
         ctx.close()
+
+        # ── 360: 사용자 휴대폰 폭 — 9개 메뉴 넘침·대비·터치 + 대시보드 줄바꿈 + 단어 중간 줄바꿈 0 + 스크린샷 5 ──
+        ctx, page, errs = open_ctx(360, 800, dsf=2)
+        page.goto(base, wait_until="load", timeout=60000)
+        page.wait_for_selector('#main [data-view="dashboard"]', timeout=30000); page.wait_for_timeout(500)
+        wait_toast_gone(page)
+        d360 = page.evaluate("""() => {
+          const lv = document.querySelector('.stat-sub-levels');
+          const toks = lv ? [...lv.querySelectorAll('.nowrap')].map(t => t.textContent.replace(/\\s+/g, ' ').trim()) : [];
+          const seps = lv ? [...lv.querySelectorAll('.sep')] : [];
+          const sepOk = seps.length === 2 && seps.every(s => s.closest('.nowrap'));
+          const immEl = [...document.querySelectorAll('[data-view="dashboard"] .stat-sub .nowrap')].find(e => e.textContent.trim() === '임의 생성 없음');
+          const stat = immEl ? immEl.closest('.stat-sub') : null;
+          const imm = immEl ? { h: Math.round(immEl.getBoundingClientRect().height), right: Math.round(immEl.getBoundingClientRect().right), parentRight: Math.round(stat.getBoundingClientRect().right) } : null;
+          return { toks, sepOk, imm, quick: (() => { const q = document.querySelector('.dash-quick'); return q ? getComputedStyle(q).display : 'missing'; })() };
+        }""")
+        report["dash_360_v20"] = d360
+        if not (d360["toks"] == ["초급 60", "· 중급 45", "· 고급 45"] and d360["sepOk"] and d360["imm"] and d360["imm"]["h"] <= 24 and d360["imm"]["right"] <= d360["imm"]["parentRight"] + 1 and d360["quick"] == "none"):
+            report["errors"].append(f"360 대시보드 줄바꿈 이상: {d360}")
+        check_a11y(page, report, "dashboard-v20", 360, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v20-live-mobile360-dashboard.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        mid_bad = {}
+        for r in ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]:
+            page.evaluate("(r) => { location.hash = '#/' + r; }", r)
+            page.wait_for_selector(f'#main [data-view="{r}"]'); page.wait_for_timeout(220)
+            ov = page.evaluate(OVERFLOW_JS)
+            if ov["scrollWidth"] > ov["innerWidth"] + 1 or ov["bodyScroll"] > ov["innerWidth"] + 1 or ov["offenders"]:
+                report["overflow"].append({"route": r, "w": 360, **ov})
+            cf = page.evaluate(CONTRAST_JS); tc = page.evaluate(TOUCH_JS); mw = page.evaluate(MIDWORD_JS)
+            if cf: report["errors"].append(f"360 {r} contrast: {cf[:3]}")
+            if tc: report["errors"].append(f"360 {r} touch: {tc[:3]}")
+            if mw: mid_bad[r] = mw[:3]
+        page.evaluate("location.hash='#/dashboard'"); page.wait_for_selector('#main [data-view="dashboard"]'); page.wait_for_timeout(200)
+        if errs: report["errors"].extend([f"mobile360 {e}" for e in errs])
+        report["midword_360_v20"] = mid_bad
+        if mid_bad: report["errors"].append(f"360 단어 중간 줄바꿈: {mid_bad}")
+        ctx.close()
         browser.close()
 
-    report["ok"] = not report["errors"] and not report["mismatches"] and not report["overflow"] and len(report["shots"]) == 4
+    report["ok"] = not report["errors"] and not report["mismatches"] and not report["overflow"] and len(report["shots"]) == 5
     pathlib.Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({k: report[k] for k in ["url", "ok", "version", "library_count", "experiments", "sw", "mismatches", "overflow", "errors", "shots"]}, ensure_ascii=False, indent=2))
     print("report:", args.report)

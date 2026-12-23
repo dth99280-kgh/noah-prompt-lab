@@ -86,12 +86,12 @@ export function renderDashboard(root) {
         <div class="stat-label">${icon('library', 15)} 원본 6.6 라이브러리</div>
         <div class="stat-value">${integ.count}<small> / 150</small></div>
         <div class="stat-sub">${integ.ok ? '<span class="badge badge-ok">무결성 OK</span>' : '<span class="badge badge-bad">확인 필요</span>'} <span class="nowrap">15개 분야</span></div>
-        <div class="stat-sub stat-sub-levels"><span class="nowrap">초급 ${integ.levels.초급}</span><span class="sep" aria-hidden="true">·</span><span class="nowrap">중급 ${integ.levels.중급}</span><span class="sep" aria-hidden="true">·</span><span class="nowrap">고급 ${integ.levels.고급}</span></div>
+        <div class="stat-sub stat-sub-levels"><span class="nowrap">초급 ${integ.levels.초급}</span><span class="nowrap"><span class="sep" aria-hidden="true">·</span> 중급 ${integ.levels.중급}</span><span class="nowrap"><span class="sep" aria-hidden="true">·</span> 고급 ${integ.levels.고급}</span></div>
       </div>
       <div class="stat" data-testid="stat-codes">
         <div class="stat-label">${icon('codes', 15)} 시크릿 코드</div>
         <div class="stat-value">${s.codes.length}<small>건</small></div>
-        <div class="stat-sub"><span class="badge badge-warn">원본 607건 미확보</span> 임의 생성 없음</div>
+        <div class="stat-sub"><span class="badge badge-warn">원본 607건 미확보</span> <span class="nowrap">임의 생성 없음</span></div>
       </div>
       <div class="stat">
         <div class="stat-label">${icon('save', 15)} 저장된 프롬프트 버전</div>
@@ -111,12 +111,12 @@ export function renderDashboard(root) {
       <div class="stat">
         <div class="stat-label">${icon('experiment', 15)} 비교 실험</div>
         <div class="stat-value">${s.experiments.length}<small>건</small></div>
-        <div class="stat-sub">점수 입력된 실험 ${scoredExp}건 · 가상 점수 0건</div>
+        <div class="stat-sub"><span class="nowrap">점수 입력된 실험 ${scoredExp}건</span> <span class="nowrap">· 가상 점수 0건</span></div>
       </div>
       <div class="stat">
         <div class="stat-label">${icon('research', 15)} 리서치 자료</div>
         <div class="stat-value">${s.research.length}<small>건</small></div>
-        <div class="stat-sub">도입 ${verdicts.도입} · 부분 ${verdicts['부분 도입']} · 보류 ${verdicts.보류}</div>
+        <div class="stat-sub"><span class="nowrap">도입 ${verdicts.도입}</span> <span class="nowrap">· 부분 ${verdicts['부분 도입']}</span> <span class="nowrap">· 보류 ${verdicts.보류}</span></div>
       </div>
       <div class="stat">
         <div class="stat-label">${icon('history', 15)} 히스토리</div>

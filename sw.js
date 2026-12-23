@@ -1,5 +1,9 @@
-/* NOAH AI PROMPT LAB — Service Worker (오프라인 셸 캐시) */
-const CACHE_NAME = 'noah-prompt-lab-v2.0.0-r1';
+/* NOAH AI PROMPT LAB — Service Worker (오프라인 셸 캐시 · 네트워크 우선)
+   v2.0 수정: 정적 자산도 네트워크 우선(HTTP 캐시 재검증)으로 받아 버전이 섞이지 않게 하고,
+   install 때는 cache: 'reload'로 받아 GitHub Pages의 HTTP 캐시(max-age=600)에 남은 옛 파일이
+   새 캐시에 들어가지 않게 한다. 페이지는 ?v=<APP_VERSION> 쿼리를 붙여 요청하지만
+   캐시 키는 쿼리를 뺀 주소로 통일한다(PRECACHE와 일치). */
+const CACHE_NAME = 'noah-prompt-lab-v2.0.0-r2';
 const PRECACHE = [
   './',
   './index.html',
@@ -33,9 +37,20 @@ const PRECACHE = [
   './icons/icon-512.png',
 ];
 
+// 버전 쿼리(?v=)를 뺀 캐시 키 — index.html의 ?v=2.0.0 요청과 PRECACHE(순수 경로)를 같은 키로 묶는다.
+function cacheKey(req) {
+  const url = new URL(req.url);
+  url.searchParams.delete('v');
+  url.hash = '';
+  return url.href;
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()).catch(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+      .catch(() => self.skipWaiting())
   );
 });
 
@@ -51,29 +66,20 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // 페이지 이동은 네트워크 우선(업데이트 즉시 반영) → 실패 시 캐시
+  // v2.0: 정적 자산·페이지 이동 모두 네트워크 우선(cache: 'no-cache'로 HTTP 캐시 재검증) → 실패(오프라인)하면 캐시.
+  const network = fetch(req, { cache: 'no-cache' }).then((res) => {
+    if (res && res.ok) {
+      const copy = res.clone();
+      caches.open(CACHE_NAME).then((c) => c.put(cacheKey(req), copy)).catch(() => {});
+    }
+    return res;
+  });
+
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy)).catch(() => {});
-        return res;
-      }).catch(() => caches.match('./index.html').then((r) => r || caches.match('./')))
+      network.catch(() => caches.match(cacheKey(req)).then((r) => r || caches.match('./index.html') || caches.match('./')))
     );
     return;
   }
-
-  // 정적 자산은 캐시 우선 → 네트워크 갱신
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-        }
-        return res;
-      });
-    })
-  );
+  event.respondWith(network.catch(() => caches.match(cacheKey(req)).then((r) => r || caches.match(req))));
 });

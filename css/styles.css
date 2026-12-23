@@ -231,7 +231,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .muted { color: var(--muted); }
 .soft { color: var(--ink-2); }
 .fineprint { font-size: 0.78rem; color: var(--muted); line-height: 1.55; }
-.hint { font-size: 0.8rem; color: var(--muted); line-height: 1.5; min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+.hint { font-size: 0.8rem; color: var(--muted); line-height: 1.5; min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: keep-all; }
 .mono { font-family: var(--font-mono); font-size: 0.86em; }
 .strong { font-weight: 800; }
 .nowrap { white-space: nowrap; }

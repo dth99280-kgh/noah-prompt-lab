@@ -222,7 +222,19 @@ function boot() {
 
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').then((reg) => { window.__swReg = reg; }).catch(() => { /* 오프라인 캐시는 선택 기능 */ });
+      // v2.0: updateViaCache 'none' — sw.js 자체를 HTTP 캐시에서 읽지 않고 항상 새로 확인한다.
+      //       새 SW가 이전 SW를 교체해 페이지를 넘겨받으면(controllerchange) 한 번만 새로고침한다.
+      //       (첫 설치 때는 controllerchange가 울려도 새로고침하지 않는다 — 무한 루프 방지 플래그)
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (window.__swReloaded || !hadController) return;
+        window.__swReloaded = true;
+        try { location.reload(); } catch (e) { /* ignore */ }
+      });
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+        window.__swReg = reg;
+        try { reg.update().catch(() => { /* 오프라인 등은 다음 방문에 확인 */ }); } catch (e) { /* ignore */ }
+      }).catch(() => { /* 오프라인 캐시는 선택 기능 */ });
     });
   }
 
