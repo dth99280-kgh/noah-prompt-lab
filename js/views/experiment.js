@@ -1,4 +1,5 @@
-// Experiment Lab — A(간결 일반형) / B(외부 상세 원본형) / C(NOAH 최적화형) 비교 실험 · 7항목 100점 배점 · 합계·평균·표준편차 실시간 계산 · 반복 결과·실패 원인
+// Experiment Lab v1.5 — A(간결 일반형) / B(외부 상세 원본형) / C(NOAH 최적화형) 비교 실험 · 7항목 100점 배점 · 합계·평균·표준편차 실시간 계산
+// 반복 실행(run) 점수 집계(변형별 평균·범위) · 항목별 최고/최저 변형 강조 · 실험 목록 검색·필터·정렬·비교 표 · 반복 결과·실패 원인
 import { EXP_CRITERIA, EXP_TOTAL_MAX, EXP_VARIANTS, IMAGE_ERROR_TYPES } from '../constants.js';
 import { getState, mutate } from '../store.js';
 import { icon, esc, toast, uid, nowISO, fmtDateTime, confirmModal, clampNum, downloadFile } from '../ui.js';
@@ -16,10 +17,43 @@ const EVIDENCE_HINTS = {
   efficiency: '예: C는 더 길지만 재시도가 적었음',
 };
 
+const RUN_FILTERS = [
+  { id: 'all', label: '전체' },
+  { id: 'scored', label: '점수 있음' },
+  { id: 'runs2', label: '반복 2회 이상' },
+  { id: 'unscored', label: '점수 없음' },
+];
+
+const RUN_SORTS = [
+  { id: 'updated', label: '최근 수정순' },
+  { id: 'mean', label: '평균 합계 높은 순' },
+  { id: 'title', label: '제목순' },
+];
+
 function newDraft() {
   const variants = {};
   for (const v of EXP_VARIANTS) variants[v.key] = { prompt: '', scores: emptyScores() };
-  return { title: '', request: '', variants, results: [], failureCauses: [], evidence: {} };
+  return { title: '', request: '', variants, results: [], failureCauses: [], evidence: {}, runs: [] };
+}
+
+function normalizeRun(r) {
+  if (!r || typeof r !== 'object') return null;
+  const totals = {};
+  for (const v of EXP_VARIANTS) {
+    const raw = r.totals ? r.totals[v.key] : '';
+    const n = Number(raw);
+    totals[v.key] = (raw !== '' && raw !== null && raw !== undefined && Number.isFinite(n)) ? n : '';
+  }
+  return {
+    id: typeof r.id === 'string' && r.id ? r.id : uid('run'),
+    at: typeof r.at === 'string' ? r.at : '',
+    label: typeof r.label === 'string' ? r.label : '',
+    totals,
+    scores: (r.scores && typeof r.scores === 'object' && !Array.isArray(r.scores)) ? JSON.parse(JSON.stringify(r.scores)) : null,
+    mean: typeof r.mean === 'number' ? r.mean : null,
+    sd: typeof r.sd === 'number' ? r.sd : null,
+    best: typeof r.best === 'string' ? r.best : null,
+  };
 }
 
 function fromExperiment(e) {
@@ -35,10 +69,12 @@ function fromExperiment(e) {
   base.results = Array.isArray(e.results) ? JSON.parse(JSON.stringify(e.results)) : [];
   base.failureCauses = Array.isArray(e.failureCauses) ? JSON.parse(JSON.stringify(e.failureCauses)) : [];
   base.evidence = (e.evidence && typeof e.evidence === 'object' && !Array.isArray(e.evidence)) ? { ...e.evidence } : {};
+  // v1.5: 반복 실행(run) 기록 — 없던 v1.4 이하 데이터는 빈 배열로 호환
+  base.runs = Array.isArray(e.runs) ? e.runs.map(normalizeRun).filter(Boolean) : [];
   return base;
 }
 
-const ui = { editing: false, expId: null, draft: newDraft() };
+const ui = { editing: false, expId: null, draft: newDraft(), q: '', filter: 'all', sort: 'updated', compare: false, runLabel: '' };
 
 export function computeExperiment(draft) {
   const per = {};
@@ -65,6 +101,85 @@ export function computeExperiment(draft) {
   let best = null;
   for (const k of active) if (best === null || per[k].total > per[best].total) best = k;
   return { per, active, N, mean, sd, best };
+}
+
+/* ── v1.5 순수 함수: 반복 실행(run) 집계 · 항목별 최고/최저 변형 ── */
+
+/** 점수 세트(변형 1개)의 합계 — computeExperiment의 변형 합계와 같은 규칙(빈 칸은 0) */
+export function totalOf(scores) {
+  let total = 0;
+  for (const c of EXP_CRITERIA) {
+    const raw = scores ? scores[c.id] : '';
+    const n = Number(raw);
+    if (raw !== '' && raw !== null && raw !== undefined && Number.isFinite(n)) total += n;
+  }
+  return total;
+}
+
+/** 지금 입력된 A/B/C 점수 세트를 실행 스냅숏으로 복사 */
+export function snapshotRunScores(variants) {
+  const out = {};
+  for (const v of EXP_VARIANTS) {
+    const sc = (variants[v.key] && variants[v.key].scores) || {};
+    const o = {};
+    for (const c of EXP_CRITERIA) {
+      const raw = sc[c.id];
+      const n = Number(raw);
+      o[c.id] = (raw !== '' && raw !== null && raw !== undefined && Number.isFinite(n)) ? n : '';
+    }
+    out[v.key] = o;
+  }
+  return out;
+}
+
+/** 실행(run) 목록 → 변형별 실행 수 · 평균 · 최소 · 최대 · 범위 (실행이 없으면 null) */
+export function aggregateRuns(runs) {
+  const per = {};
+  for (const v of EXP_VARIANTS) per[v.key] = { n: 0, mean: null, min: null, max: null, range: null, totals: [] };
+  for (const r of Array.isArray(runs) ? runs : []) {
+    if (!r || !r.totals) continue;
+    for (const v of EXP_VARIANTS) {
+      const raw = r.totals[v.key];
+      const n = Number(raw);
+      if (raw === '' || raw === null || raw === undefined || !Number.isFinite(n)) continue;
+      const p = per[v.key];
+      p.totals.push(n); p.n++;
+    }
+  }
+  for (const v of EXP_VARIANTS) {
+    const p = per[v.key];
+    if (p.n > 0) {
+      p.min = Math.min(...p.totals);
+      p.max = Math.max(...p.totals);
+      p.mean = p.totals.reduce((a, b) => a + b, 0) / p.n;
+      p.range = p.max - p.min;
+    }
+  }
+  return per;
+}
+
+/** 활성 변형 2개 이상이고 항목별 값이 다를 때만 최고/최저 변형을 계산 (입력 점수만 사용) */
+export function criterionExtremes(calc) {
+  const out = {};
+  if (!calc || !Array.isArray(calc.active) || calc.active.length < 2) return out;
+  EXP_CRITERIA.forEach((c, i) => {
+    const vals = calc.active.map((k) => ({ k, v: Number(calc.per[k].vals[i]) || 0 }));
+    const max = Math.max(...vals.map((x) => x.v));
+    const min = Math.min(...vals.map((x) => x.v));
+    if (max === min) return;
+    out[c.id] = {
+      best: vals.filter((x) => x.v === max).map((x) => x.k),
+      worst: vals.filter((x) => x.v === min).map((x) => x.k),
+      bestVal: max, worstVal: min,
+    };
+  });
+  return out;
+}
+
+function extremesText(calc) {
+  const ext = criterionExtremes(calc);
+  const parts = EXP_CRITERIA.filter((c) => ext[c.id]).map((c) => `${c.label} 최고 ${ext[c.id].best.join('/')} · 최저 ${ext[c.id].worst.join('/')}`);
+  return parts.length ? `항목별 최고 / 최저 변형 — ${parts.join(' · ')}` : '활성 변형이 2개 이상이고 항목별 점수가 다르면 점수표에 최고·최저 배지를 표시합니다.';
 }
 
 export function generateVariantDrafts(d) {
@@ -144,6 +259,27 @@ export function buildExperimentMarkdown(d, calc) {
   L.push(`- 최고 점수 변형: ${calc.best || '—'}`);
   L.push(`- 입력된 점수 셀: ${calc.N}`);
   L.push('');
+  L.push('## 반복 실행 집계');
+  L.push('');
+  const runs = Array.isArray(d.runs) ? d.runs : [];
+  if (runs.length) {
+    const agg = aggregateRuns(runs);
+    L.push(`- 저장된 실행: ${runs.length}회`);
+    L.push(`- 변형별: ${EXP_VARIANTS.map((v) => `${v.key} ${agg[v.key].n}회 평균 ${agg[v.key].mean === null ? '—' : agg[v.key].mean.toFixed(2)} (최소 ${agg[v.key].min ?? '—'} · 최대 ${agg[v.key].max ?? '—'} · 범위 ${agg[v.key].range ?? '—'})`).join(' · ')}`);
+    L.push('');
+    L.push('| 실행 | 시각 | A | B | C | 최고 |');
+    L.push('|---|---|---:|---:|---:|---|');
+    for (const r of runs) L.push(`| ${mdCell(r.label || '-')} | ${fmtDateTime(r.at)} | ${r.totals ? (r.totals.A ?? '—') : '—'} | ${r.totals ? (r.totals.B ?? '—') : '—'} | ${r.totals ? (r.totals.C ?? '—') : '—'} | ${r.best || '—'} |`);
+    L.push('');
+    L.push('- 평균·범위는 직접 입력한 실행 점수만 사용한 참고 통계입니다(가상 점수·AI 판정 없음). 표본이 적을수록 우연한 차이일 수 있어 신뢰구간·유의성 검정은 하지 않습니다.');
+  } else L.push('- 저장된 실행 없음');
+  L.push('');
+  L.push('## 항목별 최고 · 최저 변형 (현재 점수)');
+  L.push('');
+  const ext = criterionExtremes(calc);
+  const extLines = EXP_CRITERIA.filter((c) => ext[c.id]).map((c) => `- **${mdCell(c.label)}**: 최고 ${ext[c.id].best.join('/')} (${ext[c.id].bestVal}) · 최저 ${ext[c.id].worst.join('/')} (${ext[c.id].worstVal})`);
+  if (extLines.length) L.push(...extLines); else L.push('- 활성 변형이 2개 이상이고 항목별 점수가 다를 때 표시됩니다.');
+  L.push('');
   L.push('## 항목별 점수 근거 메모');
   L.push('');
   const ev = d.evidence || {};
@@ -178,39 +314,121 @@ export function buildExperimentMarkdown(d, calc) {
 function openExperiment(id) {
   const e = getState().experiments.find((x) => x.id === id);
   if (!e) return;
-  ui.expId = id; ui.draft = fromExperiment(e); ui.editing = true;
+  ui.expId = id; ui.draft = fromExperiment(e); ui.editing = true; ui.runLabel = '';
 }
 
 function startNew() {
-  ui.expId = null; ui.draft = newDraft(); ui.editing = true; rerender();
+  ui.expId = null; ui.draft = newDraft(); ui.editing = true; ui.runLabel = ''; rerender();
   requestAnimationFrame(() => document.getElementById('expTitle')?.focus());
+}
+
+function runsSummaryRows(d) {
+  const agg = aggregateRuns(d.runs);
+  return EXP_VARIANTS.map((v) => {
+    const a = agg[v.key];
+    return `<tr data-run-row="${v.key}">
+      <td><span class="variant-key v-${v.key.toLowerCase()} run-key">${v.key}</span> <span class="muted run-label">${esc(v.label)}</span></td>
+      <td data-run-n="${v.key}">${a.n}</td>
+      <td data-run-mean="${v.key}">${a.mean === null ? '—' : a.mean.toFixed(2)}</td>
+      <td data-run-min="${v.key}">${a.min === null ? '—' : a.min}</td>
+      <td data-run-max="${v.key}">${a.max === null ? '—' : a.max}</td>
+      <td data-run-range="${v.key}">${a.range === null ? '—' : a.range}</td>
+    </tr>`;
+  }).join('');
+}
+
+function runsListHTML(d) {
+  if (!d.runs.length) return '<p class="hint mt-2" data-testid="exp-run-empty">아직 저장한 실행이 없습니다. 점수를 입력한 뒤 「이번 실행 점수 저장」을 누르세요.</p>';
+  return `<div class="list mt-2" data-testid="exp-run-list">${d.runs.map((r) => {
+    const t = r.totals || {};
+    return `<div class="list-item" data-run-id="${esc(r.id)}">
+      <div class="list-item-main">
+        <div class="list-item-title">${esc(r.label || '이름 없는 실행')} <span class="badge badge-accent">A ${t.A ?? '—'}</span> <span class="badge badge-cyan">B ${t.B ?? '—'}</span> <span class="badge badge-violet">C ${t.C ?? '—'}</span> ${r.best ? `<span class="badge badge-neutral">최고 ${esc(r.best)}</span>` : ''}</div>
+        <div class="list-item-sub">${esc(fmtDateTime(r.at))}${r.mean !== null && r.mean !== undefined ? ` · 평균 ${Number(r.mean).toFixed(2)} · 표준편차 ${Number(r.sd ?? 0).toFixed(2)}` : ''}</div>
+      </div>
+      <button type="button" class="icon-btn" data-del-run="${esc(r.id)}" aria-label="실행 기록 삭제">${icon('trash', 17)}</button>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function extBadge(vk, cid, kind, on) {
+  const cls = kind === 'best' ? 'badge-ok' : 'badge-warn';
+  return `<span class="badge ${cls} score-ext" data-ext-badge="${vk}:${cid}:${kind}" data-testid="ext-${vk}-${cid}-${kind}" ${on ? '' : 'hidden'}>${kind === 'best' ? '최고' : '최저'}</span>`;
 }
 
 export function renderExperiment(root) {
   const s = getState();
   const experiments = s.experiments;
 
-  const listHTML = experiments.length ? `<div class="list">${experiments.map((e) => {
-    const c = computeExperiment(fromExperiment(e));
+  const q = ui.q.trim().toLowerCase();
+  const allRows = experiments.map((e) => {
+    const draft = fromExperiment(e);
+    const c = computeExperiment(draft);
     const settled = c.mean !== null;
-    const totals = EXP_VARIANTS.map((v) => `${v.key} ${c.per[v.key].total}`).join(' · ');
-    return `<div class="list-item">
-      <div class="list-item-main">
-        <div class="list-item-title">${esc(e.title)} ${settled ? `<span class="badge badge-accent">최고 ${esc(c.best)}</span>` : '<span class="badge badge-neutral">점수 미입력</span>'}</div>
-        <div class="list-item-sub">${settled ? `${totals} / 100 · 전체 평균 ${c.mean.toFixed(2)} · 표준편차 ${c.sd.toFixed(2)}` : '아직 점수를 입력하지 않았습니다'} · 결과 ${(e.results || []).length} · 실패 원인 ${(e.failureCauses || []).length} · ${esc(fmtDateTime(e.updatedAt || e.createdAt))}</div>
-      </div>
-      <div class="li-actions"><button type="button" class="btn btn-sm btn-ghost" data-open="${e.id}">열기</button><button type="button" class="icon-btn" data-del="${e.id}" aria-label="실험 삭제">${icon('trash', 18)}</button></div>
-    </div>`;
-  }).join('')}</div>` : `<div class="empty" data-testid="experiment-empty">
+    const agg = aggregateRuns(draft.runs);
+    const runN = draft.runs.length;
+    const runVars = EXP_VARIANTS.map((v) => ({ key: v.key, ...agg[v.key] })).filter((x) => x.n > 0);
+    const runBest = runVars.length ? runVars.reduce((a, b) => (b.mean > a.mean ? b : a), runVars[0]) : null;
+    const avgTotal = settled ? (c.per.A.total + c.per.B.total + c.per.C.total) / 3 : null;
+    return { e, c, settled, runN, runBest, avgTotal, updated: e.updatedAt || e.createdAt || '' };
+  });
+  let visible = allRows.filter((r) => {
+    if (ui.filter === 'scored' && !r.settled) return false;
+    if (ui.filter === 'unscored' && r.settled) return false;
+    if (ui.filter === 'runs2' && r.runN < 2) return false;
+    if (q) {
+      const hay = `${r.e.title || ''} ${r.e.request || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  if (ui.sort === 'mean') visible.sort((a, b) => ((b.avgTotal ?? -1) - (a.avgTotal ?? -1)) || String(b.updated).localeCompare(String(a.updated)));
+  else if (ui.sort === 'title') visible.sort((a, b) => String(a.e.title || '').localeCompare(String(b.e.title || ''), 'ko'));
+  else visible.sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
+
+  const listHTML = experiments.length === 0 ? `<div class="empty" data-testid="experiment-empty">
       <span class="empty-icon">${icon('experiment', 24)}</span>
       <div class="empty-title">저장된 실험 0건 · 가상 점수 0건</div>
       <div class="empty-desc">초기 점수나 가상의 연구 결과는 넣지 않았습니다. A / B / C 프롬프트를 비교해 실제로 확인한 점수만 직접 입력하세요.</div>
       <div class="btn-row mt-2"><button type="button" class="btn" data-act="new" data-testid="exp-new">${icon('plus', 17)} 새 비교 실험</button></div>
+    </div>` : `<div class="lib-toolbar mt-2" data-testid="exp-toolbar">
+      <div class="lib-search"><span>${icon('search', 18)}</span><input class="input" id="expSearch" type="search" placeholder="제목 · 요청 검색 (/)" value="${esc(ui.q)}" aria-label="실험 검색" data-testid="exp-search"></div>
+      <div class="row row-wrap">
+        <select class="select" id="expFilter" aria-label="실험 필터" style="width:auto;min-width:130px" data-testid="exp-filter">${RUN_FILTERS.map((f) => `<option value="${f.id}" ${ui.filter === f.id ? 'selected' : ''}>필터: ${esc(f.label)}</option>`).join('')}</select>
+        <select class="select" id="expSort" aria-label="실험 정렬" style="width:auto;min-width:150px" data-testid="exp-sort">${RUN_SORTS.map((o) => `<option value="${o.id}" ${ui.sort === o.id ? 'selected' : ''}>정렬: ${esc(o.label)}</option>`).join('')}</select>
+        <button type="button" class="btn btn-sm ${ui.compare ? '' : 'btn-ghost'}" data-act="toggle-compare" aria-pressed="${ui.compare}" data-testid="exp-compare-toggle">${icon('layers', 16)} ${ui.compare ? '표 닫기' : '표로 비교'}</button>
+        <span class="muted" style="font-size:.8rem">표시 ${visible.length} / ${experiments.length}</span>
+      </div>
+    </div>
+    ${ui.compare && visible.length ? `<div class="table-wrap mt-2" data-testid="exp-compare-table">
+      <table class="table">
+        <thead><tr><th scope="col">실험</th><th scope="col">A</th><th scope="col">B</th><th scope="col">C</th><th scope="col">평균 합계</th><th scope="col">반복</th><th scope="col">최고</th><th scope="col">수정</th></tr></thead>
+        <tbody>${visible.map((r) => `<tr data-cmp-exp="${esc(r.e.id)}">
+          <td><span class="strong">${esc(r.e.title)}</span></td>
+          <td>${r.c.per.A.total}</td><td>${r.c.per.B.total}</td><td>${r.c.per.C.total}</td>
+          <td>${r.settled ? r.avgTotal.toFixed(1) : '—'}</td>
+          <td>${r.runN ? `${r.runN}회${r.runBest ? ` · ${r.runBest.key} ${r.runBest.mean.toFixed(1)} (${r.runBest.min}~${r.runBest.max})` : ''}` : '—'}</td>
+          <td>${r.settled ? esc(r.c.best) : '—'}</td>
+          <td>${esc(fmtDateTime(r.updated))}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>` : ''}
+    ${visible.length ? `<div class="list mt-2" data-testid="exp-list">${visible.map(({ e, c, settled, runN, runBest }) => {
+    const totals = EXP_VARIANTS.map((v) => `${v.key} ${c.per[v.key].total}`).join(' · ');
+    const runFragment = runN ? ` · 반복 ${runN}회${runBest ? ` (${runBest.key} 평균 ${runBest.mean.toFixed(1)} · ${runBest.min}~${runBest.max})` : ''}` : '';
+    return `<div class="list-item">
+      <div class="list-item-main">
+        <div class="list-item-title">${esc(e.title)} ${settled ? `<span class="badge badge-accent">최고 ${esc(c.best)}</span>` : '<span class="badge badge-neutral">점수 미입력</span>'}${runN >= 2 ? ` <span class="badge badge-cyan">반복 ${runN}회</span>` : ''}</div>
+        <div class="list-item-sub">${settled ? `${totals} / 100 · 전체 평균 ${c.mean.toFixed(2)} · 표준편차 ${c.sd.toFixed(2)}` : '아직 점수를 입력하지 않았습니다'}${runFragment} · 결과 ${(e.results || []).length} · 실패 원인 ${(e.failureCauses || []).length} · ${esc(fmtDateTime(e.updatedAt || e.createdAt))}</div>
+      </div>
+      <div class="li-actions"><button type="button" class="btn btn-sm btn-ghost" data-open="${e.id}">열기</button><button type="button" class="icon-btn" data-del="${e.id}" aria-label="실험 삭제">${icon('trash', 18)}</button></div>
     </div>`;
+  }).join('')}</div>` : `<div class="empty" data-testid="exp-list-empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 실험이 없습니다</div><div class="empty-desc">검색어나 필터를 넓혀 보세요.</div></div>`}`;
 
   const editorHTML = ui.editing ? (() => {
     const d = ui.draft;
     const calc = computeExperiment(d);
+    const ext = criterionExtremes(calc);
     return `<section class="card card-elev" data-testid="exp-editor">
       <div class="card-head">
         <div><h2 class="card-title">${icon('edit', 19)} ${ui.expId ? '실험 편집' : '새 비교 실험'}</h2><p class="card-sub">A(간결 일반형) · B(외부 상세 원본형) · C(NOAH 최적화형) 세 프롬프트를 같은 조건에서 비교합니다.</p></div>
@@ -234,7 +452,7 @@ export function renderExperiment(root) {
             <div class="section-label">평가 점수 (100점 배점)</div>
             <div class="score-table">
               ${EXP_CRITERIA.map((c) => `<div class="score-row">
-                <label for="sc-${v.key}-${c.id}" title="${esc(c.desc)}">${esc(c.label)}</label>
+                <label for="sc-${v.key}-${c.id}" title="${esc(c.desc)}">${esc(c.label)} ${extBadge(v.key, c.id, 'best', !!(ext[c.id] && ext[c.id].best.includes(v.key)))}${extBadge(v.key, c.id, 'worst', !!(ext[c.id] && ext[c.id].worst.includes(v.key)))}</label>
                 <span class="max">/ ${c.max}</span>
                 <input class="input" id="sc-${v.key}-${c.id}" type="number" inputmode="numeric" min="0" max="${c.max}" step="1" value="${esc(d.variants[v.key].scores[c.id])}" data-score="${v.key}:${c.id}" data-max="${c.max}" aria-label="${v.key} ${esc(c.label)} 점수 (최대 ${c.max})">
               </div>`).join('')}
@@ -251,6 +469,7 @@ export function renderExperiment(root) {
             <div class="summary-cell"><div class="k">입력된 점수 셀</div><div class="v" data-sum="cells">${calc.N}</div></div>
           </div>
           <p class="fineprint mt-2">계산식: 변형 합계 = 7항목 합(최대 100) · 변형 평균 = 합계 ÷ 7 · 전체 평균 = 점수가 1개 이상 입력된 변형들의 모든 항목 점수 산술평균 · 표준편차 = √(Σ(x−μ)² ÷ N) (모표준편차). 브라우저에서 즉시 계산되며 서버로 보내지 않습니다.</p>
+          <p class="hint mt-2" data-sum="extremes" data-testid="exp-extremes">${esc(extremesText(calc))}</p>
         </section>
 
         <section class="card card-flat" aria-label="A/B/C 비교 차트" data-testid="exp-chart-card">
@@ -263,6 +482,22 @@ export function renderExperiment(root) {
               <p class="hint mt-2" data-sum="chart-hint">${calc.active.length ? `입력된 변형: ${calc.active.join(', ')} · 최고 점수 변형: ${calc.best || '—'}` : '아직 입력된 점수가 없습니다. 위 평가 점수를 입력하세요.'}</p>
             </div>
           </div>
+        </section>
+
+        <section class="card card-flat" aria-label="반복 실행 집계" data-testid="exp-runs-card">
+          <div class="card-head"><div><h3 class="card-title">${icon('refresh', 18)} 반복 실행(run) 기록 · 집계 <span class="badge badge-neutral" data-sum="run-count">${d.runs.length}회 실행</span></h3><p class="card-sub">지금 입력한 A/B/C 점수 세트를 하나의 실행으로 저장합니다. 같은 실험을 여러 번 실행하면 변형별 평균 합계와 범위(최소~최대)를 보여 줍니다.</p></div></div>
+          <div class="row row-wrap">
+            <input class="input grow" id="runLabel" type="text" value="${esc(ui.runLabel)}" placeholder="실행 메모 (선택 — 예: 1회차 · 시드 1234)" style="min-width:180px" aria-label="실행 메모" data-testid="exp-run-label">
+            <button type="button" class="btn btn-soft" data-act="add-run" data-testid="exp-add-run">${icon('plus', 17)} 이번 실행 점수 저장</button>
+          </div>
+          <div class="table-wrap mt-2" data-testid="exp-run-summary">
+            <table class="table">
+              <thead><tr><th scope="col">변형</th><th scope="col">실행 수</th><th scope="col">평균 합계</th><th scope="col">최소</th><th scope="col">최대</th><th scope="col">범위</th></tr></thead>
+              <tbody>${runsSummaryRows(d)}</tbody>
+            </table>
+          </div>
+          ${runsListHTML(d)}
+          <p class="fineprint mt-2">평균·범위는 사용자가 직접 입력한 실행 점수만 사용한 참고 통계입니다. 1회 실행은 평균=합계이고 범위는 2회 이상부터 생깁니다. 표본이 적을수록 우연한 차이일 수 있어 신뢰구간·유의성 검정 없이 범위만 표시하며, 가상 점수·AI 판정은 넣지 않습니다.</p>
         </section>
 
         <section class="card card-flat" aria-label="항목별 점수 근거 메모">
@@ -307,7 +542,7 @@ export function renderExperiment(root) {
   root.innerHTML = `<div class="view" data-view="experiment">
     <div class="notice notice-warn"><strong>로컬 규칙 기반 · AI 미연결</strong> — 실험 점수는 사용자가 직접 관찰해 입력한 값만 사용합니다. 가상의 점수·연구 결과는 생성하지 않습니다.</div>
     <section class="card">
-      <div class="card-head"><div><h2 class="card-title">${icon('experiment', 19)} 비교 실험 목록 <span class="badge badge-neutral">${experiments.length}건</span></h2><p class="card-sub">A / B / C 변형의 점수와 반복 결과를 한 실험으로 묶어 보관합니다.</p></div><button type="button" class="btn btn-sm" data-act="new" data-testid="exp-new-top">${icon('plus', 16)} 새 실험</button></div>
+      <div class="card-head"><div><h2 class="card-title">${icon('experiment', 19)} 비교 실험 목록 <span class="badge badge-neutral">${experiments.length}건</span></h2><p class="card-sub">A / B / C 변형의 점수와 반복 실행을 한 실험으로 묶어 보관합니다. 여러 실험을 검색·필터하고 표로 나란히 비교할 수 있습니다.</p></div><button type="button" class="btn btn-sm" data-act="new" data-testid="exp-new-top">${icon('plus', 16)} 새 실험</button></div>
       ${listHTML}
     </section>
     ${editorHTML}
@@ -329,8 +564,28 @@ export function renderExperiment(root) {
     rerender();
   }));
 
+  // 목록 검색·필터·정렬·비교 표
+  const expSearch = $('#expSearch');
+  expSearch?.addEventListener('input', (e) => {
+    ui.q = e.target.value;
+    renderExperiment(root);
+    const inp = document.getElementById('expSearch');
+    if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (err) { /* ignore */ } }
+  });
+  $('#expFilter')?.addEventListener('change', (e) => { ui.filter = e.target.value; rerender(); });
+  $('#expSort')?.addEventListener('change', (e) => { ui.sort = e.target.value; rerender(); });
+  $('[data-act="toggle-compare"]')?.addEventListener('click', () => { ui.compare = !ui.compare; rerender(); });
+
   if (!ui.editing) return;
   const d = ui.draft;
+
+  function captureDraftFromDom() {
+    const t = $('#expTitle'); if (t) d.title = t.value;
+    const rq = $('#expRequest'); if (rq) d.request = rq.value;
+    root.querySelectorAll('[data-var-prompt]').forEach((ta) => { d.variants[ta.dataset.varPrompt].prompt = ta.value; });
+    root.querySelectorAll('[data-evidence]').forEach((inp) => { d.evidence[inp.dataset.evidence] = inp.value; });
+    root.querySelectorAll('[data-score]').forEach((inp) => { const [vk, ck] = inp.dataset.score.split(':'); d.variants[vk].scores[ck] = inp.value; });
+  }
 
   function refreshMath() {
     const c = computeExperiment(d);
@@ -346,10 +601,22 @@ export function renderExperiment(root) {
     const bars = root.querySelector('[data-testid="exp-bars"]'); if (bars) bars.innerHTML = barsHTML(c);
     const hint = root.querySelector('[data-sum="chart-hint"]');
     if (hint) hint.textContent = c.active.length ? `입력된 변형: ${c.active.join(', ')} · 최고 점수 변형: ${c.best || '—'}` : '아직 입력된 점수가 없습니다. 위 평가 점수를 입력하세요.';
+    const ex = root.querySelector('[data-sum="extremes"]'); if (ex) ex.textContent = extremesText(c);
+    const ext = criterionExtremes(c);
+    EXP_CRITERIA.forEach((cr) => {
+      const e = ext[cr.id];
+      EXP_VARIANTS.forEach((v) => {
+        const bd = root.querySelector(`[data-ext-badge="${v.key}:${cr.id}:best"]`);
+        const wd = root.querySelector(`[data-ext-badge="${v.key}:${cr.id}:worst"]`);
+        if (bd) bd.hidden = !(e && e.best.includes(v.key));
+        if (wd) wd.hidden = !(e && e.worst.includes(v.key));
+      });
+    });
   }
 
   $('#expTitle')?.addEventListener('input', (e) => { d.title = e.target.value; });
   $('#expRequest')?.addEventListener('input', (e) => { d.request = e.target.value; });
+  $('#runLabel')?.addEventListener('input', (e) => { ui.runLabel = e.target.value; });
   root.querySelectorAll('[data-var-prompt]').forEach((ta) => ta.addEventListener('input', () => { d.variants[ta.dataset.varPrompt].prompt = ta.value; }));
   root.querySelectorAll('[data-evidence]').forEach((inp) => inp.addEventListener('input', () => { d.evidence[inp.dataset.evidence] = inp.value; }));
 
@@ -379,6 +646,23 @@ export function renderExperiment(root) {
     toast('A / B / C 초안을 만들었습니다. 실제 프롬프트로 자유롭게 수정하세요.', 'success');
   });
 
+  // v1.5: 지금 입력한 점수 세트를 하나의 실행(run)으로 기록
+  $('[data-act="add-run"]')?.addEventListener('click', () => {
+    captureDraftFromDom();
+    const c = computeExperiment(d);
+    if (!c.active.length) { toast('먼저 A / B / C 점수를 1개 이상 입력하세요.', 'warn'); return; }
+    const label = (($('#runLabel')?.value ?? ui.runLabel) || '').trim() || `${d.runs.length + 1}회차`;
+    const totals = Object.fromEntries(EXP_VARIANTS.map((v) => [v.key, c.per[v.key].total]));
+    d.runs.unshift({ id: uid('run'), at: nowISO(), label, totals, scores: snapshotRunScores(d.variants), mean: c.mean, sd: c.sd, best: c.best });
+    ui.runLabel = '';
+    toast(`실행「${label}」을(를) 기록했습니다. (실험 저장 시 보관)`, 'success');
+    rerender();
+  });
+  root.querySelectorAll('[data-del-run]').forEach((b) => b.addEventListener('click', () => {
+    d.runs = d.runs.filter((r) => r.id !== b.dataset.delRun);
+    rerender();
+  }));
+
   $('[data-act="add-result"]')?.addEventListener('click', () => {
     const variant = $('#resVariant').value; const outcome = $('#resOutcome').value; const note = $('#resNote').value.trim();
     d.results.unshift({ id: uid('rr'), variant, outcome, note, at: nowISO() });
@@ -406,14 +690,14 @@ export function renderExperiment(root) {
   });
 
   $('[data-act="save"]')?.addEventListener('click', () => {
-    d.title = ($('#expTitle')?.value ?? d.title).trim();
-    d.request = $('#expRequest')?.value ?? d.request;
+    captureDraftFromDom();
+    d.title = (d.title || '').trim();
     if (!d.title) { toast('실험 제목을 입력하세요.', 'warn'); $('#expTitle')?.focus(); return; }
     const c = computeExperiment(d);
     const computed = { totals: Object.fromEntries(EXP_VARIANTS.map((v) => [v.key, c.per[v.key].total])), mean: c.mean, sd: c.sd, best: c.best, cells: c.N };
-    const summary = c.mean === null ? '점수 미입력' : `A ${computed.totals.A} · B ${computed.totals.B} · C ${computed.totals.C} / 평균 ${c.mean.toFixed(2)} · 표준편차 ${c.sd.toFixed(2)}`;
+    const summary = `${c.mean === null ? '점수 미입력' : `A ${computed.totals.A} · B ${computed.totals.B} · C ${computed.totals.C} / 평균 ${c.mean.toFixed(2)} · 표준편차 ${c.sd.toFixed(2)}`}${d.runs.length ? ` · 반복 ${d.runs.length}회` : ''}`;
     const now = nowISO();
-    const payload = { title: d.title, request: d.request, variants: JSON.parse(JSON.stringify(d.variants)), results: JSON.parse(JSON.stringify(d.results)), failureCauses: JSON.parse(JSON.stringify(d.failureCauses)), evidence: JSON.parse(JSON.stringify(d.evidence || {})), computed, updatedAt: now };
+    const payload = { title: d.title, request: d.request, variants: JSON.parse(JSON.stringify(d.variants)), results: JSON.parse(JSON.stringify(d.results)), failureCauses: JSON.parse(JSON.stringify(d.failureCauses)), evidence: JSON.parse(JSON.stringify(d.evidence || {})), runs: JSON.parse(JSON.stringify(d.runs || [])), computed, updatedAt: now };
     if (ui.expId) {
       mutate('experiment', '실험 저장', d.title, summary, (st) => { const e = st.experiments.find((x) => x.id === ui.expId); if (e) Object.assign(e, payload); });
       toast('실험을 저장했습니다.', 'success');
@@ -423,6 +707,6 @@ export function renderExperiment(root) {
       ui.expId = id;
       toast('새 실험을 저장했습니다.', 'success');
     }
-    ui.editing = false; rerender();
+    ui.editing = false; ui.runLabel = ''; rerender();
   });
 }

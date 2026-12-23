@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.0 — 정적 상수 정의
+// NOAH AI PROMPT LAB v1.5 — 정적 상수 정의
 
 export const ROUTES = [
   { id: 'dashboard', label: '대시보드', short: '홈', title: '대시보드', sub: '자산 현황과 빠른 이동', icon: 'dashboard', group: '작업' },
@@ -13,6 +13,26 @@ export const ROUTES = [
 ];
 
 export const ROUTE_IDS = ROUTES.map((r) => r.id);
+
+/* 키보드 단축키 — 도움말 모달 표시와 실제 키 처리(app.js)가 함께 쓰는 단일 정의.
+   실제로 연결된 단축키만 적는다(도움말에 없는 단축키를 숨기거나, 없는 단축키를 적지 않는다). */
+export const SHORTCUT_GROUPS = [
+  {
+    id: 'help', title: '도움말 · 검색',
+    items: [
+      { keys: ['?'], label: '도움말 · 단축키 열기', note: '입력 칸 밖에서 Shift + /' },
+      { keys: ['Ctrl', '/'], label: '도움말 열기 (Mac은 ⌘ + /)', note: '어디서든' },
+      { keys: ['/'], label: '현재 화면 검색창으로 이동', note: '검색창이 있는 화면에서' },
+      { keys: ['Esc'], label: '열린 창 · 모달 닫기', note: '' },
+    ],
+  },
+  {
+    id: 'nav', title: '화면 이동',
+    items: [
+      { keys: ['g', '1…9'], label: '메뉴 순서대로 이동', note: 'g를 누른 뒤 1~9 (아래 순서)' },
+    ],
+  },
+];
 
 export const LIB_CATEGORIES = ['프롬프트', '고급 기능', '업무 자동화', '업무 생산성', '이미지 제작', '영상 제작', '음악 제작', '수익화', '마케팅', '데이터 분석', '학습·교육', '재테크', 'GPT·플러그인', '업데이트', '안전·주의사항'];
 export const LIB_LEVELS = ['초급', '중급', '고급'];

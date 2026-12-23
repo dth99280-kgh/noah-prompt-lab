@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.4 — 공통 UI 헬퍼
+// NOAH AI PROMPT LAB v1.5 — 공통 UI 헬퍼
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -91,6 +91,7 @@ const PATHS = {
   warn: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.2"/>',
   spark: '<path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/>',
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 17l9 5 9-5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 1 1 4.2 2.1c-.8.6-1.7 1.1-1.7 2.3"/><path d="M12 17.2v.2"/>',
 };
 
 export function icon(name, size = 20, cls = '') {

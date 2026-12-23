@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""NOAH AI PROMPT LAB v1.4 — GitHub Pages 라이브 검증 + 대표 스크린샷
+"""NOAH AI PROMPT LAB v1.5 — GitHub Pages 라이브 검증 + 대표 스크린샷
 사용:
   LD_LIBRARY_PATH=... python3 tests/live_verify.py [--url https://dth99280-kgh.github.io/noah-prompt-lab/]
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
 검사 항목:
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
-  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성
-  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (주요 화면 + v1.4 History 복원 미리보기·되돌리기 토스트·Research Center 태그/상세/템플릿 가져오기)
-  4) 대표 스크린샷 4장 저장 (데스크톱 History 복원 미리보기 모달·Research 태그 칩, 모바일 390 Research 상세·History 복원 미리보기)
+  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 1.5.0
+  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (v1.5 Experiment 반복 실행 집계·비교 표·도움말 모달 포함)
+  4) 대표 스크린샷 4장 저장 (데스크톱 Experiment 반복 실행 집계·도움말 단축키, 모바일 390 Experiment 반복 집계·도움말)
 """
 import argparse
 import hashlib
@@ -26,43 +26,21 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 FILES = [
     "index.html", "manifest.webmanifest", "sw.js", "css/styles.css",
     "js/app.js", "js/router.js", "js/appearance.js", "js/constants.js", "js/store.js", "js/ui.js", "js/audit.js", "js/idb.js", "js/diff.js",
-    "js/snapshot-diff.js", "js/research-io.js", "js/data-library66.js",
+    "js/snapshot-diff.js", "js/research-io.js", "js/shortcuts.js", "js/help.js", "js/data-library66.js",
     "js/views/dashboard.js", "js/views/studio.js", "js/views/codes.js", "js/views/library.js", "js/views/image.js",
     "js/views/experiment.js", "js/views/research.js", "js/views/history.js", "js/views/settings.js",
     "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
 ]
 
-IMPORT_MD = "- 제목: 라이브 가져오기 예시\n- 유형: PDF\n- 핵심 기술: Identity Lock\n- 판정: 보류\n"
+A_SCORES = [20, 15, 10, 10, 6, 6, 3]   # 70
+B_SCORES = [18, 14, 12, 12, 8, 7, 2]   # 73
+C_SCORES = [24, 18, 13, 13, 8, 9, 4]   # 89
 
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/1.4", "Cache-Control": "no-cache"})
+    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/1.5", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.status, dict(r.headers), r.read()
-
-
-def prepare_research_with_delete(page):
-    """Research 2건 등록 → 2번째 삭제(History에 삭제 스냅숏) → 연구 화면 유지."""
-    page.evaluate("location.hash='#/research'")
-    page.wait_for_selector('[data-view="research"]')
-    page.wait_for_timeout(200)
-    if page.locator("[data-research-id]").count() == 0:
-        for (title, tech, verdict, memo) in [
-            ("라이브 인물 프롬프트 강의", "Identity Lock, Visual Anchoring", "도입", "실전 예시가 좋았음"),
-            ("라이브 유료 프롬프트 팩", "Visual Anchoring, Negative Prompting", "보류", "가격 확인 필요"),
-        ]:
-            page.click('[data-testid="research-new"]')
-            page.fill("#rsTitle", title)
-            page.fill("#rsTech", tech)
-            page.select_option("#rsVerdict", verdict)
-            page.fill("#rsMemo", memo)
-            page.click('[data-testid="research-save"]')
-            page.wait_for_timeout(200)
-    if page.locator(".code-card", has_text="라이브 유료 프롬프트 팩").count() == 1:
-        page.locator(".code-card", has_text="라이브 유료 프롬프트 팩").locator("[data-del]").click()
-        page.wait_for_selector('.modal [data-act="ok"]')
-        page.click('.modal [data-act="ok"]')
-        page.wait_for_timeout(250)
 
 
 def wait_toast_gone(page):
@@ -70,21 +48,55 @@ def wait_toast_gone(page):
     page.wait_for_timeout(300)
 
 
-def open_history_preview(page):
-    page.evaluate("location.hash='#/history'")
-    page.wait_for_selector('[data-view="history"]')
-    page.wait_for_timeout(200)
-    page.locator('[data-testid="history-restore"]').first.click()
-    page.wait_for_selector('[data-testid="snapshot-diff"]')
-    page.wait_for_timeout(200)
+def fill_scores(page, key, vals):
+    ins = page.locator(f'[data-variant="{key}"] [data-score]')
+    for i, v in enumerate(vals):
+        ins.nth(i).fill(str(v))
 
 
-def open_research_io_preview(page):
-    page.click('[data-testid="research-io"]')
-    page.wait_for_selector('[data-testid="research-io-modal"]')
-    page.fill("#researchImportText", IMPORT_MD)
-    page.click('[data-testid="research-import-preview"]')
-    page.wait_for_selector('[data-testid="research-import-preview-card"]')
+def setup_experiments(page):
+    """Experiment Lab: 반복 실행 2회가 있는 기준 실험 + 반복 없는 보조 실험 (없을 때만 생성)."""
+    page.evaluate("location.hash='#/experiment'")
+    page.wait_for_selector('[data-view="experiment"]')
+    page.wait_for_timeout(250)
+    if len(page.evaluate("() => window.NOAH_LAB.getState().experiments")) > 0:
+        return
+    page.click('[data-testid="exp-new"]')
+    page.wait_for_selector('[data-testid="exp-editor"]')
+    page.fill("#expTitle", "라이브 반복 실험 — 기준")
+    page.fill("#expRequest", "창가 카페 인물 화보 4:5")
+    page.click('[data-testid="exp-generate"]')
+    page.wait_for_timeout(250)
+    fill_scores(page, "A", A_SCORES)
+    fill_scores(page, "B", B_SCORES)
+    fill_scores(page, "C", C_SCORES)
+    page.fill("#runLabel", "1회차 · 시드 1001")
+    page.click('[data-testid="exp-add-run"]')
+    page.wait_for_timeout(220)
+    # 2회차: A 인물 정체성 15(합계 65) · C 인물 정체성 25, 명령 20(합계 92)
+    page.locator('[data-variant="A"] [data-score]').nth(0).fill("15")
+    page.locator('[data-variant="C"] [data-score]').nth(0).fill("25")
+    page.locator('[data-variant="C"] [data-score]').nth(1).fill("20")
+    page.fill("#runLabel", "2회차 · 시드 1002")
+    page.click('[data-testid="exp-add-run"]')
+    page.wait_for_timeout(220)
+    page.click('[data-testid="exp-save"]')
+    page.wait_for_timeout(300)
+    # 보조 실험 (비교 표 두 번째 행)
+    page.click('[data-testid="exp-new-top"]')
+    page.wait_for_selector('[data-testid="exp-editor"]')
+    page.fill("#expTitle", "라이브 반복 실험 — 보조")
+    fill_scores(page, "C", [10, 10, 5, 5, 5, 5, 2])
+    page.click('[data-testid="exp-save"]')
+    page.wait_for_timeout(300)
+
+
+def open_first_experiment(page, title_part="기준"):
+    page.evaluate("location.hash='#/experiment'")
+    page.wait_for_selector('[data-view="experiment"]')
+    page.wait_for_timeout(200)
+    page.locator(".list-item", has_text=title_part).locator("[data-open]").first.click()
+    page.wait_for_selector('[data-testid="exp-editor"]')
     page.wait_for_timeout(200)
 
 
@@ -143,7 +155,7 @@ def main():
             page.on("pageerror", lambda e: errs.append(("pageerror", str(e))))
             return ctx, page, errs
 
-        # ── 데스크톱: 전체 메뉴 + SW + 데이터 + 스크린샷 ──
+        # ── 데스크톱: 전체 메뉴 + SW + v1.5 기능 + 스크린샷 2장 ──
         ctx, page, errs = open_ctx(1280, 800)
         page.goto(base, wait_until="load", timeout=60000)
         page.wait_for_selector('#main [data-view="dashboard"]', timeout=30000)
@@ -154,8 +166,8 @@ def main():
             report["errors"].append(f"라이브러리 150개 아님: {lib_len}")
         ver = page.evaluate("() => window.NOAH_LAB && window.NOAH_LAB.version")
         report["version"] = ver
-        if ver != "1.4.0":
-            report["errors"].append(f"앱 버전이 1.4.0이 아님: {ver}")
+        if ver != "1.5.0":
+            report["errors"].append(f"앱 버전이 1.5.0이 아님: {ver}")
         routes = ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]
         for r in routes:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
@@ -178,6 +190,8 @@ def main():
             report["sw"] = sw
             if not sw.get("active") or not sw.get("cached"):
                 report["errors"].append(f"Service Worker 캐시 확인 실패: {sw}")
+            if not any("v1.5.0" in k for k in sw.get("caches", [])):
+                report["errors"].append(f"SW 캐시 이름이 v1.5.0이 아님: {sw.get('caches')}")
         except Exception as e:
             report["sw"] = {"error": str(e)}
             report["errors"].append(f"Service Worker 확인 실패: {e}")
@@ -185,90 +199,116 @@ def main():
             report["errors"].extend([f"desktop {e}" for e in errs])
             errs.clear()
 
-        # 데스크톱 스크린샷 1: History — 스냅숏 복원 미리보기 모달 (무엇이 바뀌나요)
-        prepare_research_with_delete(page)
-        open_history_preview(page)
-        diff_text = page.locator('[data-testid="snapshot-diff"]').inner_text()
-        total_text = page.locator('[data-testid="snapshot-diff-total"]').inner_text()
-        if "생김" not in total_text or "라이브 유료 프롬프트 팩" not in diff_text:
-            report["errors"].append(f"History 복원 미리보기 내용 이상: {total_text} / {diff_text[:200]}")
-        page.wait_for_timeout(3000)  # 삭제 토스트가 사라질 때까지 대기
-        shot = shots / "noah-prompt-lab-v14-live-desktop-history-preview.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
-        page.click('.modal [data-act="cancel"]')
+        # Experiment Lab: 반복 실행 집계 · 비교 표
+        setup_experiments(page)
+        exp_state = page.evaluate("() => window.NOAH_LAB.getState().experiments.map(e => ({ title: e.title, runs: (e.runs || []).length, totals: e.computed && e.computed.totals }))")
+        report["experiments"] = exp_state
+        base_exp = next((e for e in exp_state if "기준" in e["title"]), None)
+        if not base_exp or base_exp["runs"] != 2:
+            report["errors"].append(f"반복 실행 기록 이상: {exp_state}")
+        page.click('[data-testid="exp-compare-toggle"]')
+        page.wait_for_selector('[data-testid="exp-compare-table"]')
         page.wait_for_timeout(200)
-        if page.locator("article.code-card").count() != 1:
-            # research 화면이 아니면 history니 아래 research로 이동해 확인
-            pass
+        cmp_rows = page.locator('[data-testid="exp-compare-table"] tbody tr').count()
+        if cmp_rows != 2:
+            report["errors"].append(f"비교 표 행 수 이상: {cmp_rows}")
+        cmp_txt = page.locator('[data-testid="exp-compare-table"]').inner_text()
+        if "2회 · C" not in cmp_txt:
+            report["errors"].append(f"비교 표 반복 요약 이상: {cmp_txt[:200]}")
+        # 기준 실험 열기 → 반복 실행 카드 확인 + 스크린샷 1
+        open_first_experiment(page, "기준")
+        if page.locator('[data-run-n="A"]').inner_text() != "2":
+            report["errors"].append(f"반복 실행 집계 실행 수 이상: {page.locator('[data-run-n=\"A\"]').inner_text()}")
+        page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-runs-card\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'instant' }); }")
+        page.wait_for_timeout(400)
+        check_a11y(page, report, "experiment-runs", 1280)
+        shot = shots / "noah-prompt-lab-v15-live-desktop-experiment-runs.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.locator("[data-act='close']").first.click()
+        page.wait_for_timeout(200)
 
-        # 데스크톱 스크린샷 2: Research Center — 기술 태그 필터 칩 + 자료 카드 (상세→닫기, 템플릿 가져오기 미리보기→닫기 확인)
-        page.evaluate("location.hash='#/research'")
-        page.wait_for_selector('[data-view="research"]')
-        page.wait_for_timeout(300)
-        if not page.locator('[data-testid="research-tag-filter"]').is_visible():
-            report["errors"].append("Research 기술 태그 필터 칩 없음")
-        if page.locator('[data-rtag="visual anchoring"]').count() != 1:
-            report["errors"].append("Research 태그 칩(visual anchoring) 없음")
-        page.locator('[data-testid="research-detail-btn"]').first.click()
-        page.wait_for_selector('[data-testid="research-detail"]')
-        dtxt = page.locator('[data-testid="research-detail"]').inner_text()
-        if "실전 예시가 좋았음" not in dtxt or "YouTube" in dtxt:
-            pass  # 상세 내용은 상세 테스트에서 확인(라이브는 존재 확인만)
-        if "메모 · 판정 이유" not in dtxt:
-            report["errors"].append(f"Research 상세 모달 내용 이상: {dtxt[:120]}")
-        page.locator('.modal [data-modal-close]').first.click()
+        # 도움말 모달 (상단 버튼) + 스크린샷 2 + 단축키 검증
+        page.evaluate("location.hash='#/dashboard'")
+        page.wait_for_selector('#main [data-view="dashboard"]')
         page.wait_for_timeout(200)
-        open_research_io_preview(page)
-        prev_txt = page.locator('[data-testid="research-import-total"]').inner_text()
-        if "가져올 항목 1" not in prev_txt:
-            report["errors"].append(f"Research 가져오기 미리보기 이상: {prev_txt}")
-        page.locator('.modal [data-modal-close]').first.click()
-        page.wait_for_timeout(200)
-        page.evaluate("() => window.scrollTo(0, 0)")
-        page.wait_for_function("() => !document.querySelector('#toast-root .toast')", timeout=8000)
+        page.click('[data-testid="btn-help"]')
+        page.wait_for_selector('[data-testid="help-modal"]')
         page.wait_for_timeout(300)
-        shot = shots / "noah-prompt-lab-v14-live-desktop-research-tags.png"
+        htxt = page.locator('[data-testid="help-modal"]').inner_text()
+        for frag in ["빠른 시작", "9개 메뉴 지도", "키보드 단축키", "데이터 안전", "JSON 전체 백업"]:
+            if frag not in htxt:
+                report["errors"].append(f"도움말 모달에 {frag} 누락")
+        if page.locator('[data-testid="help-quickstart"] .help-route').count() != 9:
+            report["errors"].append("도움말 빠른 시작 메뉴 지도 9개 아님")
+        check_a11y(page, report, "help-modal", 1280)
+        page.evaluate("() => { const b = document.querySelector('.modal-body'); const s = b.querySelector('[data-testid=\"help-shortcuts\"]'); b.scrollTop = s.offsetTop - 10; }")
+        page.wait_for_timeout(200)
+        shot = shots / "noah-prompt-lab-v15-live-desktop-help-shortcuts.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(200)
+        if page.locator('[data-testid="help-modal"]').count() != 0:
+            report["errors"].append("도움말 모달 Esc 닫기 실패")
+        # 단축키: / 검색 포커스 · g→숫자 메뉴 이동 · ? 도움말
+        page.evaluate("location.hash='#/library'")
+        page.wait_for_selector('#main [data-view="library"]')
+        page.wait_for_timeout(250)
+        page.evaluate("() => document.activeElement.blur()")
+        page.keyboard.press("/")
+        page.wait_for_timeout(150)
+        if page.evaluate("() => document.activeElement && document.activeElement.id") != "libSearch":
+            report["errors"].append("/ 단축키가 라이브러리 검색창에 포커스하지 않음")
+        page.evaluate("() => document.activeElement.blur()")
+        page.keyboard.press("?")
+        page.wait_for_selector('[data-testid="help-modal"]')
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(150)
+        page.evaluate("() => document.activeElement.blur()")
+        page.keyboard.press("g")
+        page.keyboard.press("7")
+        page.wait_for_selector('#main [data-view="research"]', timeout=8000)
+        report["shortcuts_ok"] = True
         if errs:
             report["errors"].extend([f"desktop {e}" for e in errs])
         ctx.close()
 
-        # ── 모바일 390: 스크린샷 3·4 + 넘침·대비·터치 ──
+        # ── 모바일 390: 넘침·대비·터치 + 스크린샷 3·4 ──
         ctx, page, errs = open_ctx(390, 844, dsf=2)
         page.goto(base, wait_until="load", timeout=60000)
         page.wait_for_selector('#main [data-view="dashboard"]', timeout=30000)
         page.wait_for_timeout(700)
-        prepare_research_with_delete(page)
+        setup_experiments(page)
         wait_toast_gone(page)
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(300)
-        check_a11y(page, report, "research", 390, check_overflow=True)
-        # 스크린샷 3: Research 항목 상세 모달 (390)
-        page.locator('[data-testid="research-detail-btn"]').first.click()
-        page.wait_for_selector('[data-testid="research-detail"]')
+        check_a11y(page, report, "experiment", 390, check_overflow=True)
+        page.click('[data-testid="exp-compare-toggle"]')
+        page.wait_for_selector('[data-testid="exp-compare-table"]')
         page.wait_for_timeout(200)
-        check_a11y(page, report, "research-detail-modal", 390)
-        shot = shots / "noah-prompt-lab-v14-live-research-detail-390.png"
+        check_a11y(page, report, "experiment-compare", 390, check_overflow=True)
+        open_first_experiment(page, "기준")
+        page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-runs-card\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'instant' }); }")
+        page.wait_for_timeout(400)
+        check_a11y(page, report, "experiment-runs", 390, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v15-live-experiment-runs-390.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
-        page.locator('.modal [data-modal-close]').first.click()
-        page.wait_for_timeout(150)
-        # Research 템플릿·가져오기 미리보기 모달 (390)
-        open_research_io_preview(page)
-        check_a11y(page, report, "research-io-modal", 390)
-        page.locator('.modal [data-modal-close]').first.click()
-        page.wait_for_timeout(150)
-        # History 복원 미리보기 모달 + 복원 → 되돌리기 토스트 (390)
-        wait_toast_gone(page)
-        open_history_preview(page)
-        check_a11y(page, report, "history-preview-modal", 390)
-        shot = shots / "noah-prompt-lab-v14-live-history-preview-390.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
-        page.click('.modal [data-act="ok"]')
-        page.wait_for_selector('[data-testid="toast-undo-restore"]')
+        page.locator("[data-act='close']").first.click()
         page.wait_for_timeout(200)
-        check_a11y(page, report, "toast-undo", 390)
-        page.locator('[data-testid="toast-undo-restore"]').click()
+        # 도움말 모달 (390)
+        page.evaluate("location.hash='#/dashboard'")
+        page.wait_for_selector('#main [data-view="dashboard"]')
+        page.wait_for_timeout(200)
+        page.click('[data-testid="btn-help"]')
+        page.wait_for_selector('[data-testid="help-modal"]')
         page.wait_for_timeout(300)
+        check_a11y(page, report, "help-modal", 390)
+        mov = page.evaluate("() => { const m = document.querySelector('.modal'); const b = m.querySelector('.modal-body'); return { sw: m.scrollWidth, cw: m.clientWidth, bsw: b.scrollWidth, bcw: b.clientWidth }; }")
+        if mov["sw"] > mov["cw"] + 1 or mov["bsw"] > mov["bcw"] + 1:
+            report["overflow"].append({"route": "help-modal", "w": 390, **mov})
+        shot = shots / "noah-prompt-lab-v15-live-help-390.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(200)
         # 나머지 메뉴 넘침 점검 (390)
         for r in ["dashboard", "studio", "codes", "library", "image", "experiment", "history", "settings"]:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
@@ -278,29 +318,30 @@ def main():
         if errs: report["errors"].extend([f"mobile390 {e}" for e in errs])
         ctx.close()
 
-        # ── 320: 넘침·대비·터치 점검 (새 UI 포함) ──
+        # ── 320: 넘침·대비·터치 점검 (v1.5 UI 포함) ──
         ctx, page, errs = open_ctx(320, 568)
         page.goto(base, wait_until="load", timeout=60000)
         page.wait_for_selector('#main [data-view="dashboard"]', timeout=30000); page.wait_for_timeout(500)
-        prepare_research_with_delete(page)
+        setup_experiments(page)
         wait_toast_gone(page)
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(300)
-        check_a11y(page, report, "research", 320, check_overflow=True)
-        page.locator('[data-testid="research-detail-btn"]').first.click()
-        page.wait_for_selector('[data-testid="research-detail"]'); page.wait_for_timeout(150)
-        check_a11y(page, report, "research-detail-modal", 320)
-        page.locator('.modal [data-modal-close]').first.click(); page.wait_for_timeout(120)
-        open_research_io_preview(page)
-        check_a11y(page, report, "research-io-modal", 320)
-        page.locator('.modal [data-modal-close]').first.click(); page.wait_for_timeout(120)
-        wait_toast_gone(page)
-        open_history_preview(page)
-        check_a11y(page, report, "history-preview-modal", 320)
-        page.click('.modal [data-act="ok"]')
-        page.wait_for_selector('[data-testid="toast-undo-restore"]'); page.wait_for_timeout(200)
-        check_a11y(page, report, "toast-undo", 320)
-        page.locator('[data-testid="toast-undo-restore"]').click(); page.wait_for_timeout(250)
+        check_a11y(page, report, "experiment", 320, check_overflow=True)
+        open_first_experiment(page, "기준")
+        page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-runs-card\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'instant' }); }")
+        page.wait_for_timeout(300)
+        check_a11y(page, report, "experiment-runs", 320, check_overflow=True)
+        page.locator("[data-act='close']").first.click(); page.wait_for_timeout(150)
+        page.evaluate("location.hash='#/dashboard'")
+        page.wait_for_selector('#main [data-view="dashboard"]'); page.wait_for_timeout(200)
+        page.click('[data-testid="btn-help"]')
+        page.wait_for_selector('[data-testid="help-modal"]')
+        page.wait_for_timeout(250)
+        check_a11y(page, report, "help-modal", 320)
+        mov = page.evaluate("() => { const m = document.querySelector('.modal'); const b = m.querySelector('.modal-body'); return { sw: m.scrollWidth, cw: m.clientWidth, bsw: b.scrollWidth, bcw: b.clientWidth }; }")
+        if mov["sw"] > mov["cw"] + 1 or mov["bsw"] > mov["bcw"] + 1:
+            report["overflow"].append({"route": "help-modal", "w": 320, **mov})
+        page.keyboard.press("Escape"); page.wait_for_timeout(150)
         for r in ["dashboard", "studio", "codes", "library", "image", "experiment", "history", "settings"]:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
             page.wait_for_selector(f'#main [data-view="{r}"]'); page.wait_for_timeout(200)
@@ -312,7 +353,7 @@ def main():
 
     report["ok"] = not report["errors"] and not report["mismatches"] and not report["overflow"] and len(report["shots"]) == 4
     pathlib.Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({k: report[k] for k in ["url", "ok", "version", "library_count", "sw", "mismatches", "overflow", "errors", "shots"]}, ensure_ascii=False, indent=2))
+    print(json.dumps({k: report[k] for k in ["url", "ok", "version", "library_count", "experiments", "sw", "mismatches", "overflow", "errors", "shots"]}, ensure_ascii=False, indent=2))
     print("report:", args.report)
     sys.exit(0 if report["ok"] else 1)
 

@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.4 — 앱 셸 · 해시 라우터 · 테마/글자 크기 · PWA 등록
+// NOAH AI PROMPT LAB v1.5 — 앱 셸 · 해시 라우터 · 테마/글자 크기 · 키보드 단축키 · PWA 등록
 import { ROUTES } from './constants.js';
 import { getState, subscribe, update, getLoadProblem } from './store.js';
 import { applyAppearance, FONT_LABELS } from './appearance.js';
@@ -13,6 +13,8 @@ import { renderExperiment } from './views/experiment.js';
 import { renderResearch } from './views/research.js';
 import { renderHistory } from './views/history.js';
 import { renderSettings } from './views/settings.js';
+import { openHelpModal } from './help.js';
+import { isTypingContext, routeForDigit, findSearchInput } from './shortcuts.js';
 
 const VIEWS = {
   dashboard: renderDashboard,
@@ -54,7 +56,7 @@ function sidebarHTML() {
     <nav aria-label="주 메뉴">${nav}</nav>
     <div class="side-foot">
       <span class="ai-badge">${icon('alert', 15)} 로컬 규칙 기반 · AI 미연결</span>
-      <div class="side-foot-meta">v1.4.0 · schema v1<br>데이터는 이 브라우저에만 저장</div>
+      <div class="side-foot-meta">v1.5.0 · schema v1<br>데이터는 이 브라우저에만 저장 · ? 도움말</div>
     </div>`;
 }
 
@@ -69,6 +71,7 @@ function topbarHTML() {
     </div>
     <div class="topbar-actions">
       <span class="ai-badge topbar-ai">${icon('alert', 14)} 로컬 규칙 기반 · AI 미연결</span>
+      <button type="button" class="icon-btn" id="btnHelp" aria-label="도움말 · 키보드 단축키" title="도움말 (?) " data-testid="btn-help">${icon('help', 20)}</button>
       <button type="button" class="icon-btn" id="btnTheme" aria-label="다크·라이트 모드 전환" title="테마 전환"></button>
       <button type="button" class="icon-btn" id="btnFont" aria-label="글자 크기 변경" title="글자 크기 변경"><span aria-hidden="true" style="font-weight:850;font-size:1.05rem">가</span></button>
     </div>`;
@@ -96,7 +99,7 @@ function renderRoute() {
   const subEl = document.getElementById('pageSub');
   if (titleEl) titleEl.textContent = route.title;
   if (subEl) subEl.textContent = route.sub;
-  document.title = `${route.title} · NOAH AI PROMPT LAB v1.4`;
+  document.title = `${route.title} · NOAH AI PROMPT LAB v1.5`;
 
   document.querySelectorAll('[data-route]').forEach((a) => {
     const on = a.dataset.route === route.id;
@@ -120,6 +123,7 @@ function renderRoute() {
 }
 
 function bindTopbar() {
+  document.getElementById('btnHelp')?.addEventListener('click', () => openHelpModal());
   document.getElementById('btnTheme')?.addEventListener('click', () => {
     update((st) => { st.settings.theme = st.settings.theme === 'dark' ? 'light' : 'dark'; });
     applyAppearance(getState());
@@ -136,12 +140,63 @@ function bindTopbar() {
   });
 }
 
+function modalIsOpen() { return !!document.querySelector('#modal-root .modal-backdrop'); }
+
+function focusCurrentSearch() {
+  const inp = findSearchInput(document);
+  if (inp) {
+    inp.focus();
+    try { inp.select(); } catch (e) { /* ignore */ }
+    return true;
+  }
+  toast('이 화면에는 검색창이 없습니다. 라이브러리 · 코드 랩 · 리서치 · 실험 랩 · 히스토리에서 / 를 눌러 보세요.', 'info');
+  return false;
+}
+
+/* 키보드 단축키 — constants.js의 SHORTCUT_GROUPS와 짝을 이룬다.
+   입력 칸 안에서는 가로채지 않고, 모달이 열려 있으면 Esc(openModal) 외에는 무시한다. */
+function bindShortcuts() {
+  let gAt = 0;
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented) return;
+    if (isTypingContext(e.target)) return;
+    const mod = e.ctrlKey || e.metaKey;
+    // Ctrl / Cmd + / → 도움말
+    if (mod && !e.altKey && (e.code === 'Slash' || e.key === '/')) {
+      e.preventDefault();
+      if (!modalIsOpen()) openHelpModal();
+      return;
+    }
+    if (modalIsOpen()) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    // ? (Shift + /) → 도움말
+    if (e.key === '?' || (e.code === 'Slash' && e.shiftKey)) { e.preventDefault(); openHelpModal(); return; }
+    // / → 현재 화면 검색창으로 이동
+    if (e.code === 'Slash' && !e.shiftKey) { e.preventDefault(); focusCurrentSearch(); return; }
+    // g 다음 숫자 1~9 → 메뉴 이동
+    if (e.code === 'KeyG' && !e.shiftKey) { gAt = Date.now(); return; }
+    const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code || '');
+    if (m && Date.now() - gAt < 1200) {
+      gAt = 0;
+      const route = routeForDigit(m[1]);
+      if (route) {
+        e.preventDefault();
+        const hash = `#/${route}`;
+        if (location.hash !== hash) location.hash = hash; else rerenderFromHash();
+      }
+    }
+  });
+}
+
+function rerenderFromHash() { renderRoute(); }
+
 function boot() {
   applyAppearance(getState());
   document.getElementById('sidebar').innerHTML = sidebarHTML();
   document.getElementById('bottomnav').innerHTML = bottomNavHTML();
   document.getElementById('topbar').innerHTML = topbarHTML();
   bindTopbar();
+  bindShortcuts();
   if (!location.hash) { try { history.replaceState(null, '', '#/dashboard'); } catch (e) { location.hash = '#/dashboard'; } }
   setRouteHandler(renderRoute);
 
@@ -164,9 +219,10 @@ function boot() {
 
   // 테스트·진단용 읽기 전용 핸들 (상태를 직접 수정하지 않음)
   window.NOAH_LAB = {
-    version: '1.4.0',
+    version: '1.5.0',
     routes: ROUTES.map((r) => r.id),
     getState: () => getState(),
+    openHelp: openHelpModal,
   };
 }
 

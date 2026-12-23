@@ -1406,7 +1406,7 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
 def test_13_v12_studio_diff_and_image_params_sheet(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.5.0"
 
     # ── 순수 함수: 빈 줄·줄 끝 공백만 다른 경우는 변경 없음, 블록/줄 diff 규칙 ──
     pure = page.evaluate("""async () => {
@@ -1688,7 +1688,7 @@ def test_13_v12_studio_diff_and_image_params_sheet(browser):
 def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.5.0"
 
     # ── 순수 함수: 빈 템플릿(가짜 데이터 0) · 병합 규칙 · 검색 강조 ──
     pure = page.evaluate("""async () => {
@@ -2031,8 +2031,8 @@ def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
 def test_15_v14_history_preview_undo_and_research_tags_io(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.4.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.5.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.5.0"
     s.goto("research")
 
     # ── 자료 2건 등록 (기술 태그·판정 다르게) ──
@@ -2303,6 +2303,394 @@ def test_15_v14_history_preview_undo_and_research_tags_io(browser):
             assert not bad, f"{w}-{theme} toast undo touch {bad[:5]}"
             mp.locator('[data-testid="toast-undo-restore"]').click()
             mp.wait_for_timeout(250)
+        m.close()
+
+
+# ════════════════ 16. v1.5 Experiment 반복 실행 집계·목록 비교/필터 + 도움말 센터·키보드 단축키 ════════════════
+
+@test
+def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
+    s = Session(browser)
+    page = s.page
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.5.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.5.0"
+
+    # ── 순수 함수: aggregateRuns · criterionExtremes · totalOf · shortcuts ──
+    pure = page.evaluate("""async () => {
+      const m = await import('./js/views/experiment.js');
+      const agg = m.aggregateRuns([
+        { totals: { A: 70, B: 80, C: 89 } },
+        { totals: { A: 60, B: 80, C: 93 } },
+      ]);
+      const empty = m.aggregateRuns([]);
+      const emptyDraft = { variants: {
+        A: { scores: { identity: 25 } }, B: { scores: { identity: 18 } }, C: { scores: { identity: 25 } },
+      } };
+      const calc = m.computeExperiment(emptyDraft);
+      const ext = m.criterionExtremes(calc);
+      const one = { variants: { A: { scores: { identity: 25 } }, B: { scores: {} }, C: { scores: {} } } };
+      const extOne = m.criterionExtremes(m.computeExperiment(one));
+      const sc = await import('./js/shortcuts.js');
+      const inp = document.createElement('input'); const ta = document.createElement('textarea'); const dv = document.createElement('div');
+      dv.contentEditable = 'true';
+      const body = document.body;
+      return {
+        agg, empty, ext, extOne,
+        total: m.totalOf({ identity: 25, instruction: 20, anatomy: 15, visual: 15, detail: 10, consistency: 10, efficiency: 5, extra: 99 }),
+        emptyTotal: m.totalOf({}),
+        typing: [sc.isTypingContext(inp), sc.isTypingContext(ta), sc.isTypingContext(dv), sc.isTypingContext(body)],
+        digits: [sc.routeForDigit(1), sc.routeForDigit(4), sc.routeForDigit(9), sc.routeForDigit(0), sc.routeForDigit(10)],
+        groups: sc.shortcutGroups().map(g => ({ id: g.id, n: g.items.length, keys: g.items.flatMap(i => i.keys) })),
+      };
+    }""")
+    assert pure["agg"]["A"]["n"] == 2 and pure["agg"]["A"]["mean"] == 65 and pure["agg"]["A"]["min"] == 60 and pure["agg"]["A"]["max"] == 70 and pure["agg"]["A"]["range"] == 10, pure["agg"]
+    assert pure["agg"]["B"]["range"] == 0 and pure["agg"]["C"]["mean"] == 91 and pure["agg"]["C"]["range"] == 4
+    assert pure["empty"]["A"]["n"] == 0 and pure["empty"]["A"]["mean"] is None
+    assert pure["total"] == 100 and pure["emptyTotal"] == 0
+    assert pure["ext"]["identity"]["best"] == ["A", "C"] and pure["ext"]["identity"]["worst"] == ["B"], pure["ext"]
+    assert "instruction" not in pure["ext"] and pure["extOne"] == {}
+    assert pure["typing"] == [True, True, True, False], pure["typing"]
+    assert pure["digits"] == ["dashboard", "library", "settings", None, None], pure["digits"]
+    assert [g["id"] for g in pure["groups"]] == ["help", "nav"]
+    gkeys = pure["groups"][0]["keys"]
+    for k in ["?", "/", "Ctrl", "Esc"]:
+        assert k in gkeys, gkeys
+
+    # ── Experiment Lab: 항목별 최고/최저 배지 (실시간 갱신) ──
+    s.goto("experiment")
+    page.click('[data-testid="exp-new"]')
+    page.wait_for_selector('[data-testid="exp-editor"]')
+    page.fill("#expTitle", "반복 실행 실험 Z — 기준")
+    page.fill("#expRequest", "창가 카페 인물 화보 4:5")
+    page.click('[data-testid="exp-generate"]')
+    page.wait_for_timeout(250)
+    A = [20, 15, 10, 10, 6, 6, 3]   # 70
+    B = [18, 14, 12, 12, 8, 7, 2]   # 73
+    C = [24, 18, 13, 13, 8, 9, 4]   # 89
+    for k, vals in zip("ABC", [A, B, C]):
+        inputs = page.locator(f'[data-variant="{k}"] [data-score]')
+        for i, v in enumerate(vals):
+            inputs.nth(i).fill(str(v))
+    page.wait_for_timeout(200)
+    assert page.locator('[data-testid="ext-C-identity-best"]').is_visible()
+    assert page.locator('[data-testid="ext-B-identity-worst"]').is_visible()
+    assert not page.locator('[data-testid="ext-A-identity-best"]').is_visible()
+    assert not page.locator('[data-testid="ext-A-identity-worst"]').is_visible()
+    ext_txt = page.locator('[data-testid="exp-extremes"]').inner_text()
+    assert "인물 정체성 최고 C · 최저 B" in ext_txt, ext_txt[:200]
+    # 점수 바꾸면 배지 즉시 갱신: A 인물 정체성 25 → 최고 A, 최저 B
+    a_id = page.locator('[data-variant="A"] [data-score]').nth(0)
+    a_id.fill("25")
+    page.wait_for_timeout(150)
+    assert page.locator('[data-testid="ext-A-identity-best"]').is_visible()
+    assert not page.locator('[data-testid="ext-C-identity-best"]').is_visible()
+    assert "인물 정체성 최고 A · 최저 B" in page.locator('[data-testid="exp-extremes"]').inner_text()
+    a_id.fill("20")
+    page.wait_for_timeout(150)
+
+    # ── 반복 실행(run) 기록: 1회차 → 2회차 → 집계(평균·최소·최대·범위) ──
+    page.fill("#runLabel", "1회차 · 시드 1")
+    page.click('[data-testid="exp-add-run"]')
+    page.wait_for_timeout(250)
+    assert page.locator('[data-run-n="A"]').inner_text() == "1"
+    assert page.locator('[data-run-mean="A"]').inner_text() == "70.00"
+    assert page.locator('[data-run-min="A"]').inner_text() == "70" and page.locator('[data-run-max="A"]').inner_text() == "70"
+    assert page.locator('[data-run-range="A"]').inner_text() == "0"
+
+    # 2회차 점수: A 인물 정체성 10(합계 60) · C 인물 정체성 25, 명령 20, 반복 일관성 10(합계 93)
+    page.locator('[data-variant="A"] [data-score]').nth(0).fill("10")
+    page.locator('[data-variant="C"] [data-score]').nth(0).fill("25")
+    page.locator('[data-variant="C"] [data-score]').nth(1).fill("20")
+    page.locator('[data-variant="C"] [data-score]').nth(5).fill("10")
+    page.wait_for_timeout(150)
+    page.fill("#runLabel", "2회차 · 시드 2")
+    page.click('[data-testid="exp-add-run"]')
+    page.wait_for_timeout(250)
+    assert page.locator('[data-run-n="A"]').inner_text() == "2"
+    assert page.locator('[data-run-mean="A"]').inner_text() == "65.00"
+    assert page.locator('[data-run-min="A"]').inner_text() == "60" and page.locator('[data-run-max="A"]').inner_text() == "70"
+    assert page.locator('[data-run-range="A"]').inner_text() == "10"
+    assert page.locator('[data-run-mean="B"]').inner_text() == "73.00" and page.locator('[data-run-range="B"]').inner_text() == "0"
+    assert page.locator('[data-run-mean="C"]').inner_text() == "91.00"
+    assert page.locator('[data-run-min="C"]').inner_text() == "89" and page.locator('[data-run-max="C"]').inner_text() == "93"
+    assert page.locator('[data-run-range="C"]').inner_text() == "4"
+    run_list = page.locator('[data-testid="exp-run-list"]')
+    assert run_list.locator(".list-item").count() == 2
+    rtxt = run_list.inner_text()
+    assert "1회차 · 시드 1" in rtxt and "2회차 · 시드 2" in rtxt and "A 60" in rtxt and "C 93" in rtxt, rtxt[:300]
+    assert page.locator('[data-sum="run-count"]').inner_text() == "2회 실행"
+
+    # 3회차 추가 → 최신 실행 삭제 → 다시 2회 (삭제 동작·집계 재계산)
+    page.click('[data-testid="exp-add-run"]')
+    page.wait_for_timeout(200)
+    assert page.locator('[data-run-n="A"]').inner_text() == "3"
+    assert "3회차" in page.locator('[data-testid="exp-run-list"]').inner_text()
+    page.locator('[data-del-run]').first.click()
+    page.wait_for_timeout(200)
+    assert page.locator('[data-run-n="A"]').inner_text() == "2"
+    assert page.locator('[data-run-mean="C"]').inner_text() == "91.00"
+    assert "3회차" not in page.locator('[data-testid="exp-run-list"]').inner_text()
+
+    # 저장 → runs·computed 확인
+    page.click('[data-testid="exp-save"]')
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["experiments"]) == 1
+    e1 = st["experiments"][0]
+    assert e1["title"] == "반복 실행 실험 Z — 기준"
+    assert len(e1["runs"]) == 2, e1["runs"]
+    assert e1["runs"][0]["label"] == "2회차 · 시드 2" and e1["runs"][1]["label"] == "1회차 · 시드 1"
+    assert e1["runs"][0]["totals"] == {"A": 60, "B": 73, "C": 93}, e1["runs"][0]["totals"]
+    assert e1["runs"][1]["totals"] == {"A": 70, "B": 73, "C": 89}, e1["runs"][1]["totals"]
+    assert e1["runs"][0]["scores"]["C"]["identity"] == 25 and e1["runs"][1]["scores"]["C"]["identity"] == 24
+    assert e1["computed"]["totals"] == {"A": 60, "B": 73, "C": 93}
+    assert e1["computed"]["best"] == "C"
+    lst1 = page.locator('[data-testid="exp-list"]').inner_text()
+    assert "반복 2회" in lst1 and "C 평균 91.0" in lst1 and "89~93" in lst1, lst1[:300]
+
+    # ── 두 번째 실험 (점수 있음·반복 0회) → 목록 검색·필터·정렬·비교 표 ──
+    page.click('[data-testid="exp-new-top"]')
+    page.wait_for_selector('[data-testid="exp-editor"]')
+    page.fill("#expTitle", "반복 실행 실험 A — 보조")
+    for i, v in enumerate([10, 10, 5, 5, 5, 5, 2]):   # C만 42점
+        page.locator('[data-variant="C"] [data-score]').nth(i).fill(str(v))
+    page.click('[data-testid="exp-save"]')
+    page.wait_for_timeout(300)
+    assert len(s.state()["experiments"]) == 2
+    assert len(page.locator('[data-testid="exp-list"] .list-item').all()) == 2
+    assert "표시 2 / 2" in page.locator('[data-testid="exp-toolbar"]').inner_text()
+
+    # 검색
+    page.fill('[data-testid="exp-search"]', "기준")
+    page.wait_for_timeout(250)
+    assert page.locator('[data-testid="exp-list"] .list-item').count() == 1
+    assert "반복 실행 실험 Z — 기준" in page.locator('[data-testid="exp-list"]').inner_text()
+    assert "표시 1 / 2" in page.locator('[data-testid="exp-toolbar"]').inner_text()
+    page.fill('[data-testid="exp-search"]', "")
+    page.wait_for_timeout(250)
+    assert page.locator('[data-testid="exp-list"] .list-item').count() == 2
+
+    # 필터
+    page.select_option("#expFilter", "runs2")
+    page.wait_for_timeout(200)
+    assert page.locator('[data-testid="exp-list"] .list-item').count() == 1
+    assert "반복 실행 실험 Z — 기준" in page.locator('[data-testid="exp-list"]').inner_text()
+    page.select_option("#expFilter", "unscored")
+    page.wait_for_timeout(200)
+    assert page.locator('[data-testid="exp-list"]').count() == 0
+    assert page.locator('[data-testid="exp-list-empty"]').is_visible()
+    page.select_option("#expFilter", "scored")
+    page.wait_for_timeout(200)
+    assert page.locator('[data-testid="exp-list"] .list-item').count() == 2
+    page.select_option("#expFilter", "all")
+    page.wait_for_timeout(200)
+
+    # 정렬: 최근 수정(기본) → A(보조) 먼저 / 평균 합계 높은 순 → Z 먼저 / 제목순 → A 먼저
+    page.select_option("#expSort", "updated")
+    page.wait_for_timeout(200)
+    assert "실험 A — 보조" in page.locator('[data-testid="exp-list"] .list-item').first.inner_text()
+    page.select_option("#expSort", "mean")
+    page.wait_for_timeout(200)
+    assert "실험 Z — 기준" in page.locator('[data-testid="exp-list"] .list-item').first.inner_text()
+    page.select_option("#expSort", "title")
+    page.wait_for_timeout(200)
+    assert "실험 A — 보조" in page.locator('[data-testid="exp-list"] .list-item').first.inner_text()
+
+    # 비교 표
+    page.click('[data-testid="exp-compare-toggle"]')
+    page.wait_for_selector('[data-testid="exp-compare-table"]')
+    page.wait_for_timeout(150)
+    cmp_rows = page.locator('[data-testid="exp-compare-table"] tbody tr')
+    assert cmp_rows.count() == 2
+    cmp_txt = page.locator('[data-testid="exp-compare-table"]').inner_text()
+    assert "반복 실행 실험 Z — 기준" in cmp_txt and "2회 · C 91.0 (89~93)" in cmp_txt and "75.3" in cmp_txt, cmp_txt[:400]
+    # 필터와 함께 적용
+    page.select_option("#expFilter", "runs2")
+    page.wait_for_timeout(200)
+    assert page.locator('[data-testid="exp-compare-table"] tbody tr').count() == 1
+    page.select_option("#expFilter", "all")
+    page.wait_for_timeout(200)
+    page.click('[data-testid="exp-compare-toggle"]')
+    page.wait_for_timeout(150)
+    assert page.locator('[data-testid="exp-compare-table"]').count() == 0
+
+    # ── v1.4 이하 데이터 호환: runs 없는 실험을 열어도 "아직 저장한 실행이 없습니다" + 저장 시 runs [] ──
+    page.evaluate("""() => {
+      const st = window.NOAH_LAB.getState();
+      const e = st.experiments.find(x => x.title.includes('보조'));
+      delete e.runs;
+      localStorage.setItem('noah_prompt_lab_v1', JSON.stringify(st));
+    }""")
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main .view', timeout=15000)
+    s.goto("experiment")
+    page.locator(".list-item", has_text="보조").locator("[data-open]").click()
+    page.wait_for_selector('[data-testid="exp-editor"]')
+    assert page.locator('[data-testid="exp-run-empty"]').is_visible()
+    assert page.locator('[data-run-n="C"]').inner_text() == "0"
+    assert page.locator('[data-run-mean="C"]').inner_text() == "—"
+
+    # 새로고침 후 Z 실험의 반복 집계 복원 + Markdown 내보내기
+    page.locator("[data-act='close']").first.click()
+    page.wait_for_timeout(150)
+    page.locator(".list-item", has_text="기준").locator("[data-open]").click()
+    page.wait_for_selector('[data-testid="exp-editor"]')
+    assert page.locator('[data-run-n="A"]').inner_text() == "2"
+    assert page.locator('[data-run-mean="C"]').inner_text() == "91.00"
+    with page.expect_download(timeout=8000) as dl_info:
+        page.click('[data-testid="exp-export"]')
+    md = pathlib.Path(dl_info.value.path()).read_text(encoding="utf-8")
+    for key in ["## 반복 실행 집계", "- 저장된 실행: 2회", "| 1회차 · 시드 1 |", "| 2회차 · 시드 2 |", "## 항목별 최고 · 최저 변형 (현재 점수)", "인물 정체성**: 최고 C (25) · 최저 A (10)", "로컬 규칙 기반 · AI 미연결"]:
+        assert key in md, f"Markdown 누락 {key}: {md[:400]}"
+    page.locator("[data-act='close']").first.click()
+    page.wait_for_timeout(150)
+
+    # ── 도움말 센터 · 키보드 단축키 ──
+    s.goto("dashboard")
+    page.evaluate("() => document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+    page.keyboard.press("?")
+    page.wait_for_selector('[data-testid="help-modal"]')
+    page.wait_for_timeout(150)
+    assert page.locator('.modal[role="dialog"][aria-modal="true"]').count() == 1
+    htxt = page.locator('[data-testid="help-modal"]').inner_text()
+    for frag in ["빠른 시작", "9개 메뉴 지도", "프롬프트 스튜디오", "키보드 단축키", "데이터 안전", "JSON 전체 백업", "Shift + /", "검색창으로 이동", "메뉴 순서대로 이동"]:
+        assert frag in htxt, f"도움말에 {frag} 누락: {htxt[:500]}"
+    assert page.locator('[data-testid="help-route-settings"]').count() == 1
+    assert page.locator('[data-testid="help-quickstart"] .help-route').count() == 9
+    assert page.locator('[data-testid="help-shortcuts"] kbd').count() >= 6
+    assert "도움말 · 단축키 열기" in page.locator('[data-testid="help-shortcut-group-help"]').inner_text()
+    assert "g" in page.locator('[data-testid="help-shortcut-group-nav"]').inner_text()
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(150)
+    assert page.locator('[data-testid="help-modal"]').count() == 0
+
+    # 입력 칸 안에서는 단축키를 가로채지 않는다 (? · / · g) — 라이브러리 검색창
+    s.goto("library")
+    page.focus('#libSearch')
+    page.keyboard.type("?")
+    page.wait_for_timeout(120)
+    assert page.locator('[data-testid="help-modal"]').count() == 0
+    assert page.input_value('#libSearch') == "?"
+    page.keyboard.type("/")
+    assert page.input_value('#libSearch') == "?/"
+    page.fill('[data-testid="lib-search"]', "")
+    page.evaluate("() => document.activeElement.blur()")
+    page.wait_for_timeout(100)
+
+    # / → 현재 화면 검색창으로 이동
+    page.keyboard.press("/")
+    page.wait_for_timeout(120)
+    assert page.evaluate("() => document.activeElement && document.activeElement.id") == "libSearch"
+    page.evaluate("() => document.activeElement.blur()")
+
+    # 검색창이 없는 화면(설정)에서 / → 안내 토스트
+    s.goto("settings")
+    page.evaluate("() => document.activeElement.blur()")
+    page.keyboard.press("/")
+    page.wait_for_timeout(150)
+    assert "검색창이 없습니다" in page.locator('#toast-root').inner_text()
+
+    # Ctrl + / → 도움말, Esc 닫기
+    page.wait_for_timeout(100)
+    page.keyboard.press("Control+/")
+    page.wait_for_selector('[data-testid="help-modal"]')
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(150)
+    assert page.locator('[data-testid="help-modal"]').count() == 0
+
+    # g 다음 숫자 → 메뉴 이동 (1 대시보드 … 9 설정)
+    page.evaluate("() => document.activeElement.blur()")
+    page.keyboard.press("g")
+    page.keyboard.press("4")
+    page.wait_for_selector('#main [data-view="library"]')
+    assert page.evaluate("() => location.hash") == "#/library"
+    page.evaluate("() => document.activeElement.blur()")
+    page.keyboard.press("g")
+    page.keyboard.press("6")
+    page.wait_for_selector('#main [data-view="experiment"]')
+    assert page.evaluate("() => location.hash") == "#/experiment"
+
+    # 상단바 도움말 버튼 + 도움말의 JSON 백업 버튼 + 설정 링크
+    page.click('[data-testid="btn-help"]')
+    page.wait_for_selector('[data-testid="help-modal"]')
+    with page.expect_download(timeout=8000) as dl2:
+        page.click('[data-testid="help-backup"]')
+    bk_path = pathlib.Path(dl2.value.path())
+    assert dl2.value.suggested_filename.startswith("noah-prompt-lab-backup-") and dl2.value.suggested_filename.endswith(".json")
+    bk = json.loads(bk_path.read_text(encoding="utf-8"))
+    assert bk["app"] == "noah-ai-prompt-lab" and bk["schemaVersion"] == 1
+    assert len(bk["data"]["experiments"]) == 2
+    page.click('[data-help-goto]')
+    page.wait_for_timeout(200)
+    assert page.locator('[data-testid="help-modal"]').count() == 0
+    assert page.evaluate("() => location.hash") == "#/settings"
+    s.close()
+
+    # ── 모바일(390·320) v1.5 UI: 가로 넘침 0 · 대비 4.5:1 · 터치 44px ──
+    for (w, h, themes) in [(390, 844, ["light", "dark"]), (320, 568, ["light"])]:
+        m = Session(browser, viewport={"width": w, "height": h})
+        mp = m.page
+        for theme in themes:
+            m.goto("settings")
+            mp.click(f'[data-testid="theme-{theme}"]')
+            mp.wait_for_timeout(120)
+            # 도움말 모달
+            m.goto("dashboard")
+            mp.click('[data-testid="btn-help"]')
+            mp.wait_for_selector('[data-testid="help-modal"]')
+            mp.wait_for_timeout(150)
+            fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
+            assert not fails, f"{w}-{theme} help contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} help touch {bad[:5]}"
+            mov = mp.evaluate("() => { const m = document.querySelector('.modal'); const b = m.querySelector('.modal-body'); return { sw: m.scrollWidth, cw: m.clientWidth, bsw: b.scrollWidth, bcw: b.clientWidth }; }")
+            assert mov["sw"] <= mov["cw"] + 1 and mov["bsw"] <= mov["bcw"] + 1, f"{w}-{theme} help modal overflow {mov}"
+            mp.keyboard.press("Escape")
+            mp.wait_for_timeout(120)
+            # 실험: 반복 실행 기록·집계 표·비교 표
+            m.goto("experiment")
+            if len(m.state()["experiments"]) == 0:
+                mp.click('[data-testid="exp-new"]')
+                mp.wait_for_selector('[data-testid="exp-editor"]')
+                mp.fill("#expTitle", "모바일 반복 실험")
+                for i, v in enumerate([20, 15, 10, 10, 6, 6, 3]):
+                    mp.locator('[data-variant="A"] [data-score]').nth(i).fill(str(v))
+                for i, v in enumerate([24, 18, 13, 13, 8, 9, 4]):
+                    mp.locator('[data-variant="C"] [data-score]').nth(i).fill(str(v))
+                mp.fill("#runLabel", "1회차")
+                mp.click('[data-testid="exp-add-run"]')
+                mp.wait_for_timeout(200)
+                mp.click('[data-testid="exp-add-run"]')
+                mp.wait_for_timeout(200)
+                mp.click('[data-testid="exp-save"]')
+                mp.wait_for_timeout(250)
+            mp.evaluate("() => window.scrollTo(0, 0)")
+            mp.wait_for_timeout(120)
+            ov = mp.evaluate(OVERFLOW_JS); fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], f"{w}-{theme} experiment overflow {ov}"
+            assert not fails, f"{w}-{theme} experiment contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} experiment touch {bad[:5]}"
+            # 비교 표 (이전 테마 반복에서 열려 있으면 그대로 둔다)
+            if mp.locator('[data-testid="exp-compare-toggle"]').count() == 1:
+                if mp.locator('[data-testid="exp-compare-table"]').count() == 0:
+                    mp.click('[data-testid="exp-compare-toggle"]')
+                mp.wait_for_selector('[data-testid="exp-compare-table"]')
+                mp.wait_for_timeout(120)
+                ov = mp.evaluate(OVERFLOW_JS); fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
+                assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], f"{w}-{theme} compare overflow {ov}"
+                assert not fails, f"{w}-{theme} compare contrast {fails[:5]}"
+                assert not bad, f"{w}-{theme} compare touch {bad[:5]}"
+            # 편집 화면(반복 실행 카드 포함)
+            mp.locator("[data-open]").first.click()
+            mp.wait_for_selector('[data-testid="exp-editor"]')
+            mp.wait_for_timeout(150)
+            mp.evaluate("() => document.querySelector('[data-testid=\"exp-runs-card\"]').scrollIntoView({ block: 'start' })")
+            mp.wait_for_timeout(150)
+            fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
+            ov = mp.evaluate(OVERFLOW_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], f"{w}-{theme} editor runs overflow {ov}"
+            assert not fails, f"{w}-{theme} editor runs contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} editor runs touch {bad[:5]}"
+            assert mp.locator('[data-testid="exp-run-summary"]').is_visible()
         m.close()
 
 
