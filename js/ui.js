@@ -230,6 +230,7 @@ export function toast(message, kind = 'info', ms = 2800, action = null) {
     close.addEventListener('click', dismiss);
     el.appendChild(close);
   }
+  el._dismiss = dismiss; // v2.0: Esc로 최근 토스트 닫기에서 이 토스트만 닫을 수 있게
   root.appendChild(el);
   while (root.children.length > 3) root.firstElementChild.remove();
   // 토스트가 붙은 뒤(레이아웃 확정 후) 한 번 더 잰다 — 버튼 라벨이 “복사됨”으로 바뀌며 막대 높이가 달라질 때까지 반영.
@@ -239,6 +240,20 @@ export function toast(message, kind = 'info', ms = 2800, action = null) {
   return { el, dismiss };
 }
 
+// v2.0: Esc로 토스트 닫기 — 포커스가 토스트 안이면 그 토스트, 아니면 가장 최근 토스트 하나만 닫는다.
+//       (Radix Toast 관례: 포커스가 든 토스트는 자기 keydown으로, 없으면 최상위(최신) 토스트만 닫는다.)
+export function closeToastOnEscape() {
+  const root = document.getElementById('toast-root');
+  if (!root) return false;
+  const live = [...root.children].filter((el) => el.classList.contains('toast') && !el.classList.contains('toast-out'));
+  if (!live.length) return false;
+  const act = document.activeElement;
+  const focused = act && typeof act.closest === 'function' ? act.closest('.toast') : null;
+  const target = focused && live.includes(focused) ? focused : live[live.length - 1];
+  if (typeof target._dismiss === 'function') target._dismiss();
+  return true;
+}
+
 // v1.8: 삭제 직후 「되돌리기」 토스트 — 10초 유지, 버튼 하나, 포커스를 뺏지 않음.
 export function toastUndoDelete(message, onUndo, { ms = 10000, label = '되돌리기', testid = 'toast-undo-delete' } = {}) {
   return toast(message, 'success', ms, { label, testid, onClick: onUndo });
@@ -246,9 +261,28 @@ export function toastUndoDelete(message, onUndo, { ms = 10000, label = '되돌�
 
 /* ───────────── 모달 ───────────── */
 let openCount = 0;
+// v2.0: 겹친 모달 중 가장 위(마지막) 모달만 Esc·Tab을 처리한다. 열린 동안 배경 #app은 inert.
+const modalStack = [];
+function setBackgroundInert(on) {
+  const app = document.getElementById('app');
+  if (app) app.toggleAttribute('inert', !!on);
+}
+// APG Dialog(Modal) 패턴: Tab/Shift+Tab은 대화상자 안에서 순환하고 밖으로 나가지 않는다.
+function trapTabInside(e, wrap) {
+  const sel = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const items = [...wrap.querySelectorAll(sel)].filter((el) => el.offsetParent !== null);
+  if (!items.length) { e.preventDefault(); return; }
+  const first = items[0]; const last = items[items.length - 1];
+  const act = document.activeElement;
+  if (!wrap.contains(act)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); return; }
+  if (e.shiftKey && act === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && act === last) { e.preventDefault(); first.focus(); }
+}
+
 export function openModal({ title, subtitle = '', body, size = 'md', onMount = null, dismissible = true }) {
   const root = document.getElementById('modal-root');
   const prevFocus = document.activeElement;
+  const token = {};
   const wrap = document.createElement('div');
   wrap.className = 'modal-backdrop';
   wrap.innerHTML = `<div class="modal modal-${size}" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -265,18 +299,26 @@ export function openModal({ title, subtitle = '', body, size = 'md', onMount = n
   let closed = false;
   function close(result) {
     if (closed) return; closed = true; openCount = Math.max(0, openCount - 1);
+    const idx = modalStack.indexOf(token); if (idx >= 0) modalStack.splice(idx, 1);
     document.removeEventListener('keydown', onKey);
     wrap.remove();
-    document.body.classList.toggle('modal-open', openCount > 0);
+    const anyOpen = openCount > 0;
+    document.body.classList.toggle('modal-open', anyOpen);
+    setBackgroundInert(anyOpen);
     if (prevFocus && typeof prevFocus.focus === 'function') { try { prevFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     if (typeof wrap._resolve === 'function') wrap._resolve(result);
   }
-  function onKey(e) { if (e.key === 'Escape' && dismissible) { e.stopPropagation(); close(false); } }
+  function onKey(e) {
+    if (modalStack[modalStack.length - 1] !== token) return; // 가장 위 모달만 처리
+    if (e.key === 'Escape') { if (dismissible) { e.stopPropagation(); close(false); } return; }
+    if (e.key === 'Tab') trapTabInside(e, wrap);
+  }
   wrap.addEventListener('mousedown', (e) => { if (e.target === wrap && dismissible) close(false); });
   wrap.querySelectorAll('[data-modal-close]').forEach((b) => b.addEventListener('click', () => close(false)));
   document.addEventListener('keydown', onKey);
   root.appendChild(wrap);
-  openCount++; document.body.classList.add('modal-open');
+  modalStack.push(token);
+  openCount++; document.body.classList.add('modal-open'); setBackgroundInert(true);
   requestAnimationFrame(() => {
     const first = wrap.querySelector('textarea, input:not([type=checkbox]):not([type=radio]), select, button:not(.modal-x)');
     if (first) { try { first.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }

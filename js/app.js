@@ -2,7 +2,7 @@
 import { ROUTES } from './constants.js';
 import { getState, subscribe, update, getLoadProblem, APP_VERSION } from './store.js';
 import { applyAppearance, FONT_LABELS } from './appearance.js';
-import { icon, esc, toast, bindAutoGrow, initAutoGrow } from './ui.js';
+import { icon, esc, toast, bindAutoGrow, initAutoGrow, closeToastOnEscape } from './ui.js';
 import { parseHash, setRouteHandler, setCurrentRoute } from './router.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderStudio } from './views/studio.js';
@@ -160,6 +160,13 @@ function bindShortcuts() {
   let gAt = 0;
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented) return;
+    // v2.0: Esc — 모달이 열려 있으면 그 모달만 닫히게 두고(openModal 담당), 아니면 최근 토스트 하나를 닫는다.
+    //       입력 칸 안에서도 동작한다(Esc는 글자가 아니므로 타이핑을 가로채지 않는다).
+    if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (modalIsOpen()) return;
+      if (closeToastOnEscape()) e.preventDefault();
+      return;
+    }
     if (isTypingContext(e.target)) return;
     const mod = e.ctrlKey || e.metaKey;
     // Ctrl / Cmd + / → 도움말

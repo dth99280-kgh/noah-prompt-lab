@@ -139,7 +139,7 @@ export function renderDashboard(root) {
       </section>
     </div>
 
-    <section>
+    <section class="dash-quick">
       <div class="section-label">빠른 이동</div>
       <div class="auto-grid mt-2">${quick}</div>
     </section>

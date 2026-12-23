@@ -5,9 +5,9 @@
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
 검사 항목:
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
-  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 1.9.0
-  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (v1.9 Secret Code Lab CSV 내보내기 · 토스트 hover 일시정지 · v1.8 Experiment 항목별 반복 통계 · 삭제 되돌리기 토스트)
-  4) 대표 스크린샷 4장 저장 (noah-prompt-lab-v19-live-desktop-codes-csv.png · desktop-toast-pause.png · mobile390-codes-csv.png · mobile390-undo-toast.png)
+  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 2.0.0
+  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (v2.0 Settings 5개 구역·요약·바로가기·위험 구역·좁은 화면 카드 머리 · Esc 최근 토스트 닫기 · 대화상자 포커스 트랩·inert·최상위 모달만 · 대시보드 빠른 이동 모바일 숨김)
+  4) 대표 스크린샷 4장 저장 (noah-prompt-lab-v20-live-desktop-settings.png · desktop-settings-danger.png · mobile390-settings.png · mobile390-dashboard.png)
 """
 import argparse
 import hashlib
@@ -38,7 +38,7 @@ C_SCORES = [24, 18, 13, 13, 8, 9, 4]   # 89
 
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/1.9", "Cache-Control": "no-cache"})
+    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/2.0", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.status, dict(r.headers), r.read()
 
@@ -209,8 +209,8 @@ def main():
             report["errors"].append(f"라이브러리 150개 아님: {lib_len}")
         ver = page.evaluate("() => window.NOAH_LAB && window.NOAH_LAB.version")
         report["version"] = ver
-        if ver != "1.9.0":
-            report["errors"].append(f"앱 버전이 1.9.0이 아님: {ver}")
+        if ver != "2.0.0":
+            report["errors"].append(f"앱 버전이 2.0.0이 아님: {ver}")
         routes = ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]
         for r in routes:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
@@ -233,8 +233,8 @@ def main():
             report["sw"] = sw
             if not sw.get("active") or not sw.get("cached"):
                 report["errors"].append(f"Service Worker 캐시 확인 실패: {sw}")
-            if not any("v1.9.0" in k for k in sw.get("caches", [])):
-                report["errors"].append(f"SW 캐시 이름이 v1.9.0이 아님: {sw.get('caches')}")
+            if not any("v2.0.0" in k for k in sw.get("caches", [])):
+                report["errors"].append(f"SW 캐시 이름이 v2.0.0이 아님: {sw.get('caches')}")
         except Exception as e:
             report["sw"] = {"error": str(e)}
             report["errors"].append(f"Service Worker 확인 실패: {e}")
@@ -311,8 +311,6 @@ def main():
             report["errors"].append(f"코드 CSV 내보내기 이상: {csv_info}")
         page.wait_for_timeout(250)
         check_a11y(page, report, "codes-v19", 1280)
-        shot = shots / "noah-prompt-lab-v19-live-desktop-codes-csv.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         wait_toast_gone(page)
 
         # v1.9: 토스트 hover 타이머 일시정지 — 900ms 토스트에 마우스를 올리고 1.5초 뒤에도 남아 있으면 통과 + 스크린샷 2
@@ -326,8 +324,6 @@ def main():
         report["toast_pause_v19"] = paused
         if not (paused["present"] and paused["paused"]):
             report["errors"].append(f"토스트 hover 일시정지 실패: {paused}")
-        shot = shots / "noah-prompt-lab-v19-live-desktop-toast-pause.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.mouse.move(10, 10)
         try:
             page.wait_for_function("() => !document.querySelector('#toast-root .toast')", timeout=4000)
@@ -337,10 +333,13 @@ def main():
             report["errors"].append("토스트 일시정지 해제 후 사라지지 않음")
             page.evaluate("() => { const r = document.getElementById('toast-root'); if (r) r.innerHTML = ''; }")
 
-        # 도움말 모달 (상단 버튼) + 스크린샷 2 + 단축키 검증
+        # 도움말 모달 (상단 버튼) + v2.0 대화상자 키보드(inert·트랩·Esc 최상위·토스트 유지) + 단축키 검증
         page.evaluate("location.hash='#/dashboard'")
         page.wait_for_selector('#main [data-view="dashboard"]')
         page.wait_for_timeout(200)
+        wait_toast_gone(page)
+        page.evaluate("() => import('./js/ui.js').then((ui) => { ui.toast('모달 뒤에 남아야 하는 토스트', 'info', 60000); })")
+        page.wait_for_timeout(150)
         page.click('[data-testid="btn-help"]')
         page.wait_for_selector('[data-testid="help-modal"]')
         page.wait_for_timeout(300)
@@ -351,10 +350,28 @@ def main():
         if page.locator('[data-testid="help-quickstart"] .help-route').count() != 9:
             report["errors"].append("도움말 빠른 시작 메뉴 지도 9개 아님")
         check_a11y(page, report, "help-modal", 1280)
+        dlg = page.evaluate("""() => {
+          const wrap = document.querySelector('.modal-wrap, .modal-backdrop');
+          const modal = document.querySelector('.modal');
+          const sel = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+          const items = [...modal.querySelectorAll(sel)].filter(el => el.offsetParent !== null);
+          items[items.length - 1].focus();
+          return { inert: document.getElementById('app').hasAttribute('inert'), n: items.length, firstIsClose: items[0] === modal.querySelector('[data-modal-close]'), last: items[items.length - 1].className };
+        }""")
+        page.keyboard.press("Tab")
+        dlg["tabWraps"] = page.evaluate("() => document.activeElement === document.querySelector('.modal [data-modal-close]')")
         page.keyboard.press("Escape")
-        page.wait_for_timeout(200)
-        if page.locator('[data-testid="help-modal"]').count() != 0:
-            report["errors"].append("도움말 모달 Esc 닫기 실패")
+        page.wait_for_timeout(220)
+        dlg["modalClosed"] = page.locator('[data-testid="help-modal"]').count() == 0
+        dlg["focusBack"] = page.evaluate("() => document.activeElement && document.activeElement.id") == "btnHelp"
+        dlg["inertOff"] = page.evaluate("() => document.getElementById('app').hasAttribute('inert')") is False
+        dlg["toastKept"] = page.locator("#toast-root .toast").count() == 1
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(320)
+        dlg["escClosesToast"] = page.locator("#toast-root .toast").count() == 0
+        report["dialog_v20"] = dlg
+        if not (dlg["inert"] and dlg["firstIsClose"] and dlg["tabWraps"] and dlg["modalClosed"] and dlg["focusBack"] and dlg["inertOff"] and dlg["toastKept"] and dlg["escClosesToast"]):
+            report["errors"].append(f"대화상자 v2.0 키보드 동작 이상: {dlg}")
         # 단축키: / 검색 포커스 · g→숫자 메뉴 이동 · ? 도움말
         page.evaluate("location.hash='#/library'")
         page.wait_for_selector('#main [data-view="library"]')
@@ -374,6 +391,42 @@ def main():
         page.keyboard.press("7")
         page.wait_for_selector('#main [data-view="research"]', timeout=8000)
         report["shortcuts_ok"] = True
+
+        # v2.0: Settings 5개 구역·요약·바로가기·위험 구역 맨 마지막 + 스크린샷 1·2
+        page.evaluate("location.hash='#/settings'")
+        page.wait_for_selector('#main [data-view="settings"]')
+        page.wait_for_timeout(250)
+        wait_toast_gone(page)
+        st20 = page.evaluate("""() => {
+          const view = document.querySelector('#main [data-view="settings"]');
+          const secs = [...view.querySelectorAll('.settings-section')];
+          const ids = secs.map(s => s.id);
+          const tops = secs.map(s => s.offsetTop);
+          const hs = [...view.querySelectorAll('.settings-section > .settings-sec-head > h2.settings-h')].map(h => h.textContent.trim());
+          const jump = [...view.querySelectorAll('[data-testid="settings-jump"] button')].map(b => b.innerText.trim());
+          const danger = document.getElementById('settings-sec-danger');
+          return { ids, ordered: tops.every((v, i) => i === 0 || v > tops[i - 1]), hs, jump, summary: document.querySelector('[data-testid="settings-summary"]').innerText,
+            dangerLast: ids[ids.length - 1] === 'settings-sec-danger', dangerIcon: !!danger.querySelector('.settings-h-danger svg'), dangerBadge: danger.innerText.includes('되돌릴 수 없음') && danger.innerText.includes('(2단계 확인)') };
+        }""")
+        report["settings_v20"] = st20
+        if not (st20["ids"] == ["settings-sec-display", "settings-sec-data", "settings-sec-ai", "settings-sec-about", "settings-sec-danger"] and st20["ordered"] and len(st20["hs"]) == 5 and st20["jump"] == ["화면", "데이터", "AI 연동", "앱 정보", "위험 구역"] and "마지막 백업" in st20["summary"] and st20["dangerLast"] and st20["dangerIcon"] and st20["dangerBadge"]):
+            report["errors"].append(f"Settings v2.0 구조 이상: {st20}")
+        check_a11y(page, report, "settings-v20", 1280)
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(200)
+        shot = shots / "noah-prompt-lab-v20-live-desktop-settings.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; }")
+        page.click('[data-jump="settings-sec-danger"]')
+        page.wait_for_timeout(350)
+        jr = page.evaluate("() => { const a = document.activeElement; const r = document.getElementById('settings-sec-danger').getBoundingClientRect(); return { id: a && a.id, top: Math.round(r.top), y: Math.round(window.scrollY), ih: window.innerHeight }; }")
+        report["settings_jump_v20"] = jr
+        if not (jr["id"] == "settings-h-danger" and jr["y"] > 200 and 0 <= jr["top"] < jr["ih"]):
+            report["errors"].append(f"Settings 바로가기(위험 구역) 이상: {jr}")
+        shot = shots / "noah-prompt-lab-v20-live-desktop-settings-danger.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(150)
 
         # v1.6: Prompt Studio 자동 높이·복사됨 피드백 + Image Engine 17단계 진행·완료 표시
         setup_studio(page)
@@ -439,9 +492,7 @@ def main():
         report["codes_export_390"] = ex_geo
         if ex_geo["bh"] < 44 or ex_geo["bw"] < 44 or not ex_geo["hint"]:
             report["errors"].append(f"390 코드 CSV 버튼·안내 이상: {ex_geo}")
-        shot = shots / "noah-prompt-lab-v19-live-mobile390-codes-csv.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
-        # 실험 목록으로 돌아가 삭제 → 되돌리기 토스트(하단 내비 위 · 넘침 0 · 44px) 스크린샷 4 → 되돌리기
+        # 실험 목록으로 돌아가 삭제 → 되돌리기 토스트(하단 내비 위 · 넘침 0 · 44px) → 되돌리기
         page.evaluate("location.hash='#/experiment'")
         page.wait_for_selector('#main [data-view="experiment"]')
         page.wait_for_timeout(250)
@@ -456,8 +507,6 @@ def main():
         report["undo_v18_390"] = undo390
         if not (undo390["label"] == "되돌리기" and undo390["after"] == mp_before - 1 and undo390["h"] >= 44 and undo390["w"] >= 44 and undo390["left"] >= 0 and undo390["right"] <= undo390["iw"] and undo390["bottom"] <= undo390["navTop"] + 1 and undo390["scroll"] <= 1):
             report["errors"].append(f"삭제 되돌리기 토스트 이상(390): {undo390}")
-        shot = shots / "noah-prompt-lab-v19-live-mobile390-undo-toast.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.click('[data-testid="toast-undo-delete"]')
         page.wait_for_timeout(350)
         if len(page.evaluate("() => window.NOAH_LAB.getState().experiments")) != mp_before:
@@ -475,6 +524,40 @@ def main():
             report["overflow"].append({"route": "help-modal", "w": 390, **mov})
         page.keyboard.press("Escape")
         page.wait_for_timeout(200)
+        # v2.0 (390): Settings — 요약·구역·좁은 화면 카드 머리(제목 먼저, 버튼 아래 줄 전체 너비) + 스크린샷 3
+        page.evaluate("location.hash='#/settings'")
+        page.wait_for_selector('#main [data-view="settings"]')
+        page.wait_for_timeout(250)
+        wait_toast_gone(page)
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.getElementById('settings-h-backup'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 130); }")
+        page.wait_for_timeout(300)
+        s390 = page.evaluate("""() => {
+          const card = document.getElementById('settings-h-backup').closest('.card').getBoundingClientRect();
+          const head = document.getElementById('settings-h-backup').parentElement.getBoundingClientRect();
+          const h2 = document.getElementById('settings-h-backup').getBoundingClientRect();
+          const br = document.querySelector('[data-testid="settings-backup"]').getBoundingClientRect();
+          return { cardW: Math.round(card.width), headH: Math.round(head.height), h2H: Math.round(h2.height), headBottom: Math.round(head.bottom), btnTop: Math.round(br.top), btnW: Math.round(br.width), btnH: Math.round(br.height) };
+        }""")
+        report["settings_390_v20"] = s390
+        if not (s390["headH"] <= 46 and s390["h2H"] <= 30 and s390["btnTop"] >= s390["headBottom"] - 2 and s390["btnW"] >= (s390["cardW"] - 40) * 0.9 and s390["btnH"] >= 44):
+            report["errors"].append(f"390 Settings 카드 머리 배치 이상: {s390}")
+        check_a11y(page, report, "settings-v20", 390, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v20-live-mobile390-settings.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        # v2.0 (390): Dashboard — 하단 메뉴와 중복되는 ‘빠른 이동’ 숨김 + 스크린샷 4
+        page.evaluate("location.hash='#/dashboard'")
+        page.wait_for_selector('#main [data-view="dashboard"]')
+        page.wait_for_timeout(250)
+        wait_toast_gone(page)
+        q390 = page.evaluate("() => { const q = document.querySelector('.dash-quick'); return q ? getComputedStyle(q).display : 'missing'; }")
+        report["dash_quick_390"] = q390
+        if q390 != "none":
+            report["errors"].append(f"390 대시보드 빠른 이동이 숨겨지지 않음: {q390}")
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(200)
+        check_a11y(page, report, "dashboard-v20", 390, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v20-live-mobile390-dashboard.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # v1.6 (390): Studio 하단 고정 동작 막대 + 복사됨 + Image 17단계 진행/완료 표시
         setup_studio(page)
         wait_toast_gone(page)
@@ -543,6 +626,21 @@ def main():
         if mov["sw"] > mov["cw"] + 1 or mov["bsw"] > mov["bcw"] + 1:
             report["overflow"].append({"route": "help-modal", "w": 320, **mov})
         page.keyboard.press("Escape"); page.wait_for_timeout(150)
+        # v2.0 (320): Settings 제목 한 줄·버튼 아래 줄·위험 구역 맨 마지막·넘침 없음
+        page.evaluate("location.hash='#/settings'")
+        page.wait_for_selector('#main [data-view="settings"]'); page.wait_for_timeout(250)
+        s320 = page.evaluate("""() => {
+          const h2 = document.getElementById('settings-h-backup').getBoundingClientRect();
+          const card = document.getElementById('settings-h-backup').closest('.card').getBoundingClientRect();
+          const br = document.querySelector('[data-testid="settings-backup"]').getBoundingClientRect();
+          const ids = [...document.querySelectorAll('#main .settings-section')].map(s => s.id);
+          const q = document.querySelector('.dash-quick');
+          return { h2H: Math.round(h2.height), btnW: Math.round(br.width), cardW: Math.round(card.width), btnH: Math.round(br.height), last: ids[ids.length - 1], quick: 'n/a' };
+        }""")
+        report["settings_320_v20"] = s320
+        if not (s320["h2H"] <= 30 and s320["btnH"] >= 44 and s320["btnW"] >= (s320["cardW"] - 40) * 0.9 and s320["last"] == "settings-sec-danger"):
+            report["errors"].append(f"320 Settings v2.0 배치 이상: {s320}")
+        check_a11y(page, report, "settings-v20", 320, check_overflow=True)
         for r in ["dashboard", "studio", "codes", "library", "image", "experiment", "history", "settings"]:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
             page.wait_for_selector(f'#main [data-view="{r}"]'); page.wait_for_timeout(200)

@@ -23,7 +23,7 @@ export const SHORTCUT_GROUPS = [
       { keys: ['?'], label: '도움말 · 단축키 열기', note: '입력 칸 밖에서 Shift + /' },
       { keys: ['Ctrl', '/'], label: '도움말 열기 (Mac은 ⌘ + /)', note: '어디서든' },
       { keys: ['/'], label: '현재 화면 검색창으로 이동', note: '검색창이 있는 화면에서' },
-      { keys: ['Esc'], label: '열린 창 · 모달 닫기', note: '' },
+      { keys: ['Esc'], label: '열린 창 · 모달 닫기, 최근 알림(토스트) 닫기', note: '' },
     ],
   },
   {

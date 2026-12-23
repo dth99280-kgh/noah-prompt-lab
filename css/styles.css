@@ -883,3 +883,35 @@ html[data-theme="dark"] .prompt-actions { box-shadow: 0 -6px 18px rgba(0, 0, 0, 
 .card-head-wrap > .row { flex: 0 0 auto; }
 /* 토스트가 포인터·포커스로 붙잡혀 있는 동안(일시정지) 그림자를 조금 깊게 해 조용히 ‘멈춤’을 알린다. */
 .toast[data-paused="1"] { box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18); }
+
+/* ───────────── v2.0: Settings 구역 위계 · 요약 · 바로가기 · 위험 구역 + 좁은 화면 card-head ───────────── */
+.settings-top { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.settings-summary {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px;
+  padding: 12px 14px; border-radius: 12px; background: var(--surface);
+  border: 1px solid var(--border); box-shadow: var(--shadow-sm); min-width: 0;
+}
+@media (min-width: 720px) { .settings-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.settings-sum-item { display: flex; flex-direction: column; min-width: 0; }
+.settings-sum-item .k { font-size: 0.72rem; font-weight: 750; color: var(--muted); }
+.settings-sum-item .v { font-size: 0.86rem; font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
+.settings-jump { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 4px; max-width: 100%; scrollbar-width: thin; }
+.chip-danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
+.chip-danger:hover { border-color: var(--bad); }
+.settings-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; scroll-margin-top: 72px; }
+.settings-sec-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 2px; }
+.settings-h { font-size: 1.02rem; font-weight: 850; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; border-radius: 6px; }
+.settings-h .ic { color: var(--accent); flex: 0 0 auto; }
+.settings-h:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.settings-sec-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.5; }
+.settings-h-danger { color: var(--bad); }
+.settings-h-danger .ic { color: var(--bad); }
+.settings-danger-card { border-color: color-mix(in srgb, var(--bad) 42%, var(--border)); }
+.card-dashed { border-style: dashed; }
+/* 좁은 화면: 카드 제목을 먼저 한 줄로 두고 동작 버튼은 아래 줄 전체 너비로 — 320px에서 제목이 3줄로 쪼개지지 않게 */
+@media (max-width: 480px) {
+  .card-head-stack { flex-wrap: wrap; }
+  .card-head-stack > .btn { flex: 1 1 100%; width: 100%; }
+}
+/* 대시보드 ‘빠른 이동’은 모바일 하단 내비게이션과 같은 9개 메뉴를 다시 보여 주므로 959px 미만에서는 숨긴다 */
+@media (max-width: 959px) { .dash-quick { display: none; } }

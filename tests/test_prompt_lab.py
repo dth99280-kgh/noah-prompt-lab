@@ -1406,7 +1406,7 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
 def test_13_v12_studio_diff_and_image_params_sheet(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.0.0"
 
     # ── 순수 함수: 빈 줄·줄 끝 공백만 다른 경우는 변경 없음, 블록/줄 diff 규칙 ──
     pure = page.evaluate("""async () => {
@@ -1688,7 +1688,7 @@ def test_13_v12_studio_diff_and_image_params_sheet(browser):
 def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.0.0"
 
     # ── 순수 함수: 빈 템플릿(가짜 데이터 0) · 병합 규칙 · 검색 강조 ──
     pure = page.evaluate("""async () => {
@@ -2031,8 +2031,8 @@ def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
 def test_15_v14_history_preview_undo_and_research_tags_io(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.9.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.0.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.0.0"
     s.goto("research")
 
     # ── 자료 2건 등록 (기술 태그·판정 다르게) ──
@@ -2312,8 +2312,8 @@ def test_15_v14_history_preview_undo_and_research_tags_io(browser):
 def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.9.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.0.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.0.0"
 
     # ── 순수 함수: aggregateRuns · criterionExtremes · totalOf · shortcuts ──
     pure = page.evaluate("""async () => {
@@ -2700,8 +2700,8 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
 def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.9.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.0.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.0.0"
 
     # ── 순수 함수: resultMeta · stepProgress · ui 자동 높이 헬퍼 ──
     pure = page.evaluate("""async () => {
@@ -2902,8 +2902,8 @@ def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
 def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.9.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.0.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.0.0"
 
     # ── 순수: IMAGE_STEPS 17단계 모두 good/bad 한 줄 · ui 헬퍼 export · 조합 프롬프트에 안내문이 섞이지 않음 ──
     pure = page.evaluate("""async () => {
@@ -3024,10 +3024,10 @@ def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
 def test_19_v18_delete_undo_and_experiment_criterion_stats(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.9.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.0.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.0.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v1.9.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.0.0-r1" in sw_src
 
     # ── 순수 함수: criterionRunStats · fmtStatText · aggregateRuns.sd · restoreDeletedItem · toastUndoDelete ──
     pure = page.evaluate("""async () => {
@@ -3316,16 +3316,16 @@ def test_20_v19_version_cleanup_codes_csv_export_and_toast_pause(browser):
     page = s.page
 
     # ── ① 버전·낡은 표기 점검: 1.9.0 한 곳(APP_VERSION)에서 화면 전체로 따라온다 ──
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.9.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.0.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.0.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v1.9.0-r1" in sw_src
-    assert "v1.9" in page.title(), page.title()
-    assert "v1.9.0" in page.locator(".side-foot-meta").inner_text()
+    assert "noah-prompt-lab-v2.0.0-r1" in sw_src
+    assert "v2.0" in page.title(), page.title()
+    assert "v2.0.0" in page.locator(".side-foot-meta").inner_text()
     manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
-    assert manifest["name"].endswith("v1.9"), manifest["name"]
+    assert manifest["name"].endswith("v2.0"), manifest["name"]
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
-    assert "NOAH AI PROMPT LAB v1.9" in html and "v1.8" not in html
+    assert "NOAH AI PROMPT LAB v2.0" in html and "v1.8" not in html
     # 소스·스타일 어디에도 낡은 v1.0 표기나 파일 머리 버전 문구가 남아 있지 않다
     checked = ["index.html", "manifest.webmanifest", "sw.js", "css/styles.css"]
     checked += [str(p.relative_to(APP_DIR)) for p in sorted((APP_DIR / "js").rglob("*.js")) if p.name != "data-library66.js"]
@@ -3337,7 +3337,7 @@ def test_20_v19_version_cleanup_codes_csv_export_and_toast_pause(browser):
     s.goto("settings")
     st_txt = page.locator('#main [data-view="settings"]').inner_text()
     assert "기본 비활성 · 미지원" in st_txt and "v1.0" not in st_txt
-    assert "NOAH AI PROMPT LAB v1.9.0" in st_txt
+    assert "NOAH AI PROMPT LAB v2.0.0" in st_txt
     ai_switch = page.locator('#main [data-view="settings"] .switch')
     assert ai_switch.get_attribute("aria-label") == "AI 연동"
     assert ai_switch.get_attribute("aria-checked") == "false" and ai_switch.is_disabled()
@@ -3520,6 +3520,252 @@ def test_20_v19_version_cleanup_codes_csv_export_and_toast_pause(browser):
         assert not fails, (w, fails[:5])
         assert not bad, (w, bad[:5])
         m.close()
+
+
+# ════════════════ 21. v2.0 Settings 구역 위계 · Esc 토스트 닫기 · 대화상자 키보드(트랩·스택·inert) · UX/UI 점검 패스 ════════════════
+
+def _toast_msgs(page):
+    return [t.inner_text().strip() for t in page.locator("#toast-root .toast:not(.toast-out) .toast-msg").all()]
+
+
+def _wait_no_toast(page):
+    page.mouse.move(5, 5)
+    page.wait_for_function("() => !document.querySelector('#toast-root .toast')", timeout=15000)
+    page.wait_for_timeout(250)
+
+
+@test
+def test_21_v20_settings_ia_esc_toast_and_dialog_keyboard(browser):
+    s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
+    page = s.page
+
+    # ── ① 버전 2.0.0 한 곳(APP_VERSION)에서 화면 전체로 따라온다 ──
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.0.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.0.0"
+    sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert "noah-prompt-lab-v2.0.0-r1" in sw_src
+    assert "v2.0" in page.title(), page.title()
+    assert "v2.0.0" in page.locator(".side-foot-meta").inner_text()
+    manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest["name"].endswith("v2.0"), manifest["name"]
+    html = (APP_DIR / "index.html").read_text(encoding="utf-8")
+    assert "NOAH AI PROMPT LAB v2.0" in html and "v1.9" not in html
+
+    # ── ② Settings 정보 구조: 5개 구역 · 요약 · 바로가기 · 위험 구역 맨 마지막 · h2/h3 위계 ──
+    s.goto("settings")
+    view = page.locator('#main [data-view="settings"]')
+    summ = page.locator('[data-testid="settings-summary"]').inner_text()
+    for frag in ["테마", "라이트", "글자 크기", "보통", "마지막 백업", "없음", "저장 데이터", "코드 0"]:
+        assert frag in summ, f"설정 요약에 {frag} 누락: {summ}"
+    assert "(md)" not in view.inner_text()  # 개발자식 표기 제거
+    jump_labels = [b.inner_text().strip() for b in page.locator('[data-testid="settings-jump"] button').all()]
+    assert jump_labels == ["화면", "데이터", "AI 연동", "앱 정보", "위험 구역"], jump_labels
+    sec_ids = page.evaluate("() => [...document.querySelectorAll('#main .settings-section')].map(s => s.id)")
+    assert sec_ids == ["settings-sec-display", "settings-sec-data", "settings-sec-ai", "settings-sec-about", "settings-sec-danger"], sec_ids
+    # 구역 제목은 진짜 h2(5개), 카드 제목은 h3
+    hs = page.evaluate("() => [...document.querySelectorAll('#main .settings-section > .settings-sec-head > h2.settings-h')].map(h => h.textContent.trim())")
+    assert len(hs) == 5 and "위험 구역" in hs[-1] and "AI 연동" in hs[2], hs
+    assert page.locator('#settings-sec-data .card-title').evaluate_all("els => els.every(e => e.tagName === 'H3')") is True
+    # 위험 구역: 맨 마지막 · 경고 아이콘·제목(색만으로 구분하지 않음) · 되돌릴 수 없음 배지 · (2단계 확인) 라벨
+    danger = page.locator('#settings-sec-danger')
+    assert danger.locator('.settings-h-danger svg').count() == 1
+    d_txt = danger.inner_text()
+    assert "되돌릴 수 없음" in d_txt and "(2단계 확인)" in d_txt and "위험 구역" in d_txt, d_txt
+    assert page.locator('#settings-sec-danger [data-testid="settings-reset"]').count() == 1
+    assert page.locator('#settings-sec-ai .switch').get_attribute("aria-label") == "AI 연동"
+    assert page.locator('#settings-sec-ai .switch').is_disabled()
+    # 위험 구역이 다른 어떤 구역보다 아래(문서 순서)
+    order = page.evaluate("() => { const ids = ['settings-sec-display','settings-sec-data','settings-sec-ai','settings-sec-about','settings-sec-danger']; const tops = ids.map(id => document.getElementById(id).offsetTop); return { ok: tops.every((v, i) => i === 0 || v > tops[i - 1]), tops }; }")
+    assert order["ok"] is True, order
+
+    # 구역 바로가기: 해당 구역으로 스크롤하고 제목(h2, tabindex=-1)으로 포커스를 옮긴다
+    page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, 0); }")
+    page.click('[data-jump="settings-sec-danger"]')
+    page.wait_for_timeout(200)
+    jr = page.evaluate("() => { const a = document.activeElement; const sec = document.getElementById('settings-sec-danger'); const r = sec.getBoundingClientRect(); return { id: a && a.id, y: Math.round(window.scrollY), top: Math.round(r.top), ih: window.innerHeight }; }")
+    assert jr["id"] == "settings-h-danger", jr
+    assert jr["y"] > 200 and 0 <= jr["top"] < jr["ih"], jr
+    page.click('[data-jump="settings-sec-display"]')
+    page.wait_for_timeout(200)
+    assert page.evaluate("() => document.activeElement && document.activeElement.id") == "settings-h-display"
+    # 테마를 바꾸면 요약도 따라온다
+    page.click('[data-testid="theme-dark"]')
+    page.wait_for_timeout(200)
+    assert "다크" in page.locator('[data-testid="settings-summary"]').inner_text()
+    page.click('[data-testid="theme-light"]')
+    page.wait_for_timeout(200)
+    assert "라이트" in page.locator('[data-testid="settings-summary"]').inner_text()
+    _wait_no_toast(page)
+
+    # 위험 구역 초기화 모달: 처음 포커스는 덜 파괴적인 「취소」 · Esc로 닫으면 호출한 버튼으로 포커스 복귀
+    page.click('[data-testid="settings-reset"]')
+    page.wait_for_selector('[data-testid="reset-next"]')
+    page.wait_for_timeout(80)
+    assert page.evaluate("() => document.activeElement && document.activeElement.id") == "rsCancel"
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(150)
+    assert page.locator('.modal-backdrop').count() == 0
+    assert page.evaluate("() => document.activeElement && document.activeElement.getAttribute('data-testid')") == "settings-reset"
+
+    # ── ③ Esc로 최근 토스트 하나만 닫기(포커스가 토스트 안이면 그 토스트) ──
+    s.goto("dashboard")
+    _wait_no_toast(page)
+    page.evaluate("""() => import('./js/ui.js').then((ui) => {
+      ui.toast('토스트 A — 먼저 만든 것', 'info', 60000);
+      ui.toast('토스트 B — 나중에 만든 것', 'info', 60000);
+    })""")
+    page.wait_for_timeout(150)
+    assert len(_toast_msgs(page)) == 2
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(320)
+    msgs = _toast_msgs(page)
+    assert len(msgs) == 1 and "토스트 A" in msgs[0], msgs  # 가장 최근(B) 하나만 닫힘
+    # 포커스가 든 토스트는 그 토스트가 닫힌다
+    page.evaluate("() => import('./js/ui.js').then((ui) => { ui.toast('토스트 C — 동작 버튼', 'info', 60000, { label: '되돌리기', testid: 'esc-focus-btn', onClick: () => {} }); })")
+    page.wait_for_selector('[data-testid="esc-focus-btn"]')
+    page.focus('[data-testid="esc-focus-btn"]')
+    page.wait_for_timeout(80)
+    assert len(_toast_msgs(page)) == 2
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(320)
+    msgs = _toast_msgs(page)
+    assert len(msgs) == 1 and "토스트 A" in msgs[0], msgs  # 포커스가 있던 C만 닫힘(A는 남음)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(320)
+    assert _toast_msgs(page) == []
+    page.keyboard.press("Escape")  # 닫을 토스트가 없을 때도 오류 없음
+    page.wait_for_timeout(100)
+
+    # 모달이 열려 있으면 Esc는 모달만 닫고 토스트는 남긴다
+    page.evaluate("() => import('./js/ui.js').then((ui) => { ui.toast('모달 뒤에 남아야 하는 토스트', 'info', 60000); })")
+    page.wait_for_timeout(120)
+    page.evaluate("() => window.NOAH_LAB.openHelp()")
+    page.wait_for_selector('[data-testid="help-modal"]')
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(200)
+    assert page.locator('.modal-backdrop').count() == 0
+    assert len(_toast_msgs(page)) == 1 and "남아야 하는 토스트" in _toast_msgs(page)[0], _toast_msgs(page)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(320)
+    assert _toast_msgs(page) == []
+
+    # 입력 칸 안에서도 Esc는 글자를 가로채지 않고 토스트만 닫는다
+    s.goto("studio")
+    page.fill("#studioRequest", "입력 중인 요청")
+    page.focus("#studioRequest")
+    page.evaluate("() => import('./js/ui.js').then((ui) => { ui.toast('입력 중 닫힐 토스트', 'info', 60000); })")
+    page.wait_for_timeout(120)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(320)
+    assert _toast_msgs(page) == []
+    assert page.input_value("#studioRequest") == "입력 중인 요청"
+    assert page.evaluate("() => document.activeElement && document.activeElement.id") == "studioRequest"
+
+    # ── ④ 대화상자 키보드: 포커스 트랩(순환) · 배경 inert · Esc 최상위 모달만 · 포커스 복귀 ──
+    s.goto("dashboard")
+    page.click('[data-testid="btn-help"]')
+    page.wait_for_selector('[data-testid="help-modal"]')
+    page.wait_for_timeout(120)
+    assert page.evaluate("() => document.getElementById('app').hasAttribute('inert')") is True
+    # 도움말 단축키 목록에 Esc 닫기 설명 갱신 확인
+    assert "최근 알림(토스트) 닫기" in page.locator('[data-testid="help-shortcut-group-help"]').inner_text()
+    # 마지막 → Tab → 처음, 처음 → Shift+Tab → 마지막
+    trap = page.evaluate("""() => {
+      const modal = document.querySelector('.modal');
+      const sel = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+      const items = [...modal.querySelectorAll(sel)].filter(el => el.offsetParent !== null);
+      items[items.length - 1].focus();
+      return { n: items.length, first: items[0] === modal.querySelector('[data-modal-close]') ? 'close' : items[0].className, last: items[items.length - 1].className };
+    }""")
+    assert trap["n"] >= 3, trap
+    page.keyboard.press("Tab")
+    assert page.evaluate("() => document.activeElement === document.querySelector('.modal [data-modal-close]')") is True, "Tab이 처음(닫기 버튼)으로 순환하지 않음"
+    page.keyboard.press("Shift+Tab")
+    assert page.evaluate("() => document.activeElement.classList.contains('btn')") is True, "Shift+Tab이 마지막 요소로 순환하지 않음"
+    inside = True
+    for _ in range(14):
+        page.keyboard.press("Tab")
+        if not page.evaluate("() => !!document.activeElement.closest('.modal')"):
+            inside = False; break
+    assert inside is True, "Tab이 대화상자 밖으로 빠져나감"
+    # Esc로 닫히면 호출 버튼으로 포커스 복귀 + inert 해제
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(200)
+    assert page.locator('.modal-backdrop').count() == 0
+    assert page.evaluate("() => document.getElementById('app').hasAttribute('inert')") is False
+    assert page.evaluate("() => document.activeElement && document.activeElement.id") == "btnHelp"
+
+    # 겹친 모달: Esc는 가장 위 모달 하나만 닫는다
+    stack_res = page.evaluate("""async () => {
+      const ui = await import('./js/ui.js');
+      const a = ui.openModal({ title: '아래 모달', size: 'sm', body: '<button type="button" id="stackA">A</button>' });
+      const b = ui.openModal({ title: '위 모달', size: 'sm', body: '<button type="button" id="stackB">B</button>' });
+      return { count: document.querySelectorAll('#modal-root .modal-backdrop').length };
+    }""")
+    assert stack_res["count"] == 2
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(150)
+    assert page.locator('#modal-root .modal-backdrop').count() == 1
+    assert "아래 모달" in page.locator('#modal-root .modal-title').inner_text()
+    assert page.evaluate("() => document.getElementById('app').hasAttribute('inert')") is True  # 아래 모달이 남아 inert 유지
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(150)
+    assert page.locator('#modal-root .modal-backdrop').count() == 0
+    assert page.evaluate("() => document.getElementById('app').hasAttribute('inert')") is False
+    s.close()
+
+    # ── ⑤ UX/UI 점검 패스: 모바일 390·320 설정 카드 제목·버튼 줄바꿈(세로 배치) · 대시보드 빠른 이동 숨김 · 넘침/대비/터치 ──
+    for (w, h, themes) in [(390, 844, ["light", "dark"]), (320, 568, ["light"])]:
+        m = Session(browser, viewport={"width": w, "height": h})
+        mp = m.page
+        # 대시보드: 모바일은 빠른 이동(하단 메뉴와 중복) 숨김
+        assert mp.locator(".dash-quick").evaluate("el => getComputedStyle(el).display") == "none"
+        for theme in themes:
+            m.goto("settings")
+            mp.click(f'[data-testid="theme-{theme}"]')
+            mp.wait_for_timeout(150)
+            _wait_no_toast(mp)
+            geo = mp.evaluate("""() => {
+              const card = document.getElementById('settings-h-backup').closest('.card');
+              const cr = card.getBoundingClientRect();
+              const head = document.getElementById('settings-h-backup').parentElement; // 제목+부제 묶음
+              const hr = head.getBoundingClientRect();
+              const h2 = document.getElementById('settings-h-backup').getBoundingClientRect();
+              const br = document.querySelector('[data-testid="settings-backup"]').getBoundingClientRect();
+              const rcard = document.querySelector('[data-testid="settings-reset"]').closest('.card').getBoundingClientRect();
+              const rbtn = document.querySelector('[data-testid="settings-reset"]').getBoundingClientRect();
+              const rh2 = document.querySelector('#settings-sec-danger h3.card-title').getBoundingClientRect();
+              return { cardW: Math.round(cr.width), headW: Math.round(hr.width), headH: Math.round(hr.height), h2H: Math.round(h2.height), headBottom: Math.round(hr.bottom), btnTop: Math.round(br.top),
+                btnW: Math.round(br.width), btnH: Math.round(br.height), rcardW: Math.round(rcard.width), rbtnW: Math.round(rbtn.width), rbtnH: Math.round(rbtn.height), rh2W: Math.round(rh2.width) };
+            }""")
+            # 좁은 화면: 제목이 한 줄로 온전히 서고(head 높이 46px 이내), 버튼은 그 아래 줄 전체 너비
+            assert geo["headH"] <= 46, (w, theme, geo)
+            assert geo["h2H"] <= 30, (w, theme, geo)
+            assert geo["btnTop"] >= geo["headBottom"] - 2, (w, theme, geo)
+            assert geo["btnW"] >= (geo["cardW"] - 40) * 0.9 and geo["btnH"] >= 44, (w, theme, geo)
+            assert geo["rbtnW"] >= (geo["rcardW"] - 40) * 0.9 and geo["rbtnH"] >= 44, (w, theme, geo)
+            assert geo["rh2W"] >= geo["rcardW"] - 44, (w, theme, geo)
+            ov = mp.evaluate(OVERFLOW_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], (w, theme, ov)
+            fails = mp.evaluate(CONTRAST_JS)
+            bad = mp.evaluate(TOUCH_JS)
+            assert not fails, (w, theme, fails[:5])
+            assert not bad, (w, theme, bad[:5])
+            # 대시보드도 같은 기준
+            m.goto("dashboard")
+            _wait_no_toast(mp)
+            ov2 = mp.evaluate(OVERFLOW_JS); cf2 = mp.evaluate(CONTRAST_JS); tc2 = mp.evaluate(TOUCH_JS)
+            assert ov2["scrollWidth"] <= ov2["innerWidth"] + 1 and not ov2["offenders"], (w, theme, ov2)
+            assert not cf2, (w, theme, cf2[:5])
+            assert not tc2, (w, theme, tc2[:5])
+        m.close()
+
+    # 데스크톱(1280)에서는 빠른 이동이 그대로 보인다
+    d = Session(browser)
+    dp = d.page
+    assert dp.locator(".dash-quick").evaluate("el => getComputedStyle(el).display") != "none"
+    assert dp.locator('[data-testid="quick-settings"]').is_visible()
+    d.close()
 
 
 # ════════════════ 실행기 ════════════════
