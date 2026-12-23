@@ -30,6 +30,9 @@ function persistStudioFolds() {
   saveFoldMap('studio', { optional: !!ui.optionalOpen, reason: !!ui.reasonOpen });
 }
 
+/* v2.8: 자동 추천 코드 중 원하지 않는 코드는 [참조 코드 규칙]에서 뺄 수 있다. ui.recs의 각 항목에 excluded 플래그. */
+function activeRecs() { return ui.recs.filter((r) => !r.excluded); }
+
 /* v2.4: 접힌 「선택 입력」 줄에 현재 입력 상태를 한 줄로 보여 준다(무엇이 들어 있는지 잃지 않게). */
 function optionalStateText() {
   const vals = [ui.audience, ui.context, ui.constraints, ui.format].map((x) => String(x || '').trim()).filter(Boolean);
@@ -429,10 +432,13 @@ export function renderStudio(root) {
     const cons = ui.constraints.trim() ? ui.constraints.split(/\n|;/).map((x) => x.trim()).filter(Boolean) : [];
     let recReason;
     const totalCodes = CODES_607.length + state.codes.length;
+    const actRecs = activeRecs();
     if (ui.recs.length === 0) {
       recReason = `비밀 코드 ${totalCodes}건(내장 607 · 내 코드 ${state.codes.length}) 중 요청 문장의 단어와 겹치는 코드가 없어 [참조 코드 규칙] 블록을 넣지 않았습니다.`;
+    } else if (actRecs.length === 0) {
+      recReason = `추천 코드 ${ui.recs.length}개를 모두 「빼기」로 참조에서 뺐습니다. [참조 코드 규칙] 블록 없이 조립했습니다.`;
     } else {
-      recReason = ui.recs.map((r, i) => `${i + 1}. <strong>${esc(r.code.code)}</strong> ${esc(r.code.name)}${r.code.builtIn ? ' <span class="badge badge-warn">원문 정의 확인 전</span>' : ''} — ${r.pinned ? '직접 고른 코드' : `점수 ${r.score} (겹친 단어: ${r.matched.length ? r.matched.map((m) => `'${esc(m)}'`).join(', ') : '없음'})`}`).join('<br>');
+      recReason = ui.recs.map((r, i) => `${i + 1}. <strong>${esc(r.code.code)}</strong> ${esc(r.code.name)}${r.code.builtIn ? ' <span class="badge badge-warn">원문 정의 확인 전</span>' : ''}${r.excluded ? ' <span class="badge badge-neutral">참조에서 뺌</span>' : ''} — ${r.pinned ? '직접 고른 코드' : `점수 ${r.score} (겹친 단어: ${r.matched.length ? r.matched.map((m) => `'${esc(m)}'`).join(', ') : '없음'})`}`).join('<br>');
     }
     const badItems = ui.audit ? ui.audit.items.filter((it) => it.severity !== 'pass').slice(0, 4) : [];
     const auditLine = ui.audit
@@ -448,7 +454,7 @@ export function renderStudio(root) {
         <p class="card-sub">적용된 로컬 규칙과 입력 처리 근거입니다. AI 판단이 아닙니다. <span class="badge badge-neutral">${ui.mode === 'expert' ? '전문가형' : '기본형'}</span></p>
         <ul class="reason-list">
         <li><span class="reason-k">요청 분석</span><div class="reason-v">감지 키워드 ${a.keywords.length ? a.keywords.map((k) => `<span class="tag">${esc(k)}</span>`).join(' ') : '<span class="muted">없음(일반 작업)</span>'} → 유형 <strong>${esc(a.type)}</strong> · 목적 <strong>${esc(a.purpose)}</strong>${a.secondaryType ? ` (보조: ${esc(a.secondaryType)})` : ''}</div></li>
-        <li><span class="reason-k">적용 규칙</span><div class="reason-v">${ui.mode === 'expert' ? '기본 5블록(역할·맥락·작업·제약·출력 형식) + [전문가 검증 절차] 4단계 + [자가 점검 체크리스트] 3항목' : '기본 5블록(역할·맥락·작업·제약·출력 형식)'}${ui.recs.length ? ` + [참조 코드 규칙] ${ui.recs.length}개` : ''} · 총 ${blockCount}개 블록</div></li>
+        <li><span class="reason-k">적용 규칙</span><div class="reason-v">${ui.mode === 'expert' ? '기본 5블록(역할·맥락·작업·제약·출력 형식) + [전문가 검증 절차] 4단계 + [자가 점검 체크리스트] 3항목' : '기본 5블록(역할·맥락·작업·제약·출력 형식)'}${activeRecs().length ? ` + [참조 코드 규칙] ${activeRecs().length}개` : ''} · 총 ${blockCount}개 블록</div></li>
         <li><span class="reason-k">제약 정규화</span><div class="reason-v">${cons.length ? `입력 제약 ${cons.length}개를 줄바꿈·세미콜론으로 나눠 불릿으로 넣었습니다: ${cons.map((c) => `'${esc(c)}'`).join(', ')}` : '별도 제약 미입력 → 기본 안내 1줄을 넣었습니다.'} + 항상 규칙 2줄(입력에 없는 사실 지어내지 않기 · 민감한 개인정보 제외)</div></li>
         <li><span class="reason-k">코드 추천</span><div class="reason-v">${recReason}</div></li>
         <li><span class="reason-k">검수 요약</span><div class="reason-v">${auditLine}</div></li>
@@ -478,16 +484,16 @@ export function renderStudio(root) {
     } else {
       ui.recs = recommendCodes(ui.request);
     }
-    ui.result = buildStudioPrompt(ui, ui.analysis, ui.recs);
+    ui.result = buildStudioPrompt(ui, ui.analysis, activeRecs());
     ui.blocks = splitPromptBlocks(ui.result);
     ui.showBlocks = false; ui.showCode = false;
     ui.diff = null; ui.reasonOpen = false;
     ui.edited = false; ui.audit = null;
     // 코드 사용 이력 기록 — 내가 추가한 코드(state.codes)만. 내장 607건은 읽기 전용 원본이라 바꾸지 않는다.
-    if (ui.recs.some((r) => !r.code.builtIn)) {
+    if (ui.recs.some((r) => !r.excluded && !r.code.builtIn)) {
       update((st) => {
         for (const r of ui.recs) {
-          if (r.code.builtIn) continue;
+          if (r.excluded || r.code.builtIn) continue;
           const c = st.codes.find((x) => x.id === r.code.id);
           if (c) { c.usageCount = (c.usageCount || 0) + 1; c.lastUsedAt = nowISO(); (c.usageLog = c.usageLog || []).unshift({ at: c.lastUsedAt, note: '스튜디오 추천' }); if (c.usageLog.length > 20) c.usageLog.length = 20; }
         }
@@ -503,16 +509,21 @@ export function renderStudio(root) {
       return `<div class="notice notice-info" data-testid="code-no-match"><strong>요청과 맞는 비밀 코드를 찾지 못했어요 · 기본 규칙만으로 조립했습니다</strong><br>비밀 코드 ${CODES_607.length}건(내장)과 내 코드 ${state.codes.length}건을 살펴봤지만 겹치는 단어가 없었습니다. 요청을 조금 더 구체적으로 쓰거나, 비밀 코드 화면에서 「스튜디오에 쓰기」로 코드를 직접 고를 수 있어요.</div>`;
     }
     const builtinCount = ui.recs.filter((r) => r.code.builtIn).length;
+    const actRecs = activeRecs();
     return `<section class="card" data-testid="studio-recs">
-      <div class="card-head"><div><h2 class="card-title">${icon('codes', 19)} 요청에 맞는 비밀 코드 <span class="badge badge-accent">최대 4개</span></h2><p class="card-sub">요청 문장과 코드 이름·별칭·설명의 단어가 겹치는지 보는 <strong>로컬 규칙</strong>으로 골랐어요. 아래 추천은 조립된 프롬프트의 [참조 코드 규칙]에 들어갑니다.</p></div></div>
-      <div class="list">${ui.recs.map((r, i) => `<div class="list-item rec-item">
+      <div class="card-head"><div><h2 class="card-title">${icon('codes', 19)} 요청에 맞는 비밀 코드 <span class="badge badge-accent">최대 4개</span></h2><p class="card-sub">요청 문장과 코드 이름·별칭·설명의 단어가 겹치는지 보는 <strong>로컬 규칙</strong>으로 골랐어요. 지금 <strong>${actRecs.length}개</strong>가 조립된 프롬프트의 [참조 코드 규칙]에 들어갑니다. 원하지 않는 코드는 <strong>「빼기」</strong>로 바로 뺄 수 있어요.</p></div></div>
+      <div class="list">${ui.recs.map((r, i) => `<div class="list-item rec-item${r.excluded ? ' is-excluded' : ''}" data-testid="rec-item-${i}" data-rec-excluded="${!!r.excluded}">
         <span class="step-no">${i + 1}</span>
         <div class="list-item-main">
-          <div class="list-item-title">${r.code.builtIn ? `<span class="code-id">${esc(r.code.id)}</span> · ` : `<span class="code-id">${esc(r.code.code)}</span> · `}${esc(r.code.name)}${r.code.builtIn ? ` <span class="badge badge-warn" title="정의 원문을 아직 확인하지 않았습니다">원문 정의 확인 전</span>` : ''}${r.pinned ? ' <span class="badge badge-accent">직접 고름</span>' : ''}</div>
+          <div class="list-item-title">${r.code.builtIn ? `<span class="code-id">${esc(r.code.id)}</span> · ` : `<span class="code-id">${esc(r.code.code)}</span> · `}${esc(r.code.name)}${r.code.builtIn ? ` <span class="badge badge-warn" title="정의 원문을 아직 확인하지 않았습니다">원문 정의 확인 전</span>` : ''}${r.pinned ? ' <span class="badge badge-accent">직접 고름</span>' : ''}${r.excluded ? ' <span class="badge badge-neutral">참조에서 뺌</span>' : ''}</div>
           <div class="list-item-sub">${esc(r.code.description || '설명 없음')} · ${r.pinned ? '비밀 코드 화면에서 직접 선택' : `일치 점수 ${r.score}${r.matched && r.matched.length ? ` (겹친 단어: ${esc(r.matched.join(', '))})` : ''}`}${r.code.builtIn ? '' : ` · 사용 ${r.code.usageCount || 0}회`}</div>
         </div>
-        <button type="button" class="icon-btn" data-rec-copy="${i}" aria-label="코드 이름 복사" title="코드 이름 복사">${icon('copy', 17)}</button>
+        <div class="rec-actions">
+          <button type="button" class="btn btn-sm btn-ghost" data-rec-toggle="${i}" data-testid="rec-toggle-${i}" aria-pressed="${!!r.excluded}" aria-label="${esc(r.code.name)} ${r.excluded ? '참조에 다시 넣기' : '참조에서 빼기'}">${r.excluded ? '다시 넣기' : '빼기'}</button>
+          <button type="button" class="icon-btn" data-rec-copy="${i}" aria-label="코드 이름 복사" title="코드 이름 복사">${icon('copy', 17)}</button>
+        </div>
       </div>`).join('')}</div>
+      ${actRecs.length === 0 ? `<div class="notice notice-info mt-2" data-testid="studio-recs-all-excluded">추천 코드를 모두 참조에서 뺐습니다 — [참조 코드 규칙] 블록 없이 조립했습니다. 「다시 넣기」로 언제든 되돌릴 수 있어요.</div>` : ''}
       <p class="fineprint mt-2">${builtinCount ? `내장 코드 ${builtinCount}건은 원문 정의 확인 전(원문 그대로 보존)이라 참고용으로만 넣었어요. ` : ''}조립하면 내가 추가한 코드의 사용 이력이 각 코드에 기록됩니다.</p>
     </section>`;
   }
@@ -572,6 +583,17 @@ export function renderStudio(root) {
     const r = ui.recs[Number(b.dataset.recCopy)];
     if (r) copyText(r.code.code, b);
   }));
+  // v2.8: 추천 코드 「빼기 / 다시 넣기」 — [참조 코드 규칙] 블록만 다시 조립한다.
+  root.querySelectorAll('[data-rec-toggle]').forEach((b) => b.addEventListener('click', () => {
+    const r = ui.recs[Number(b.dataset.recToggle)];
+    if (!r) return;
+    r.excluded = !r.excluded;
+    ui.result = buildStudioPrompt(ui, ui.analysis, activeRecs());
+    ui.blocks = splitPromptBlocks(ui.result);
+    ui.diff = null; ui.edited = false; ui.audit = null;
+    rerender();
+    toast(r.excluded ? `「${r.code.name}」을(를) [참조 코드 규칙]에서 뺐습니다.` : `「${r.code.name}」을(를) [참조 코드 규칙]에 다시 넣었습니다.`, 'info');
+  }));
 
   function refreshCodeViews() {
     const codeEl = root.querySelector('[data-testid="studio-codeblock"]');
@@ -628,7 +650,7 @@ export function renderStudio(root) {
     const entry = {
       id: uid('pv'), kind: 'studio', baseTitle, title: `${baseTitle}${sameCount ? ` (${sameCount + 1})` : ''}`, versionNo: sameCount + 1,
       content: ui.result, mode: ui.mode, createdAt: nowISO(), request: ui.request, analysis: ui.analysis ? { ...ui.analysis } : null,
-      recCodes: ui.recs.map((r) => r.code.code),
+      recCodes: activeRecs().map((r) => r.code.code),
     };
     mutate('prompt', '스튜디오 프롬프트 저장', entry.title, `${ui.mode === 'expert' ? '전문가형' : '기본형'} · ${ui.result.length}자`, (state) => {
       state.promptVersions.unshift(entry);

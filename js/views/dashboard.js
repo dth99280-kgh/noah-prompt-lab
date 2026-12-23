@@ -174,32 +174,42 @@ export function renderDashboard(root) {
       <div class="summary-list" data-testid="status-strip" aria-label="자산 요약">
         <a class="sum-row" href="#/library" data-testid="status-library">
           <span class="sum-ic">${icon('library', 18)}</span>
-          <span class="sum-title">프롬프트 라이브러리 150개</span>
-          <span class="sum-meta">${integ.ok ? '원본 그대로 · 무결성 OK' : '원본 확인 필요'}</span>
+          <span class="sum-text">
+            <span class="sum-title">프롬프트 라이브러리 150개</span>
+            <span class="sum-meta">${integ.ok ? '원본 그대로 · 무결성 OK' : '원본 확인 필요'}</span>
+          </span>
           <span class="sum-arrow">${icon('chevron', 16)}</span>
         </a>
         <a class="sum-row" href="#/codes" data-testid="status-codes">
           <span class="sum-ic">${icon('codes', 18)}</span>
-          <span class="sum-title">비밀 코드 ${607 + s.codes.length}건</span>
-          <span class="sum-meta">${s.codes.length ? `내장 607 · 내 코드 ${s.codes.length}` : '원문 정의 확인 전 · 바로 복사'}</span>
+          <span class="sum-text">
+            <span class="sum-title">비밀 코드 ${607 + s.codes.length}건</span>
+            <span class="sum-meta">${s.codes.length ? `내장 607 · 내 코드 ${s.codes.length}` : '원문 정의 확인 전 · 바로 복사'}</span>
+          </span>
           <span class="sum-arrow">${icon('chevron', 16)}</span>
         </a>
         <a class="sum-row" href="#/image" data-testid="status-image">
           <span class="sum-ic">${icon('image', 18)}</span>
-          <span class="sum-title">이미지 설계 17단계</span>
-          <span class="sum-meta">내 설계 ${s.imageProjects.length}건</span>
+          <span class="sum-text">
+            <span class="sum-title">이미지 설계 17단계</span>
+            <span class="sum-meta">내 설계 ${s.imageProjects.length}건</span>
+          </span>
           <span class="sum-arrow">${icon('chevron', 16)}</span>
         </a>
         <a class="sum-row" href="#/experiment" data-testid="status-experiment">
           <span class="sum-ic">${icon('experiment', 18)}</span>
-          <span class="sum-title">실험 랩 ${s.experiments.length}건</span>
-          <span class="sum-meta">A·B·C 100점 비교</span>
+          <span class="sum-text">
+            <span class="sum-title">실험 랩 ${s.experiments.length}건</span>
+            <span class="sum-meta">A·B·C 100점 비교</span>
+          </span>
           <span class="sum-arrow">${icon('chevron', 16)}</span>
         </a>
         <a class="sum-row" href="#/research" data-testid="status-research">
           <span class="sum-ic">${icon('research', 18)}</span>
-          <span class="sum-title">자료 조사 ${s.research.length}건</span>
-          <span class="sum-meta">검증 수준 · 도입 판정</span>
+          <span class="sum-text">
+            <span class="sum-title">자료 조사 ${s.research.length}건</span>
+            <span class="sum-meta">검증 수준 · 도입 판정</span>
+          </span>
           <span class="sum-arrow">${icon('chevron', 16)}</span>
         </a>
       </div>

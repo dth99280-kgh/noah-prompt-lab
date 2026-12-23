@@ -16,7 +16,7 @@ export { formulaGuard, unguardFormula, csvCell };
 
 const ui = {
   tab: 'all', // all=비밀 코드 607 · mine=내 코드 · recon=300개 대조표 · merge=비슷한 코드 묶음 · pending=등록 대기
-  q607: '', field607: '전체', status607: '전체', limit607: 40,
+  q607: '', field607: '전체', status607: '전체', limit607: 40, favOnly607: false,
   reconQ: '', reconSrc: '전체', reconCls: '전체', reconLimit: 40,
   mergeQ: '', mergeVerdict: '전체', mergeOpen: '',
   pendingQ: '', pendingCat: '전체', pendingLimit: 60,
@@ -34,6 +34,76 @@ const norm = (s) => String(s || '').trim().toLowerCase();
 const splitList = (s) => [...new Set(String(s || '').split(/[,\n;]+/).map((x) => x.trim()).filter(Boolean))];
 function verLabel(id) { return (VERIFICATION_LEVELS.find((x) => x.id === id) || VERIFICATION_LEVELS[3]).label; }
 function willApply(it) { return it.status === 'new' ? !!it.checked : it.status === 'conflict' && it.resolution !== 'skip'; }
+
+/* ───────────── v2.8: 607건 즐겨찾기 · 최근 복사 · 쉬운 검색(별도 localStorage 키) ─────────────
+   내장 607건 원본(CODES_607)은 읽기 전용이라 절대 바꾸지 않는다.
+   별표·최근 복사 기록은 앱 상태(noah_prompt_lab_v1 / schemaVersion)와 분리된 키에만 저장한다. */
+export const CODE607_STORE_KEY = 'noah_prompt_lab_codes607_v1';
+export const CODE607_RECENT_MAX = 8;
+function load607Prefs() {
+  try {
+    const raw = localStorage.getItem(CODE607_STORE_KEY);
+    const p = raw ? JSON.parse(raw) : null;
+    const favorites = Array.isArray(p && p.favorites) ? [...new Set(p.favorites.filter((x) => typeof x === 'string'))] : [];
+    const recent = Array.isArray(p && p.recent) ? [...new Set(p.recent.filter((x) => typeof x === 'string'))].slice(0, CODE607_RECENT_MAX) : [];
+    return { favorites, recent };
+  } catch (e) { return { favorites: [], recent: [] }; }
+}
+function save607Prefs(prefs) {
+  try {
+    localStorage.setItem(CODE607_STORE_KEY, JSON.stringify({ favorites: prefs.favorites, recent: prefs.recent.slice(0, CODE607_RECENT_MAX) }));
+    return true;
+  } catch (e) { return false; }
+}
+const prefs607 = load607Prefs();
+function isFav607(id) { return prefs607.favorites.includes(id); }
+function toggleFav607(id) {
+  const at = prefs607.favorites.indexOf(id);
+  if (at >= 0) prefs607.favorites.splice(at, 1); else prefs607.favorites.unshift(id);
+  save607Prefs(prefs607);
+  return at < 0;
+}
+function recordRecentCopy607(id) {
+  prefs607.recent = [id, ...prefs607.recent.filter((x) => x !== id)].slice(0, CODE607_RECENT_MAX);
+  save607Prefs(prefs607);
+}
+const CHO = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+function toChosung(str) {
+  let out = '';
+  for (const ch of String(str || '')) {
+    const code = ch.charCodeAt(0);
+    if (code >= 0xAC00 && code <= 0xD7A3) out += CHO[Math.floor((code - 0xAC00) / 588)];
+    else out += ch;
+  }
+  return out;
+}
+const compactText = (str) => String(str || '').toLowerCase().replace(/[\s\-_]+/g, '');
+/* 초성 검색은 낱말 경계를 지켜서 본다(낱말 사이를 이어 붙이면 '위한 분석'→'ㅇㅎㅂㅅ'처럼 엉뚱한 매칭이 생김). */
+function chosungMatch(c, qJamo) {
+  const wordCho = (str) => String(str || '').split(/\s+/).map(toChosung).join(' ');
+  const nameCho = wordCho([c.name, ...(c.aliases || [])].join(' | '));
+  const descCho = wordCho([c.desc, c.field, c.status].join(' | '));
+  return { name: nameCho.includes(qJamo), desc: descCho.includes(qJamo) };
+}
+export function isJamoQuery(rawQuery) {
+  const q = String(rawQuery || '').trim().toLowerCase().replace(/\s+/g, '');
+  return q.length > 0 && /^[ㄱ-ㅎ0-9]+$/.test(q);
+}
+/** v2.8 쉬운 검색 — ID·이름·별칭·설명에서 공백·하이픈을 무시하고, 한글 초성(예: ㅎㅂ → 화보) 검색도 받는다. */
+export function matches607(c, rawQuery) {
+  const q = String(rawQuery || '').trim().toLowerCase();
+  if (!q) return true;
+  const qc = compactText(q);
+  const fields = [c.id, c.name, c.desc, c.field, c.status, ...(c.aliases || [])];
+  const hay = compactText(fields.join(' '));
+  if (hay.includes(qc)) return true;
+  const qJamo = q.replace(/\s+/g, '');
+  if (/^[ㄱ-ㅎ0-9]+$/.test(qJamo)) {
+    const m = chosungMatch(c, qJamo);
+    if (m.name || m.desc) return true;
+  }
+  return false;
+}
 
 /** 빈 JSON 템플릿 — 필드 이름만 있고 예시 코드·가짜 데이터는 없음 */
 export function buildTemplateJSON() {
@@ -689,8 +759,15 @@ function bindCodeTabs(root) {
 }
 
 /* ── ① 비밀 코드 607건 ── */
+function recentChipsHTML() {
+  const items = prefs607.recent.map((id) => CODES_607.find((c) => c.id === id)).filter(Boolean);
+  if (!items.length) return '<span class="code-recent-empty" data-testid="codes-607-recent-empty">아직 복사한 코드가 없습니다 — 「복사」를 누르면 여기에 최근 복사한 코드가 쌓입니다.</span>';
+  return items.map((c) => `<button type="button" class="chip code-recent-chip" data-recent-copy607="${esc(c.id)}" data-testid="code607-recent-chip" title="${esc(c.id)} · ${esc(c.desc)}">${icon('copy', 13)} ${esc(c.name)}</button>`).join('');
+}
+
 function builtInCardHTML(c) {
-  return `<article class="code-card code-607-card" data-code-id="${esc(c.id)}">
+  const fav = isFav607(c.id);
+  return `<article class="code-card code-607-card${fav ? ' is-fav' : ''}" data-code-id="${esc(c.id)}" data-testid="code607-card">
     <div class="code-head">
       <div class="code-head-main">
         <div class="code-kicker">
@@ -700,6 +777,7 @@ function builtInCardHTML(c) {
         </div>
         <h3 class="code-name">${esc(c.name)}</h3>
       </div>
+      <button type="button" class="fav-btn${fav ? ' is-on' : ''}" data-fav607="${esc(c.id)}" data-testid="code607-fav" aria-label="${esc(c.name)} 별표 ${fav ? '해제' : '추가'}" aria-pressed="${fav}" title="${fav ? '별표 해제' : '즐겨찾기(별표)'}">${icon('star', 20)}</button>
     </div>
     <p class="code-desc">${esc(c.desc)}</p>
     <div class="row-wrap code-actions-row">
@@ -711,24 +789,35 @@ function builtInCardHTML(c) {
 }
 
 function builtInAllHTML() {
-  const q = norm(ui.q607);
+  const favCount = prefs607.favorites.length;
   const list = CODES_607.filter((c) => {
+    if (ui.favOnly607 && !isFav607(c.id)) return false;
     if (ui.field607 !== '전체' && c.field !== ui.field607) return false;
     if (ui.status607 !== '전체' && c.status !== ui.status607) return false;
-    if (!q) return true;
-    return [c.id, c.name, c.desc, c.field, c.status, ...(c.aliases || [])].join(' ').toLowerCase().includes(q);
+    return matches607(c, ui.q607);
   });
+  // 초성 검색이면 이름·별칭에서 맞은 코드를 먼저 보여 준다.
+  if (isJamoQuery(ui.q607)) {
+    const qJamo = String(ui.q607).trim().toLowerCase().replace(/\s+/g, '');
+    const rank = (c) => (chosungMatch(c, qJamo).name ? 0 : 1);
+    list.sort((a, b) => rank(a) - rank(b));
+  }
   const shown = list.slice(0, ui.limit607);
   const rest = list.length - shown.length;
   return `<section class="card" data-testid="codes-607-panel">
     <div class="lib-toolbar">
-      <div class="lib-search"><span>${icon('search', 18)}</span><input class="input" id="codeSearch" data-testid="codes-607-search" type="search" placeholder="예: 요약, 화보, 제품, SUMMARIZE" value="${esc(ui.q607)}" aria-label="비밀 코드 607건 검색"></div>
+      <div class="lib-search"><span>${icon('search', 18)}</span><input class="input" id="codeSearch" data-testid="codes-607-search" type="search" placeholder="예: 요약, 화보, NOAH-0016, ㅎㅂ (초성)" value="${esc(ui.q607)}" aria-label="비밀 코드 607건 검색 — 이름·ID·초성"></div>
       <div class="row row-wrap">
         <select class="select" id="codeFieldFilter" data-testid="codes-607-field" aria-label="분야 필터" style="width:auto;min-width:110px">${['전체', '일반', '이미지', '대표'].map((f) => `<option value="${f}" ${ui.field607 === f ? 'selected' : ''}>${f === '전체' ? '분야: 전체' : `${f} (${CODES_607_META.fields[f] || 0})`}</option>`).join('')}</select>
         <select class="select" id="codeStatusFilter" data-testid="codes-607-status" aria-label="확인 상태 필터" style="width:auto;min-width:130px"><option value="전체" ${ui.status607 === '전체' ? 'selected' : ''}>확인 상태: 전체</option>${Object.keys(STATUS_CLS607).map((st) => `<option value="${esc(st)}" ${ui.status607 === st ? 'selected' : ''}>${esc(statusShort(st))}</option>`).join('')}</select>
+        <button type="button" class="chip${ui.favOnly607 ? ' is-active' : ''}" data-act="fav-filter607" data-testid="codes-607-fav-filter" aria-pressed="${ui.favOnly607}">${icon('star', 14)} 별표한 코드만${favCount ? ` (${favCount})` : ''}</button>
       </div>
     </div>
     <p class="hint mt-2" data-testid="codes-607-count">표시 ${shown.length} / ${list.length}건 (전체 ${CODES_607.length}건) · 원문 정의 확인 전 ${CODES_607_META.flags['정의 원문 미검증']}건</p>
+    <div class="code-recent-row mt-2" data-testid="codes-607-recent-row">
+      <span class="code-recent-label">${icon('clock', 13)} 최근 복사</span>
+      <div class="code-recent-scroll" data-testid="codes-607-recent">${recentChipsHTML()}</div>
+    </div>
     <div class="stack-sm mt-2" data-testid="codes-607-list">${shown.length ? shown.map(builtInCardHTML).join('') : `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 코드가 없습니다</div><div class="empty-desc">검색어를 지우거나 분야·확인 상태 필터를 ‘전체’로 바꿔 보세요.</div></div>`}</div>
     ${rest > 0 ? `<div class="btn-row mt-3"><button type="button" class="btn btn-soft" data-act="more607" data-testid="codes-607-more">더 보기 (${Math.min(40, rest)}건 더)</button></div>` : ''}
   </section>`;
@@ -744,11 +833,15 @@ function openBuiltInDetail(id) {
         <div class="preview-pre" style="white-space:pre-wrap" data-testid="code607-exec">${esc(c.ep)}</div>
         <div class="btn-row mt-2"><button type="button" class="btn btn-sm btn-soft" id="biCopyEp">${icon('copy', 15)} 실행 문구 복사</button></div></div>`
     : `<div class="notice notice-warn" data-testid="code607-no-exec"><strong>실행 문구 미작성</strong><br>원본 CODE_FINDER v1.3에 이 코드의 실행 문구가 없어 빈 값으로 두었습니다. 지어내지 않았습니다.${c.draft ? `<details class="mt-2"><summary class="hint">참고: v1.4 엑셀의 자동 초안 보기 (검증 전 · 실행 문구 아님)</summary><p class="hint mt-2" style="white-space:pre-wrap">${esc(c.draft)}</p></details>` : ''}</div>`;
+  const fav = isFav607(c.id);
   const body = `<div class="stack" data-testid="code607-detail-modal">
-    <div class="row-wrap">
-      <span class="badge ${FIELD_CLS[c.field] || 'badge-neutral'}" title="${esc(CODE_FIELD_EASY[c.field] || '')}">${esc(c.field)}</span>
-      <span class="badge ${STATUS_CLS607[c.status] || 'badge-neutral'}">${esc(c.status)}</span>
-      <span class="badge badge-warn">${esc(c.flag)}</span>
+    <div class="row-wrap between">
+      <div class="row-wrap">
+        <span class="badge ${FIELD_CLS[c.field] || 'badge-neutral'}" title="${esc(CODE_FIELD_EASY[c.field] || '')}">${esc(c.field)}</span>
+        <span class="badge ${STATUS_CLS607[c.status] || 'badge-neutral'}">${esc(c.status)}</span>
+        <span class="badge badge-warn">${esc(c.flag)}</span>
+      </div>
+      <button type="button" class="fav-btn${fav ? ' is-on' : ''}" id="biFav" data-testid="code607-detail-fav" aria-label="${esc(c.name)} 별표 ${fav ? '해제' : '추가'}" aria-pressed="${fav}">${icon('star', 20)}</button>
     </div>
     <dl class="kv">
       <dt>ID</dt><dd><span class="code-id">${esc(c.id)}</span></dd>
@@ -763,12 +856,73 @@ function openBuiltInDetail(id) {
     <div class="btn-row">
       <button type="button" class="btn" id="biCopyName">${icon('copy', 16)} 코드 복사 (${esc(c.name)})</button>
       <button type="button" class="btn btn-soft" id="biApply">${icon('studio', 16)} 스튜디오에 쓰기</button>
+      <button type="button" class="btn btn-soft" id="biCopyToMine" data-testid="code607-copy-to-mine">${icon('edit', 16)} 내 코드로 복사해 편집</button>
     </div>
+    <p class="fineprint">「내 코드로 복사해 편집」은 내장 607건 원본을 바꾸지 않고 내 코드 탭에 사본을 만들어 편집 창을 엽니다.</p>
   </div>`;
   const api = openModal({ title: c.name, subtitle: `${c.id} · 비밀 코드 자세히 보기`, size: 'md', body });
-  api.body.querySelector('#biCopyName')?.addEventListener('click', (e) => copyText(c.name, e.currentTarget));
+  api.body.querySelector('#biCopyName')?.addEventListener('click', (e) => copyBuiltInName(c.id, e.currentTarget));
   api.body.querySelector('#biCopyEp')?.addEventListener('click', (e) => copyText(c.ep, e.currentTarget));
   api.body.querySelector('#biApply')?.addEventListener('click', () => { api.close(); applyBuiltIn(c.id); });
+  api.body.querySelector('#biFav')?.addEventListener('click', (e) => {
+    const on = toggleFav607(c.id);
+    const b = e.currentTarget;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', `${c.name} 별표 ${on ? '해제' : '추가'}`);
+    rerender();
+    toast(on ? `${c.name}을(를) 별표했습니다.` : `${c.name} 별표를 해제했습니다.`, 'info');
+  });
+  api.body.querySelector('#biCopyToMine')?.addEventListener('click', () => { api.close(); copyBuiltInToMine(c.id); });
+}
+
+/* v2.8: 내장 607건 → 내 코드 탭에 사본 생성 후 바로 편집. 원본(CODES_607)은 건드리지 않는다. */
+function copyBuiltInToMine(id) {
+  const c = CODES_607.find((x) => x.id === id);
+  if (!c) return;
+  const existing = getState().codes.find((x) => norm(x.code) === norm(c.id));
+  if (existing) {
+    ui.tab = 'mine'; ui.showForm = true; ui.editId = existing.id; ui.formError = '';
+    ui.form = { code: existing.code, name: existing.name, category: existing.category || '공통', verification: existing.verification || 'pending', aliases: (existing.aliases || []).join(', '), source: existing.source || '', tags: (existing.tags || []).join(', '), description: existing.description || '' };
+    rerender();
+    toast(`이미 내 코드에 있는 ${c.id} 사본을 엽니다.`, 'info');
+    requestAnimationFrame(() => document.getElementById('codeForm')?.scrollIntoView({ block: 'start' }));
+    return;
+  }
+  const entry = {
+    id: uid('code'), code: c.id, name: c.name,
+    category: c.field === '이미지' ? '이미지' : '공통',
+    verification: 'pending',
+    aliases: [...(c.aliases || [])],
+    source: c.source || '내장 607건 원본',
+    tags: [c.field, '내장 607 사본'].filter(Boolean),
+    description: c.desc || '',
+    createdAt: nowISO(), updatedAt: nowISO(), usageCount: 0, lastUsedAt: null, usageLog: [],
+  };
+  mutate('code', '비밀 코드 607건 사본 추가', entry.code, `「${entry.name}」 내 코드로 복사`, (state) => { state.codes.unshift(entry); });
+  ui.tab = 'mine'; ui.showForm = true; ui.editId = entry.id; ui.formError = '';
+  ui.form = { code: entry.code, name: entry.name, category: entry.category, verification: entry.verification, aliases: entry.aliases.join(', '), source: entry.source, tags: entry.tags.join(', '), description: entry.description };
+  rerender();
+  toast(`비밀 코드 ${c.id}을(를) 내 코드 사본으로 복사했습니다. 이제 편집할 수 있어요. 내장 607건 원본은 그대로입니다.`, 'success');
+  requestAnimationFrame(() => document.getElementById('codeForm')?.scrollIntoView({ block: 'start' }));
+}
+
+/* v2.8: 복사 성공 시 최근 복사 칩 기록·갱신 */
+function copyBuiltInName(id, btn) {
+  const c = CODES_607.find((x) => x.id === id);
+  if (!c) return;
+  copyText(c.name, btn).then((ok) => {
+    if (!ok) return;
+    recordRecentCopy607(c.id);
+    toast(`비밀 코드 ${c.name}을(를) 복사했습니다.`, 'success');
+    const main = document.getElementById('main');
+    const wrap = main && main.querySelector('[data-testid="codes-607-recent"]');
+    if (wrap) { wrap.innerHTML = recentChipsHTML(); bindRecentChips(main); }
+  });
+}
+
+function bindRecentChips(root) {
+  root.querySelectorAll('[data-recent-copy607]').forEach((b) => b.addEventListener('click', () => copyBuiltInName(b.dataset.recentCopy607, b)));
 }
 
 function applyBuiltIn(id) {
@@ -902,12 +1056,23 @@ function renderBuiltInTab(root) {
     root.querySelector('#codeFieldFilter')?.addEventListener('change', (e) => { ui.field607 = e.target.value; ui.limit607 = 40; rerender(); });
     root.querySelector('#codeStatusFilter')?.addEventListener('change', (e) => { ui.status607 = e.target.value; ui.limit607 = 40; rerender(); });
     root.querySelector('[data-act="more607"]')?.addEventListener('click', () => { ui.limit607 += 40; rerender(); });
-    root.querySelectorAll('[data-copy607]').forEach((b) => b.addEventListener('click', () => {
-      const c = CODES_607.find((x) => x.id === b.dataset.copy607);
-      if (c) copyText(c.name, b).then((ok) => { if (ok) toast(`비밀 코드 ${c.name}을(를) 복사했습니다.`, 'success'); });
-    }));
+    root.querySelectorAll('[data-copy607]').forEach((b) => b.addEventListener('click', () => copyBuiltInName(b.dataset.copy607, b)));
     root.querySelectorAll('[data-detail607]').forEach((b) => b.addEventListener('click', () => openBuiltInDetail(b.dataset.detail607)));
     root.querySelectorAll('[data-apply607]').forEach((b) => b.addEventListener('click', () => applyBuiltIn(b.dataset.apply607)));
+    root.querySelectorAll('[data-fav607]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.fav607;
+      const on = toggleFav607(id);
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+      b.title = on ? '별표 해제' : '즐겨찾기(별표)';
+      const card = b.closest('.code-607-card'); if (card) card.classList.toggle('is-fav', on);
+      const filterBtn = root.querySelector('[data-act="fav-filter607"]');
+      if (filterBtn) filterBtn.innerHTML = `${icon('star', 14)} 별표한 코드만${prefs607.favorites.length ? ` (${prefs607.favorites.length})` : ''}`;
+      toast(on ? '별표했습니다 — 「별표한 코드만」으로 모아 볼 수 있어요.' : '별표를 해제했습니다.', 'info');
+      if (ui.favOnly607) rerender();
+    }));
+    root.querySelector('[data-act="fav-filter607"]')?.addEventListener('click', () => { ui.favOnly607 = !ui.favOnly607; ui.limit607 = 40; rerender(); });
+    bindRecentChips(root);
   } else if (ui.tab === 'recon') {
     bindSearchInput(root, 'reconSearch', 'reconQ', () => { ui.reconLimit = 40; });
     root.querySelector('#reconSrcFilter')?.addEventListener('change', (e) => { ui.reconSrc = e.target.value; ui.reconLimit = 40; rerender(); });

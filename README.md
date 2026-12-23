@@ -1,4 +1,4 @@
-# 🧪 NOAH AI PROMPT LAB v2.7
+# 🧪 NOAH AI PROMPT LAB v2.8
 
 무료 · 오프라인 · 로컬 우선 **프롬프트 연구 도구** (무빌드 정적 웹앱 / PWA).
 HTML + CSS + Vanilla ES Modules + localStorage(+IndexedDB 이미지 보관) + Service Worker로 만들었으며, 빌드 도구(Node.js 등) 없이 GitHub Pages에서 그대로 동작합니다.
@@ -76,6 +76,7 @@ HTML + CSS + Vanilla ES Modules + localStorage(+IndexedDB 이미지 보관) + Se
 - **AI 미연결**: 프롬프트 조립·검수·추천은 모두 키워드·정규식·규칙 기반입니다. 실제 AI 답변 품질·정확도·안전성을 보증하지 않으며, AI 호출·이미지 생성은 하지 않습니다.
 - **6.6 localStorage 임포터**: 브라우저 보안 정책상 다른 출처(예: 파일로 연 6.6 HTML)의 localStorage는 직접 읽을 수 없습니다. 같은 주소에서 6.6을 사용한 경우에만 「현재 브라우저의 8종 키 읽기」가 보이며, 그 외에는 6.6에서 내보낸 JSON을 붙여넣어 가져옵니다.
 - **백업 범위**: JSON 백업에는 상태 전체가 들어가지만, IndexedDB에 보관된 레퍼런스 이미지(압축 JPEG)는 백업 파일에 포함되지 않습니다.
+- **607건 별표·최근 복사(v2.8)**: 별표한 607건과 최근 복사 칩 기록은 앱 상태와 분리된 localStorage 키(`noah_prompt_lab_codes607_v1`)에만 저장되며 JSON 백업·복원에 포함되지 않습니다. 다른 기기·브라우저로 넘어가지 않습니다.
 - **실기기 검증**: 자동 검증은 데스크톱/모바일 뷰포트를 에뮬레이션한 Chromium(Playwright)에서 수행했습니다. 실제 안드로이드 기기의 클립보드·공유·다운로드 동작은 브라우저·OS에 따라 다를 수 있으며, 별도 실기기 검증은 하지 않았습니다.
 - **저장 위치**: 모든 데이터는 현재 브라우저의 localStorage(`noah_prompt_lab_v1`)와 IndexedDB(`noah_prompt_lab_media`)에만 있습니다. 브라우저 데이터를 지우면 사라집니다.
 - **토스트 일시정지·자동 해제(v1.9)**: 토스트는 포인터(마우스·펜)가 올라와 있거나 포커스가 토스트 안(되돌리기·닫기 버튼)에 있는 동안 타이머를 멈추고 **남은 시간**으로 재개합니다(처음부터 다시 세지 않음, 포인터·포커스는 각각 독립으로 붙잡고 둘 다 떠났을 때만 재개). 터치 탭은 일시정지하지 않아 모바일에서 남아 있지 않습니다. 다만 「되돌리기」처럼 동작 버튼이 있는 토스트는 접근성 지침상 아예 자동 해제하지 않는 편이 이상적이나, 화면을 계속 가리지 않도록 **10초 + 호버·포커스 일시정지 + 닫기 + Esc 닫기 + History 스냅숏 복원**으로 절충했습니다. `Esc`는 모달이 없을 때 최근 토스트 하나만 닫습니다(포커스가 토스트 안이면 그 토스트). F8 토스트 영역 핫키는 넣지 않았습니다.
@@ -107,7 +108,7 @@ LD_LIBRARY_PATH=/workspace/pwlibs/usr/lib/x86_64-linux-gnu:/workspace/.libs/usr/
 python3 tests/test_prompt_lab.py
 ```
 
-`tests/test_prompt_lab.py`는 로컬 서버를 띄워 Playwright Chromium으로 28개 테스트를 실행합니다.
+`tests/test_prompt_lab.py`는 로컬 서버를 띄워 Playwright Chromium으로 29개 테스트를 실행합니다.
 
 1. `test_01_data_lossless_150` — 원본 6.6 `DATA` 150개와 추출 데이터 필드별 100% 일치, 15분야·60/45/45 확인
 2. `test_02_navigation_all_menus` — 데스크톱 사이드바 / 모바일 하단 내비게이션(5칸 고정: 홈·스튜디오·코드 랩·라이브러리·더보기 + 더보기 시트)으로 9개 메뉴 이동, 배지 1곳(사이드바 배지 0·홈은 상단 바 배지 숨김)
@@ -159,7 +160,7 @@ python3 tests/live_verify.py --url https://dth99280-kgh.github.io/noah-prompt-la
 ```
 index.html                 앱 셸
 manifest.webmanifest       PWA 매니페스트
-sw.js                      Service Worker (v2.7.0-r1 셸 캐시 36개, 네트워크 우선 → 오프라인 캐시, install은 cache:'reload')
+sw.js                      Service Worker (v2.8.0-r1 셸 캐시 36개, 네트워크 우선 → 오프라인 캐시, install은 cache:'reload')
 js/data/codes-607.js       비밀 코드 607건 무손실 원본 (v2.7)
 js/data/recon-300.js       NOAH IMAGE 300 대조표 (v2.7)
 js/data/merge-78.js        비슷한 코드 묶음 78그룹·610행 (v2.7)
@@ -187,7 +188,7 @@ js/
   views/                   dashboard · studio · codes · library · image · experiment · research · history · settings
 scripts/extract_66.py      6.6 HTML → data-library66 추출 스크립트
 scripts/make_icons.py      PNG 아이콘 생성 스크립트
-tests/test_prompt_lab.py   로컬 자동 검증 27종 (Playwright)
+tests/test_prompt_lab.py   로컬 자동 검증 29종 (Playwright)
 tests/live_verify.py       라이브 검증 + 대표 스크린샷
 ```
 
@@ -531,6 +532,26 @@ v2.2 라이브 스크린샷에서 직접 잡은 결함 3가지(데스크톱 중�
   - 복잡한 감사/병합 정보는 보조 탭으로 분리하고, 607 기본 목록·추천 카드·대조표·묶음·대기 목록 모두 첫 화면부터 과밀하지 않게 정리.
 - **버전**: `APP_VERSION = '2.7.0'`, `index.html` 자산 쿼리 `?v=2.7.0`, `sw.js` 캐시 `noah-prompt-lab-v2.7.0-r1`(셸 36개). `<title>`·`og:*`·`manifest.name`에는 버전 없음 유지. 신규 `test_28_v27_codes607_and_mobile_rail` 추가(총 28개) + 기존 01~27의 바뀐 계약(화면 제목·레일·607 기본 탭·참조 코드 블록 6개 등)을 정직하게 갱신, `live_verify.py`를 v2.7 검증·대표 스크린샷 7장으로 갱신.
 - **한계**: 실기기(안드로이드 크롬·iOS 사파리) 미검증(Chromium 뷰포트 320·360·390·1280 에뮬레이션만). 607건의 `정의 원문 미검증`은 원본 자료 상태를 그대로 옮긴 것이라 원문 대조·기능 검증을 대신하지 않는다. 232건 실행 문구는 원본에 없어 비어 있고 v1.4 엑셀 자동 초안은 검증 전 참고용. 비밀 코드 607건은 읽기 전용이라 사용자가 편집·삭제할 수 없다(내 코드로 추가·가져오기는 가능).
+
+## 7-18. v2.8 변경 사항 (2026-12-24)
+
+사용자 스크린샷 실측 결함(홈 「한눈에 보기」 보조 설명 잘림) 보정 + 607건 탐색·추천 편의 강화. 원본 7개 파일(6.6 HTML + 2026-12-24 첨부 6종)은 한 글자도 수정하지 않음.
+
+- **① 홈 「한눈에 보기」 두 줄 카드로 잘림 0** (`js/views/dashboard.js` · `css/styles.css`)
+  - v2.7 단일 줄 요약 리스트에서 오른쪽 보조 설명이 `원본 그대…`·`원문 정의 확인 전 · 바…`처럼 잘리던 문제를, 제목 아래 **둘째 줄**(`.sum-text` 세로 flex → `.sum-title` + `.sum-meta`)로 내려 정리. 오른쪽엔 `›` 화살표만 남긴다.
+  - `.sum-meta`는 `white-space: normal`, `overflow: visible`, `text-overflow: clip`, `word-break: keep-all`. 320·360·390·1280에서 잘림 0·단어 중간 줄바꿈 0·카드 최소 높이 56px·보조 설명 전문 표시를 테스트로 고정.
+- **② 비밀 코드 607건 즐겨찾기(별표) · 최근 복사 칩 · 쉬운 검색** (`js/views/codes.js`)
+  - 카드마다 별표 버튼(`data-testid="code607-fav"`, `aria-pressed`, `is-on`), 툴바에 「별표한 코드만 (N)」 필터. 복사 성공 시 **최근 복사 칩**(최대 8개, 누르면 재복사)이 쌓인다.
+  - 별표·최근 복사는 앱 상태(`noah_prompt_lab_v1`, `schemaVersion: 1`)와 **분리된 localStorage 키 `noah_prompt_lab_codes607_v1`** 에만 저장한다(앱 상태 필드·백업 범위 무영향). 내장 607건 원본은 읽기 전용 그대로.
+  - 검색: ID 하이픈·공백 무시(`noah0016`, `잡지화보`), 한글 초성(`ㅎㅂ` → 화보, 낱말 경계를 지켜 오매칭 억제·이름/별칭 일치를 먼저 정렬).
+- **③ 607건 상세 「내 코드로 복사해 편집」** (`js/views/codes.js`)
+  - 상세 모달에서 누르면 내 코드 탭에 사본을 만들고(코드=`NOAH-####`, 분류 매핑, 검증 등급 「검증 대기」, 출처·별칭·설명 유지) 바로 편집 폼을 연다. 같은 607건 사본이 이미 있으면 중복 생성 없이 기존 사본을 연다. `CODES_607` 원본 불변을 테스트로 확인.
+- **④ Prompt Studio 추천 코드 「빼기 / 다시 넣기」 토글** (`js/views/studio.js`)
+  - 자동 추천 4개 카드마다 토글을 두어 `[참조 코드 규칙]` 블록에서 즉시 빼거나 다시 넣는다. 제외된 카드는 줄긋기+「참조에서 뺌」 배지, 버튼 라벨은 「다시 넣기」. 전부 빼면 블록 자체가 빠지고 안내 배너 표시. 저장 시 `recCodes`는 참조 중인 코드만 기록.
+  - 좁은 화면(≤640px)에서는 「빼기 / 다시 넣기」·복사 버튼을 아래 줄로 내려 긴 코드명이 단어 중간에서 끊기지 않게 함.
+- **⑤ 레퍼런스 수집**: `/workspace/research/noah-prompt-lab-v2.8-refs.md` — Threads(T179~T188) · GitHub(G179~G196) · Material Design 3 목록 가이드·MDN(W164~W167). 인스타그램은 로그인 셸만 반환(487,596·487,586바이트, 캡션 0건)되어 새 자료 0건.
+- **버전**: `APP_VERSION = '2.8.0'`, `index.html` 자산 쿼리 `?v=2.8.0`, `sw.js` 캐시 `noah-prompt-lab-v2.8.0-r1`(셸 36개 유지). `<title>`·`og:*`·`manifest.name`에는 버전 없음 유지. 신규 `test_29_v28_home_wrap_codes_fav_and_reco_toggle` 추가(총 29개) + 기존 01~28의 버전 문자열 갱신, `live_verify.py`를 v2.8 검증·대표 스크린샷(`noah-prompt-lab-v28-live-{mobile390-home,mobile320-home,mobile390-codes-fav,mobile390-studio-reco-toggle,desktop-home}.png`)으로 갱신.
+- **한계**: 607건 별표·최근 복사 기록은 앱 백업 JSON(`noah_prompt_lab_v1`)에 포함되지 않는 별도 기기 로컬 키다(다른 기기로 넘어가지 않음). 사본 편집은 내 코드 탭의 사본만 바꾸며 원본 607건의 정의 원문 미검증 상태는 그대로다. 초성 검색은 이름·별칭·설명의 한글 낱말 첫 자음 기준이며 로마자·오타 보정은 하지 않는다. 추천 「빼기」는 현재 조립 회차에만 적용되고 다시 조립하면 초기화된다. 실기기(안드로이드 크롬·iOS 사파리) 미검증(Chromium 뷰포트 320·360·390·1280 에뮬레이션만).
 
 ## 8. 접근성 · 반응형
 

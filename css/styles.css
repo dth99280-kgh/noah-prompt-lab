@@ -1526,8 +1526,10 @@ html[data-theme="dark"] [data-view="library"] .lib-card:hover { box-shadow: none
 }
 .sum-row:hover { border-color: var(--accent); }
 .sum-ic { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); color: var(--accent); }
-.sum-title { flex: 0 0 auto; font-size: 0.88rem; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
-.sum-meta { flex: 1 1 auto; min-width: 0; text-align: right; font-size: 0.74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* v2.8: 보조 설명을 제목 아래 둘째 줄로 내려 320·360·390 어디서도 잘림(…) 없이 두 줄로 읽히게 한다 */
+.sum-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sum-title { display: block; font-size: 0.88rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; white-space: normal; overflow-wrap: break-word; word-break: keep-all; }
+.sum-meta { display: block; font-size: 0.74rem; color: var(--muted); line-height: 1.4; text-align: left; white-space: normal; overflow-wrap: break-word; word-break: keep-all; }
 .sum-arrow { flex: 0 0 auto; color: var(--muted); display: grid; place-items: center; }
 @media (max-width: 359px) {
   .sum-row { gap: 8px; padding: 8px 10px; }
@@ -1621,4 +1623,23 @@ html[data-theme="dark"] [data-view="library"] .lib-card:hover { box-shadow: none
   .step-ex { grid-template-columns: minmax(0, 1fr); gap: 3px; overflow-wrap: break-word; word-break: keep-all; }
   .step-ex-label { justify-self: start; }
   .step-examples { padding: 8px; }
+}
+
+/* v2.8: 비밀 코드 607건 즐겨찾기·최근 복사 칩 · Prompt Studio 추천 「빼기 / 다시 넣기」 */
+.code-607-card .code-head { align-items: start; }
+.code-607-card .fav-btn { width: 44px; height: 44px; margin: -4px -4px 0 0; }
+.code-607-card.is-fav { border-color: color-mix(in srgb, #b45309 45%, var(--border)); }
+.code-recent-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.code-recent-label { flex: 0 0 auto; font-size: 0.74rem; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.code-recent-scroll { display: flex; gap: 6px; overflow-x: auto; min-width: 0; flex: 1 1 auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.code-recent-scroll::-webkit-scrollbar { display: none; }
+.code-recent-chip { flex: 0 0 auto; min-height: 44px; padding: 6px 11px; font-size: 0.78rem; }
+.code-recent-empty { font-size: 0.76rem; color: var(--muted); line-height: 1.45; }
+.rec-item.is-excluded { opacity: 0.72; }
+.rec-item.is-excluded .list-item-title { text-decoration: line-through; text-decoration-thickness: 1px; }
+.rec-actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+/* v2.8: 좁은 화면에서 추천 코드의 「빼기 / 다시 넣기」·복사 버튼이 본문을 밀지 않도록 아래 줄로 내린다 */
+@media (max-width: 640px) {
+  .rec-item { flex-wrap: wrap; }
+  .rec-item .rec-actions { flex: 1 1 100%; justify-content: flex-end; }
 }
