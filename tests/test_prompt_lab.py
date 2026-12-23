@@ -121,6 +121,45 @@ def studio_open_optional(page):
         page.wait_for_timeout(80)
 
 
+def exp_open_fold(page, key):
+    """v2.5: Experiment Lab 접이식 구역(scoresA/B/C · chart · runs · evidence · results · fails)을 펼친다."""
+    det = page.locator(f'[data-exp-fold="{key}"]')
+    if det.count() and det.get_attribute("open") is None:
+        det.locator("summary").first.click()
+        page.wait_for_timeout(80)
+
+
+def exp_open_scores(page, *keys):
+    """v2.5: 변형별 평가 점수표(기본 접힘)를 펼친다. 인자 없으면 A·B·C 모두."""
+    for k in (keys or ("A", "B", "C")):
+        exp_open_fold(page, f"scores{k}")
+
+
+def img_open_group(page, *gids):
+    """v2.5: Image Engine 17단계 묶음(필수 core / 선택 detail)을 펼친다. 인자 없으면 둘 다."""
+    for gid in (gids or ("core", "detail")):
+        det = page.locator(f'[data-testid="img-group-{gid}"]')
+        if det.count() and det.get_attribute("open") is None:
+            det.locator("summary").first.click()
+            page.wait_for_timeout(80)
+
+
+def img_open_examples(page, step_id):
+    """v2.5: 단계별 「좋은 예 · 나쁜 예」 접이식(기본 접힘)을 펼친다."""
+    det = page.locator(f'[data-step-ex="{step_id}"]')
+    if det.count() and det.get_attribute("open") is None:
+        det.locator("summary").first.click()
+        page.wait_for_timeout(80)
+
+
+def img_open_fold(page, key):
+    """v2.5: Image Engine 선택 카드 접이식(params · sheet · refs · errors)을 펼친다."""
+    det = page.locator(f'[data-img-fold="{key}"]')
+    if det.count() and det.get_attribute("open") is None:
+        det.locator("summary").first.click()
+        page.wait_for_timeout(80)
+
+
 # ════════════════ 1. 데이터 무손실 ════════════════
 
 @test
@@ -629,8 +668,9 @@ def test_06_image_engine(browser):
     page.click('[data-testid="imgtag-reverse_prompting"]')
     page.wait_for_timeout(150)
     assert page.locator(".tag-toggle.is-active").count() == 5
-    # 17단계 존재 + 선택 단계만 활성
+    # 17단계 존재 + 선택 단계만 활성 (v2.5: 필수/선택 두 묶음은 기본 접힘 — 펼쳐서 조작)
     assert page.locator("[data-step-toggle]").count() == 17
+    img_open_group(page)
     page.click('[data-testid="step-toggle-wardrobe"]')
     page.wait_for_timeout(150)
     assert page.locator('[data-testid="img-step-count"]').inner_text() == "활성 12 / 17"
@@ -642,7 +682,8 @@ def test_06_image_engine(browser):
     page.click('[data-testid="step-toggle-consistency"]')
     page.wait_for_timeout(150)
 
-    # 레퍼런스 이미지 등록: 관찰 사실 vs 추정 정보 분리
+    # 레퍼런스 이미지 등록: 관찰 사실 vs 추정 정보 분리 (v2.5: 선택 카드 접이식 펼침)
+    img_open_fold(page, "refs")
     page.set_input_files("#refFile", img_path)
     page.wait_for_selector('[data-testid="ref-pending"]')
     page.fill("#refObs", "창가 자연광, 흰 셔츠, 배경 흐린 카페")
@@ -655,6 +696,7 @@ def test_06_image_engine(browser):
     page.wait_for_function("() => { const i = document.querySelector('[data-ref-img]'); return i && i.src.startsWith('data:image'); }", timeout=8000)
 
     # 오류 유형 기록
+    img_open_fold(page, "errors")
     page.click('[data-err="손·해부 왜곡"]')
     page.wait_for_timeout(150)
     page.fill("#imgErrNote", "2회차 손가락 6개")
@@ -709,6 +751,7 @@ def test_06_image_engine(browser):
     assert page.input_value("#imgTitle") == "카페 인물 화보 v1"
     assert page.locator('[data-testid="img-step-count"]').inner_text() == "활성 12 / 17"
     page.wait_for_function("() => { const i = document.querySelector('[data-ref-img]'); return i && i.src.startsWith('data:image'); }", timeout=8000)
+    img_open_fold(page, "refs")  # v2.5: 새로고침이면 접이식은 기본 접힘 — 펼쳐서 내용 확인
     assert "창가 자연광" in page.locator(".ref-card", has_text="관찰 사실").first.inner_text()
     page.click('[data-testid="image-new-top"]')
     page.wait_for_timeout(200)
@@ -747,6 +790,7 @@ def test_07_experiment_lab_math(browser):
     crit = page.locator('[data-variant="A"] [data-score]').count()
     assert crit == 7, crit
     assert page.locator("[data-score]").count() == 21
+    exp_open_scores(page)  # v2.5: 점수표는 기본 접힘 — 펼쳐서 입력
 
     A = [20, 15, 10, 10, 6, 6, 3]   # 70
     B = [18, 14, 12, 12, 8, 7, 2]   # 73
@@ -781,7 +825,9 @@ def test_07_experiment_lab_math(browser):
     page.wait_for_timeout(200)
     assert page.locator('[data-total="B"]').inner_text() == "73"
 
-    # 반복 결과 + 실패 원인
+    # 반복 결과 + 실패 원인 (v2.5: 보조 기록 접이식 펼침)
+    exp_open_fold(page, "results")
+    exp_open_fold(page, "fails")
     page.select_option("#resVariant", "C")
     page.select_option("#resOutcome", "성공")
     page.fill("#resNote", "1회차 정체성 유지 OK")
@@ -1266,7 +1312,7 @@ def test_11_responsive_overflow_contrast_touch(browser):
             "studio": lambda: (page.fill("#studioRequest", "아주 긴 요청 " + "인스타그램 인물 화보 프롬프트 " * 4), studio_open_optional(page), page.fill("#studioAudience", "30대 직장인과 일반 대중"), page.fill("#studioConstraints", "500자 이내 제약 조건"), page.click('[data-testid="studio-assemble"]'), page.wait_for_timeout(200)),
             "codes": lambda: None,
             "library": lambda: (page.locator('[data-select="1"]').click(), page.wait_for_selector('[data-testid="lib-detail"]'), page.fill('[data-q="0"]', "질문 최적화 대상 설명"), page.click('[data-testid="lib-generate"]'), page.wait_for_timeout(150)),
-            "image": lambda: (page.click('[data-testid="image-new"]'), page.wait_for_timeout(150), page.fill("#imgTitle", "반응형 이미지 설계 제목"), page.click('[data-act="analyze"]'), page.wait_for_timeout(250), page.fill('[data-step-input="purpose"]', "아주 긴 목적 설명 " + "가나다라마바사 " * 6)),
+            "image": lambda: (page.click('[data-testid="image-new"]'), page.wait_for_timeout(150), page.fill("#imgTitle", "반응형 이미지 설계 제목"), page.click('[data-act="analyze"]'), page.wait_for_timeout(250), img_open_group(page, "core"), page.fill('[data-step-input="purpose"]', "아주 긴 목적 설명 " + "가나다라마바사 " * 6)),
             "experiment": lambda: (page.click('[data-testid="exp-new"]'), page.wait_for_timeout(150), page.fill("#expTitle", "반응형 실험 제목"), page.click('[data-testid="exp-generate"]'), page.wait_for_timeout(200)),
             "research": lambda: None,
             "history": lambda: None,
@@ -1387,6 +1433,7 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
     page.wait_for_timeout(250)
     assert page.locator('[data-testid="exp-radar"]').count() == 1
     assert page.locator('[data-testid="exp-radar"] .radar-grid').count() == 4
+    exp_open_scores(page)  # v2.5: 점수표 기본 접힘
 
     A = [20, 15, 10, 10, 6, 6, 3]   # 70
     B = [18, 14, 12, 12, 8, 7, 2]   # 73
@@ -1396,6 +1443,7 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
         for i, v in enumerate(vals):
             inputs.nth(i).fill(str(v))
     page.wait_for_timeout(250)
+    exp_open_fold(page, "chart")  # v2.5: 비교 차트 기본 접힘
     assert page.locator('[data-testid="exp-radar"] .radar-poly').count() == 3
     bars = page.locator('[data-testid="exp-bars"]').inner_text()
     assert "70 / 100" in bars and "73 / 100" in bars and "89 / 100" in bars, bars
@@ -1406,7 +1454,8 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
     page.wait_for_timeout(200)
     assert "75 / 100" in page.locator('[data-testid="exp-bars"]').inner_text()
 
-    # 항목별 근거 메모
+    # 항목별 근거 메모 (v2.5: 근거 메모 접이식 펼침)
+    exp_open_fold(page, "evidence")
     page.fill('[data-testid="exp-evidence-identity"]', "C는 2회 모두 얼굴 유지, B는 2회차에 눈이 달라짐")
     page.fill('[data-testid="exp-evidence-consistency"]', "같은 시드 3회에서 C만 헤어 동일")
     page.wait_for_timeout(100)
@@ -1425,8 +1474,10 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
     s.goto("experiment")
     page.locator("[data-open]").first.click()
     page.wait_for_selector('[data-testid="exp-editor"]')
+    exp_open_fold(page, "chart")
     assert page.locator('[data-testid="exp-radar"] .radar-poly').count() == 3
     assert "75 / 100" in page.locator('[data-testid="exp-bars"]').inner_text()
+    exp_open_fold(page, "evidence")
     assert page.input_value('[data-testid="exp-evidence-identity"]').startswith("C는 2회")
 
     # Markdown 내보내기
@@ -1447,7 +1498,7 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
 def test_13_v12_studio_diff_and_image_params_sheet(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
 
     # ── 순수 함수: 빈 줄·줄 끝 공백만 다른 경우는 변경 없음, 블록/줄 diff 규칙 ──
     pure = page.evaluate("""async () => {
@@ -1585,6 +1636,8 @@ def test_13_v12_studio_diff_and_image_params_sheet(browser):
     assert page.locator('[data-testid="image-params-card"]').count() == 1
     assert page.locator('[data-testid="image-sheet-card"]').count() == 1
     assert page.locator('[data-param]').count() == 7 and page.locator('[data-sheet]').count() == 4
+    img_open_fold(page, "params")  # v2.5: 선택 카드 접이식 기본 접힘
+    img_open_fold(page, "sheet")
     page.fill('[data-testid="img-param-seed"]', "4217")
     page.fill('[data-testid="img-param-model"]', "Midjourney v7")
     page.fill('[data-testid="img-param-aspect"]', "4:5")
@@ -1707,6 +1760,8 @@ def test_13_v12_studio_diff_and_image_params_sheet(browser):
             mp.fill("#imgTitle", "모바일 파라미터 점검")
             mp.select_option("#imgPurpose", "portrait")
             mp.wait_for_timeout(200)
+            img_open_fold(mp, "params")
+            img_open_fold(mp, "sheet")
             mp.fill('[data-testid="img-param-seed"]', "4217")
             mp.fill('[data-testid="img-param-model"]', "Midjourney v7")
             mp.fill('[data-testid="img-param-sref"]', "https://example.com/style.png, 12345::2")
@@ -1731,7 +1786,7 @@ def test_13_v12_studio_diff_and_image_params_sheet(browser):
 def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
 
     # ── 순수 함수: 빈 템플릿(가짜 데이터 0) · 병합 규칙 · 검색 강조 ──
     pure = page.evaluate("""async () => {
@@ -2074,8 +2129,8 @@ def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
 def test_15_v14_history_preview_undo_and_research_tags_io(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
     s.goto("research")
 
     # ── 자료 2건 등록 (기술 태그·판정 다르게) ──
@@ -2355,8 +2410,8 @@ def test_15_v14_history_preview_undo_and_research_tags_io(browser):
 def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
 
     # ── 순수 함수: aggregateRuns · criterionExtremes · totalOf · shortcuts ──
     pure = page.evaluate("""async () => {
@@ -2407,6 +2462,7 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
     page.fill("#expRequest", "창가 카페 인물 화보 4:5")
     page.click('[data-testid="exp-generate"]')
     page.wait_for_timeout(250)
+    exp_open_scores(page)  # v2.5: 점수표 기본 접힘
     A = [20, 15, 10, 10, 6, 6, 3]   # 70
     B = [18, 14, 12, 12, 8, 7, 2]   # 73
     C = [24, 18, 13, 13, 8, 9, 4]   # 89
@@ -2432,6 +2488,7 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
     page.wait_for_timeout(150)
 
     # ── 반복 실행(run) 기록: 1회차 → 2회차 → 집계(평균·최소·최대·범위) ──
+    exp_open_fold(page, "runs")  # v2.5: 반복 실행 기록 접이식 펼침
     page.fill("#runLabel", "1회차 · 시드 1")
     page.click('[data-testid="exp-add-run"]')
     page.wait_for_timeout(250)
@@ -2495,6 +2552,7 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
     page.click('[data-testid="exp-new-top"]')
     page.wait_for_selector('[data-testid="exp-editor"]')
     page.fill("#expTitle", "반복 실행 실험 A — 보조")
+    exp_open_scores(page, "C")
     for i, v in enumerate([10, 10, 5, 5, 5, 5, 2]):   # C만 42점
         page.locator('[data-variant="C"] [data-score]').nth(i).fill(str(v))
     page.click('[data-testid="exp-save"]')
@@ -2569,6 +2627,7 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
     s.goto("experiment")
     page.locator(".list-item", has_text="보조").locator("[data-open]").click()
     page.wait_for_selector('[data-testid="exp-editor"]')
+    exp_open_fold(page, "runs")  # v2.5: 반복 실행 접이식 펼침
     assert page.locator('[data-testid="exp-run-empty"]').is_visible()
     assert page.locator('[data-run-n="C"]').inner_text() == "0"
     assert page.locator('[data-run-mean="C"]').inner_text() == "—"
@@ -2578,6 +2637,7 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
     page.wait_for_timeout(150)
     page.locator(".list-item", has_text="기준").locator("[data-open]").click()
     page.wait_for_selector('[data-testid="exp-editor"]')
+    exp_open_fold(page, "runs")
     assert page.locator('[data-run-n="A"]').inner_text() == "2"
     assert page.locator('[data-run-mean="C"]').inner_text() == "91.00"
     with page.expect_download(timeout=8000) as dl_info:
@@ -2695,10 +2755,12 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
                 mp.click('[data-testid="exp-new"]')
                 mp.wait_for_selector('[data-testid="exp-editor"]')
                 mp.fill("#expTitle", "모바일 반복 실험")
+                exp_open_scores(mp, "A", "C")
                 for i, v in enumerate([20, 15, 10, 10, 6, 6, 3]):
                     mp.locator('[data-variant="A"] [data-score]').nth(i).fill(str(v))
                 for i, v in enumerate([24, 18, 13, 13, 8, 9, 4]):
                     mp.locator('[data-variant="C"] [data-score]').nth(i).fill(str(v))
+                exp_open_fold(mp, "runs")
                 mp.fill("#runLabel", "1회차")
                 mp.click('[data-testid="exp-add-run"]')
                 mp.wait_for_timeout(200)
@@ -2726,6 +2788,7 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
             mp.locator("[data-open]").first.click()
             mp.wait_for_selector('[data-testid="exp-editor"]')
             mp.wait_for_timeout(150)
+            exp_open_fold(mp, "runs")
             mp.evaluate("() => document.querySelector('[data-testid=\"exp-runs-card\"]').scrollIntoView({ block: 'start' })")
             mp.wait_for_timeout(150)
             fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
@@ -2743,8 +2806,8 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
 def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
 
     # ── 순수 함수: resultMeta · stepProgress · ui 자동 높이 헬퍼 ──
     pure = page.evaluate("""async () => {
@@ -2764,7 +2827,11 @@ def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
       };
     }""")
     assert pure["meta"] == ["0자 · 0줄", "3자 · 1줄", "11자 · 3줄"], pure["meta"]
-    assert pure["prog0"] == {"enabled": 0, "filled": 0, "empty": 0, "emptyIds": [], "pct": 0}, pure["prog0"]
+    assert {k: pure["prog0"][k] for k in ("enabled", "filled", "empty", "emptyIds", "pct")} == {"enabled": 0, "filled": 0, "empty": 0, "emptyIds": [], "pct": 0}, pure["prog0"]
+    # v2.5: 필수(core) 7 + 선택(detail) 10 묶음별 활성·입력 수
+    assert pure["prog0"]["groups"]["core"]["total"] == 7 and pure["prog0"]["groups"]["detail"]["total"] == 10, pure["prog0"]["groups"]
+    assert pure["prog"]["groups"]["core"] == {"total": 7, "enabled": 2, "filled": 1}, pure["prog"]["groups"]
+    assert pure["prog"]["groups"]["detail"] == {"total": 10, "enabled": 1, "filled": 1}, pure["prog"]["groups"]
     assert pure["prog"]["enabled"] == 3 and pure["prog"]["filled"] == 2 and pure["prog"]["empty"] == 1, pure["prog"]
     assert pure["prog"]["emptyIds"] == ["subject"] and pure["prog"]["pct"] == 67, pure["prog"]
     assert pure["helpers"] == ["function", "function", "function"], pure["helpers"]
@@ -2823,6 +2890,7 @@ def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
     page.fill("#imgRequest", "창가 자연광 카페 인물 화보")
     page.click('[data-act="analyze"]')
     page.wait_for_timeout(300)
+    img_open_group(page)  # v2.5: 17단계는 필수/선택 두 묶음이라 기본 접힘 — 펼쳐서 조작
     assert page.locator('[data-testid="img-step-count"]').inner_text() == "활성 11 / 17"
     assert page.locator('[data-testid="img-step-progress-text"]').inner_text() == "내용 입력 0 / 11"
     assert page.locator('[data-testid="img-step-empty"]').inner_text() == "비어 있음 11개"
@@ -2930,6 +2998,7 @@ def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
             mp.fill("#imgTitle", "모바일 단계 진행 점검")
             mp.click('[data-act="analyze"]')
             mp.wait_for_timeout(250)
+            img_open_group(mp, "core")
             mp.fill('[data-step-input="purpose"]', "모바일 목적 설명 " + "가나다라마바사 " * 6)
             mp.wait_for_timeout(150)
             assert mp.locator('[data-testid="img-step-progress"]').is_visible()
@@ -2945,8 +3014,8 @@ def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
 def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
 
     # ── 순수: IMAGE_STEPS 17단계 모두 good/bad 한 줄 · ui 헬퍼 export · 조합 프롬프트에 안내문이 섞이지 않음 ──
     pure = page.evaluate("""async () => {
@@ -2991,14 +3060,19 @@ def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
     page.fill("#imgRequest", "창가 자연광 카페 인물 화보")
     page.click('[data-act="analyze"]')
     page.wait_for_timeout(300)
+    # v2.5: 좋은 예/나쁜 예는 단계마다 접이식 — 기본 접힘, 묶음·예시를 펼쳐 확인
+    assert page.evaluate("() => { const d = document.querySelector('[data-step-ex=\"purpose\"]'); return d ? d.hasAttribute('open') : null; }") is False, "v2.5: 좋은 예/나쁜 예 기본 접힘"
+    img_open_group(page)
+    img_open_examples(page, "purpose")
     img = page.evaluate("""async () => { const c = await import('./js/constants.js'); const active = c.IMAGE_STEPS.filter(st => document.querySelector(`[data-step-card="${st.id}"]`).classList.contains('is-on')); const ex = document.querySelector('[data-testid="step-examples-purpose"]'); return { active: active.map(st => st.id), shown: Array.from(document.querySelectorAll('[data-testid^="step-examples-"]')).map(el => el.dataset.testid.replace('step-examples-', '')), purposeText: ex ? ex.innerText : '', good: c.IMAGE_STEPS[0].good, bad: c.IMAGE_STEPS[0].bad, wardrobeCount: document.querySelectorAll('[data-testid="step-examples-wardrobe"]').length }; }""")
-    assert img["shown"] == img["active"] and len(img["active"]) == 11, img
+    assert sorted(img["shown"]) == sorted(img["active"]) and len(img["active"]) == 11, img  # v2.5: 필수/선택 묶음 순서로 표시
     assert "좋은 예" in img["purposeText"] and img["good"] in img["purposeText"] and "나쁜 예" in img["purposeText"] and img["bad"] in img["purposeText"], img
     assert img["wardrobeCount"] == 0, img
     # 꺼진 단계를 켜면 예시가 나타난다
     page.click('[data-testid="step-toggle-wardrobe"]')
     page.wait_for_timeout(200)
     assert page.locator('[data-testid="step-examples-wardrobe"]').count() == 1
+    img_open_examples(page, "wardrobe")
     assert page.locator('[data-testid="step-examples-wardrobe"] .step-ex-good').inner_text().startswith("좋은 예")
     assert page.locator('[data-testid="step-examples-wardrobe"] .step-ex-bad').inner_text().startswith("나쁜 예")
     s.close()
@@ -3053,6 +3127,8 @@ def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
             mp.fill("#imgTitle", "모바일 단계 예시 점검")
             mp.click('[data-act="analyze"]')
             mp.wait_for_timeout(300)
+            img_open_group(mp, "core")
+            img_open_examples(mp, "purpose")
             assert mp.locator('[data-testid="step-examples-purpose"]').is_visible()
             mp.evaluate("() => { const el = document.querySelector('[data-testid=\"step-examples-purpose\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: 'instant' }); }")
             mp.wait_for_timeout(200)
@@ -3067,10 +3143,10 @@ def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
 def test_19_v18_delete_undo_and_experiment_criterion_stats(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.4.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.5.0-r1" in sw_src
 
     # ── 순수 함수: criterionRunStats · fmtStatText · aggregateRuns.sd · restoreDeletedItem · toastUndoDelete ──
     pure = page.evaluate("""async () => {
@@ -3217,8 +3293,10 @@ def test_19_v18_delete_undo_and_experiment_criterion_stats(browser):
     s.goto("experiment")
     page.click('[data-testid="exp-new"]')
     page.wait_for_selector('[data-testid="exp-editor"]')
+    exp_open_fold(page, "runs")  # v2.5: 보조 기록 접이식 펼침
     assert page.locator('[data-testid="exp-crit-stats-empty"]').is_visible()
     page.fill("#expTitle", "v1.18 통계·되돌리기 점검 실험")
+    exp_open_scores(page, "A")
     A = [20, 15, 10, 10, 6, 6, 3]
     for i, v in enumerate(A):
         page.locator('[data-variant="A"] [data-score]').nth(i).fill(str(v))
@@ -3319,6 +3397,8 @@ def test_19_v18_delete_undo_and_experiment_criterion_stats(browser):
         mp.wait_for_timeout(150)
         m.goto("experiment")
         mp.locator(".list-item", has_text="v1.18 통계·되돌리기 점검 실험").locator("[data-open]").click()
+        mp.wait_for_selector('[data-testid="exp-editor"]')
+        exp_open_fold(mp, "runs")  # v2.5: 보조 기록 접이식 펼침
         mp.wait_for_selector('[data-testid="exp-criterion-stats"]')
         mp.wait_for_timeout(250)
         mp.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"exp-criterion-stats\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 90); }")
@@ -3359,12 +3439,12 @@ def test_20_v19_version_cleanup_codes_csv_export_and_toast_pause(browser):
     page = s.page
 
     # ── ① 버전·낡은 표기 점검: 1.9.0 한 곳(APP_VERSION)에서 화면 전체로 따라온다 ──
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.4.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.5.0-r1" in sw_src
     assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
-    assert "v2.4.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.5.0" in page.locator(".side-foot-meta").inner_text()
     # v2.1: 문서 제목·manifest 이름에는 버전을 넣지 않는다(링크 미리보기 고착 방지) + OG 메타 확인
     manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert manifest["name"] == "NOAH AI PROMPT LAB", manifest["name"]
@@ -3382,7 +3462,7 @@ def test_20_v19_version_cleanup_codes_csv_export_and_toast_pause(browser):
     s.goto("settings")
     st_txt = page.locator('#main [data-view="settings"]').inner_text()
     assert "기본 비활성 · 미지원" in st_txt and "v1.0" not in st_txt
-    assert "NOAH AI PROMPT LAB v2.4.0" in st_txt
+    assert "NOAH AI PROMPT LAB v2.5.0" in st_txt
     ai_switch = page.locator('#main [data-view="settings"] .switch')
     assert ai_switch.get_attribute("aria-label") == "AI 연동"
     assert ai_switch.get_attribute("aria-checked") == "false" and ai_switch.is_disabled()
@@ -3619,12 +3699,12 @@ def test_21_v20_settings_ia_esc_toast_and_dialog_keyboard(browser):
     page = s.page
 
     # ── ① 버전 2.0.0 한 곳(APP_VERSION)에서 화면 전체로 따라온다 ──
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.4.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.5.0-r1" in sw_src
     assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
-    assert "v2.4.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.5.0" in page.locator(".side-foot-meta").inner_text()
     manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert manifest["name"] == "NOAH AI PROMPT LAB", manifest["name"]
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
@@ -3849,13 +3929,13 @@ def test_21_v20_settings_ia_esc_toast_and_dialog_keyboard(browser):
 
     # ── ⑥ Service Worker 버전 뒤섞임 수정: 캐시 무시 install · network-first · 버전 쿼리 · updateViaCache none ──
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.4.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.5.0-r1" in sw_src
     assert "new Request(u, { cache: 'reload' })" in sw_src, "install이 HTTP 캐시를 무시하지 않음"
     assert "fetch(req, { cache: 'no-cache' })" in sw_src, "network-first(HTTP 캐시 재검증)가 아님"
     assert "searchParams.delete('v')" in sw_src, "캐시 키에서 ?v= 제거 안 함"
     assert "if (cached) return cached" not in sw_src, "옛 cache-first 분기가 남아 있음"
     idx_html = (APP_DIR / "index.html").read_text(encoding="utf-8")
-    assert 'href="css/styles.css?v=2.4.0"' in idx_html and 'src="js/app.js?v=2.4.0"' in idx_html, "index.html에 버전 쿼리 누락"
+    assert 'href="css/styles.css?v=2.5.0"' in idx_html and 'src="js/app.js?v=2.5.0"' in idx_html, "index.html에 버전 쿼리 누락"
     assert "updateViaCache: 'none'" in idx_html and "controllerchange" in idx_html and "__swReloaded" in idx_html
     app_src = (APP_DIR / "js/app.js").read_text(encoding="utf-8")
     assert "updateViaCache: 'none'" in app_src and "reg.update()" in app_src and "controllerchange" in app_src and "__swReloaded" in app_src
@@ -3869,15 +3949,15 @@ def test_21_v20_settings_ia_esc_toast_and_dialog_keyboard(browser):
       const c = await caches.open(keys[0]);
       const reqs = await c.keys();
       const urls = reqs.map(r => r.url);
-      const r = await fetch('css/styles.css?v=2.4.0');
+      const r = await fetch('css/styles.css?v=2.5.0');
       return { keys, n: urls.length, hasCss: urls.some(u => u.endsWith('/css/styles.css')), hasApp: urls.some(u => u.endsWith('/js/app.js')), queryKeys: urls.filter(u => u.includes('?v=')).length, verStatus: r.status, ctrl: !!navigator.serviceWorker.controller };
     }""")
-    assert swinfo["keys"] == ["noah-prompt-lab-v2.4.0-r1"] and swinfo["n"] == 31, swinfo
+    assert swinfo["keys"] == ["noah-prompt-lab-v2.5.0-r1"] and swinfo["n"] == 31, swinfo
     assert swinfo["hasCss"] and swinfo["hasApp"] and swinfo["queryKeys"] == 0 and swinfo["verStatus"] == 200 and swinfo["ctrl"], swinfo
     sw_s.ctx.set_offline(True)
     sp.reload(wait_until="load", timeout=15000)
     sp.wait_for_selector('#main [data-view="dashboard"]', timeout=15000)
-    assert sp.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
+    assert sp.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
     sw_s.ctx.set_offline(False)
     sw_s.close()
 
@@ -3930,7 +4010,7 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
     page = s.page
 
     # ── ① (최우선) 링크 미리보기 고착 수정: 제목·manifest에 버전 없음 + OG/Twitter 메타 ──
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
     assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
@@ -3946,10 +4026,10 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
     manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert manifest["name"] == "NOAH AI PROMPT LAB", manifest["name"]
     # 앱 안에서는 버전을 그대로 명확하게 보여 준다(APP_VERSION 단일 소스)
-    assert "v2.4.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.5.0" in page.locator(".side-foot-meta").inner_text()
     s.goto("settings")
     assert page.title() == "Settings · NOAH AI PROMPT LAB", page.title()
-    assert "NOAH AI PROMPT LAB v2.4.0" in page.locator('#main [data-view="settings"]').inner_text()
+    assert "NOAH AI PROMPT LAB v2.5.0" in page.locator('#main [data-view="settings"]').inner_text()
 
     # ── ② 순수 함수: 공용 js/csv.js(buildCSV·parseCSVTable·datedFilename) ──
     pure = page.evaluate(r"""async () => {
@@ -3995,7 +4075,7 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
         results: [], failureCauses: [], evidence: { identity: '근거' },
         runs: [{ id: 'r1', at: '2026-12-23T01:20:00.000Z', label: '1회차', totals: { A: 76, B: '', C: '' }, scores: { A: sc }, mean: 76, sd: 0, best: 'A' }],
       }];
-      const ej = JSON.parse(ex.exportExperimentsJSON(exp, { appVersion: '2.4.0', exportedAt: '2026-12-23T02:00:00.000Z' }));
+      const ej = JSON.parse(ex.exportExperimentsJSON(exp, { appVersion: '2.5.0', exportedAt: '2026-12-23T02:00:00.000Z' }));
       const ec = ex.exportExperimentsCSV(exp);
 
       const research = [{
@@ -4003,7 +4083,7 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
         keyTech: 'Identity Lock, Visual Anchoring', duplicate: '신규', verifyLevel: '교차 확인', value: '높음', cost: '무료', verdict: '도입',
         memo: '첫 줄\n둘째 줄 "따옴표"', createdAt: '2026-12-23T01:02:03.000Z', updatedAt: '2026-12-23T01:02:03.000Z',
       }];
-      const rj = rio.exportResearchJSON(research, { appVersion: '2.4.0' });
+      const rj = rio.exportResearchJSON(research, { appVersion: '2.5.0' });
       const rc = rio.exportResearchCSV(research);
       const rtj = rio.parseResearchImport(rj, []);
       const rtc = rio.parseResearchImport(rc, []);
@@ -4018,14 +4098,14 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
         errorTypes: ['손가락'], errorNote: '', prompt: '# 이미지 프롬프트 설계\n[시드] 4217', versions: [],
         createdAt: '2026-12-23T01:00:00.000Z', updatedAt: '2026-12-23T01:10:00.000Z',
       }];
-      const ij = img.exportImageJSON(proj, { appVersion: '2.4.0' });
+      const ij = img.exportImageJSON(proj, { appVersion: '2.5.0' });
       const ic = img.exportImageCSV(proj);
       return { ej, ec, rj, rc, rtj, rtc, dup, ij: JSON.parse(ij), ijRaw: ij, ic,
         rjBom: rj.charCodeAt(0) === 0xFEFF, rcBom: rc.charCodeAt(0) === 0xFEFF, ecBom: ec.charCodeAt(0) === 0xFEFF, icBom: ic.charCodeAt(0) === 0xFEFF };
     }""")
     ej = pure2["ej"]
     assert ej["app"] == "noah-ai-prompt-lab" and ej["kind"] == "experiment-results" and ej["schemaVersion"] == 1 and ej["count"] == 1, ej
-    assert ej["appVersion"] == "2.4.0" and ej["items"][0]["computed"]["totals"]["A"] == 76 and ej["items"][0]["runs"][0]["label"] == "1회차", ej
+    assert ej["appVersion"] == "2.5.0" and ej["items"][0]["computed"]["totals"]["A"] == 76 and ej["items"][0]["runs"][0]["label"] == "1회차", ej
     ec = pure2["ec"]
     assert pure2["ecBom"] and ec.startswith("\ufefftitle,request,a_total,b_total,c_total,mean,sd,best,runs,results,failures,updated_at\r\n"), ec[:120]
     ec_lines = ec[1:].split("\r\n")
@@ -4142,6 +4222,7 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
     page.click('[data-testid="exp-new-top"]')
     page.wait_for_selector("#expTitle")
     page.fill("#expTitle", "=실험 1")
+    exp_open_scores(page)  # v2.5: 점수표 기본 접힘
     page.fill('[data-score="A:identity"]', "10")
     page.fill('[data-score="B:identity"]', "5")
     page.fill('[data-score="C:identity"]', "20")
@@ -4265,6 +4346,7 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
         mp.click('[data-testid="exp-new-top"]')
         mp.wait_for_selector("#expTitle")
         mp.fill("#expTitle", "카페 인물 화보 A/B/C 비교 1차")
+        exp_open_scores(mp)
         mp.fill('[data-score="A:identity"]', "20")
         mp.click('[data-testid="exp-save"]')
         mp.wait_for_timeout(250)
@@ -4309,12 +4391,12 @@ def test_23_v22_command_first_redesign(browser):
     page = s.page
 
     # ── ① 버전·제목·A안 홈 구조 ──
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
     assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
     assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
-    assert 'href="css/styles.css?v=2.4.0"' in html and 'src="js/app.js?v=2.4.0"' in html
+    assert 'href="css/styles.css?v=2.5.0"' in html and 'src="js/app.js?v=2.5.0"' in html
 
     # 히어로: 큰 제목 · 컴팩트 알약 배지 · 큰 둥근 입력창(Command Composer) · 보내기 버튼 · 빠른 실행 칩
     assert page.locator('.view-home .hero-title').inner_text().strip() == "무엇을 설계할까요?"
@@ -4518,14 +4600,14 @@ def test_24_v23_badge_dedup_and_bottom_nav(browser):
     # ── ① 버전·메타: 버전은 앱 안에서만, 링크 미리보기 제목·OG는 버전 없음 유지 ──
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
     assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
     assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
-    assert 'href="css/styles.css?v=2.4.0"' in html and 'src="js/app.js?v=2.4.0"' in html
-    assert "noah-prompt-lab-v2.4.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "v2.4.0" in page.locator(".side-foot-meta").inner_text()
+    assert 'href="css/styles.css?v=2.5.0"' in html and 'src="js/app.js?v=2.5.0"' in html
+    assert "noah-prompt-lab-v2.5.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert "v2.5.0" in page.locator(".side-foot-meta").inner_text()
 
     # ── ② 홈(데스크톱 1280): 「로컬 규칙 기반 · AI 미연결」 배지는 히어로 알약 1곳만 ──
     assert page.locator('#main [data-view="dashboard"]').is_visible()
@@ -4673,20 +4755,20 @@ FILLED_PRIMARY_JS = r"""
 
 @test
 def test_25_v24_studio_library_readability(browser):
-    # ── ① 버전·메타: 2.4.0 · 버전 없는 title/og/manifest 유지 ──
+    # ── ① 버전·메타: 2.5.0 · 버전 없는 title/og/manifest 유지 ──
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.4.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.4.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
     assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
     assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
-    assert 'href="css/styles.css?v=2.4.0"' in html and 'src="js/app.js?v=2.4.0"' in html
-    assert "noah-prompt-lab-v2.4.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert 'href="css/styles.css?v=2.5.0"' in html and 'src="js/app.js?v=2.5.0"' in html
+    assert "noah-prompt-lab-v2.5.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
     man = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
-    assert man["name"] == "NOAH AI PROMPT LAB" and "2.4" not in man["name"] and "2.4" not in man["short_name"]
-    assert "v2.4.0" in page.locator(".side-foot-meta").inner_text()
+    assert man["name"] == "NOAH AI PROMPT LAB" and "2.5" not in man["name"] and "2.5" not in man["short_name"]
+    assert "v2.5.0" in page.locator(".side-foot-meta").inner_text()
 
     # ── ② Prompt Studio(1280): 입력 → 결과 → 보조 위계 · 점진적 공개(선택 입력·조립 근거) ──
     s.goto("studio")
@@ -4920,6 +5002,258 @@ def test_25_v24_studio_library_readability(browser):
                 assert not tc, (w, theme, "library-detail", tc[:5])
             badges = tp.evaluate(BADGE_COUNT_JS)
             assert len(badges) == 1, (w, theme, "library-detail", badges)
+            t.close()
+
+
+# ════════════════ 26. v2.5 Experiment Lab · Image Engine 「보기 쉽게」 — 필수/선택 묶음 · 접이식 · 주 버튼 1개 ════════════════
+
+@test
+def test_26_v25_experiment_image_readability(browser):
+    # ── ① 버전·메타: 2.5.0 · 버전 없는 title/og/manifest 유지 ──
+    s = Session(browser)
+    page = s.page
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
+    assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
+    html = (APP_DIR / "index.html").read_text(encoding="utf-8")
+    assert "<title>NOAH AI PROMPT LAB</title>" in html
+    assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
+    assert 'href="css/styles.css?v=2.5.0"' in html and 'src="js/app.js?v=2.5.0"' in html
+    assert "noah-prompt-lab-v2.5.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    man = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert man["name"] == "NOAH AI PROMPT LAB" and "2.5" not in man["name"] and "2.5" not in man["short_name"]
+    assert "v2.5.0" in page.locator(".side-foot-meta").inner_text()
+
+    # ── ② Experiment Lab(390): 점수표·보조 구역 기본 접힘 · 요약 줄 수치 · 리렌더 뒤 펼침 유지 · 주 버튼 1개 · 높이 축소 ──
+    m = Session(browser, viewport={"width": 390, "height": 844})
+    mp = m.page
+    m.goto("experiment")
+    mp.click('[data-testid="exp-new"]')
+    mp.wait_for_selector('[data-testid="exp-editor"]')
+    mp.wait_for_timeout(150)
+    exp_h = mp.evaluate("() => document.documentElement.scrollHeight")
+    ed_h = mp.evaluate("() => Math.round(document.querySelector('[data-testid=\"exp-editor\"]').getBoundingClientRect().height)")
+    # v2.4 실측: 문서 6,150px · 편집기 5,300px → v2.5 절반 이하
+    assert exp_h <= 3600, f"390 실험 편집기 높이가 충분히 줄지 않음: {exp_h}"
+    assert ed_h <= 2800, ed_h
+    # 접이식 기본 접힘: 변형별 점수표 · 비교 차트 · 반복 실행 · 근거 메모 · 반복 결과 · 실패 원인
+    for k in ["scoresA", "scoresB", "scoresC", "chart", "runs", "evidence", "results", "fails"]:
+        det = mp.locator(f'[data-exp-fold="{k}"]')
+        assert det.count() == 1 and det.get_attribute("open") is None, (k, det.get_attribute("open"))
+    # 접힌 요약 줄에 변형별 합계·평균·입력 완료 여부가 보인다
+    sA = mp.locator('[data-testid="exp-scores-A"] > summary')
+    sA_txt = sA.inner_text()
+    assert "평가 점수" in sA_txt and "100점 배점" in sA_txt and "0/7 입력됨" in sA_txt, sA_txt
+    assert mp.locator('[data-total="A"]').inner_text() == "0" and mp.locator('[data-avg="A"]').inner_text() == "0.00"
+    assert sA.bounding_box()["height"] >= 43.5, sA.bounding_box()
+    # 주 버튼 위계: 화면 안 채운 주 버튼은 「실험 저장」 하나 — 목록 머리 「새 실험」은 soft
+    filled = mp.evaluate(FILLED_PRIMARY_JS, '[data-view="experiment"]')
+    assert [b["testid"] for b in filled] == ["exp-save"], filled
+    assert "btn-soft" in (mp.get_attribute('[data-testid="exp-new-top"]', "class") or "")
+    # 펼쳐 점수 입력 → 요약 줄 수치·완료 표시가 즉시 갱신
+    exp_open_scores(mp, "A")
+    assert mp.locator('[data-testid="exp-scores-A"]').get_attribute("open") is not None
+    for i, v in enumerate([20, 15, 10, 10, 6, 6, 3]):   # A 합계 70
+        mp.locator('[data-variant="A"] [data-score]').nth(i).fill(str(v))
+    mp.wait_for_timeout(150)
+    sA_txt = mp.locator('[data-testid="exp-scores-A"] > summary').inner_text()
+    assert "70" in sA_txt and "7/7 입력됨" in sA_txt and "완료" in sA_txt, sA_txt
+    # 접어도 요약 줄의 합계 수치는 그대로
+    sA.click()
+    mp.wait_for_timeout(120)
+    assert mp.locator('[data-testid="exp-scores-A"]').get_attribute("open") is None
+    assert mp.locator('[data-total="A"]').inner_text() == "70"
+    # 펼침 상태가 리렌더 뒤에도 유지: 반복 실행 펼침 → 실행 저장(리렌더) → 열림 유지 · 요약 갱신
+    exp_open_fold(mp, "runs")
+    mp.fill("#runLabel", "1회차")
+    mp.click('[data-testid="exp-add-run"]')
+    mp.wait_for_timeout(250)
+    assert mp.locator('[data-testid="exp-runs-fold"]').get_attribute("open") is not None, "실행 저장 리렌더 뒤 반복 실행 접이식 열림 유지"
+    assert mp.locator('[data-sum="run-count"]').inner_text() == "1회 실행"
+    # 근거 메모 펼침 → 입력 → 초안 생성(리렌더) → 열림 유지 + 입력 수 요약 갱신
+    exp_open_fold(mp, "evidence")
+    mp.fill('[data-testid="exp-evidence-identity"]', "A는 얼굴 유지")
+    mp.fill("#expRequest", "창가 카페 인물 화보 4:5")
+    mp.click('[data-testid="exp-generate"]')
+    mp.wait_for_timeout(250)
+    assert mp.locator('[data-testid="exp-evidence-fold"]').get_attribute("open") is not None
+    assert mp.locator('[data-testid="exp-evidence-count"]').inner_text() == "1/7 입력됨"
+    assert mp.locator('[data-total="A"]').inner_text() == "70", "초안 생성 리렌더 뒤에도 점수 유지"
+    # 차트·반복 실행·반복 결과·실패 원인 접힌 요약 줄 상태 표시
+    assert "최고 A" in mp.locator('[data-testid="exp-chart-fold"] > summary').inner_text()
+    assert "1회 실행" in mp.locator('[data-testid="exp-runs-fold"] > summary').inner_text()
+    assert "0건" in mp.locator('[data-testid="exp-results-fold"] > summary').inner_text()
+    assert "0건" in mp.locator('[data-testid="exp-fails-fold"] > summary').inner_text()
+    # 반복 결과 접이식 펼침 → 추가(리렌더) → 열림 유지 + 건수 갱신
+    exp_open_fold(mp, "results")
+    mp.select_option("#resVariant", "A")
+    mp.fill("#resNote", "1회차 정체성 유지")
+    mp.click('[data-testid="exp-add-result"]')
+    mp.wait_for_timeout(250)
+    assert mp.locator('[data-testid="exp-results-fold"]').get_attribute("open") is not None
+    assert "1건" in mp.locator('[data-testid="exp-results-fold"] > summary').inner_text()
+    # 저장 → 다시 열기: 접이식은 기본 접힘으로 돌아오고 저장된 합계·완료는 요약 줄에 보인다
+    mp.fill("#expTitle", "v2.5 실험 점검")
+    mp.click('[data-testid="exp-save"]')
+    mp.wait_for_timeout(300)
+    mp.locator(".list-item", has_text="v2.5 실험 점검").locator("[data-open]").click()
+    mp.wait_for_selector('[data-testid="exp-editor"]')
+    mp.wait_for_timeout(150)
+    assert mp.locator('[data-testid="exp-scores-A"]').get_attribute("open") is None
+    assert mp.locator('[data-total="A"]').inner_text() == "70"
+    assert "7/7 입력됨" in mp.locator('[data-testid="exp-scores-A"] > summary').inner_text()
+    m.close()
+
+    # ── ③ Image Engine(390): 17단계 필수/선택 묶음 · 예시 접힘 · 선택 카드 접힘 · 주 버튼 1개 · 높이 축소 ──
+    mi = Session(browser, viewport={"width": 390, "height": 844})
+    ip = mi.page
+    mi.goto("image")
+    ip.click('[data-testid="image-new-top"]')
+    ip.wait_for_selector("#imgTitle")
+    ip.fill("#imgTitle", "v2.5 이미지 점검")
+    ip.select_option("#imgPurpose", "portrait")
+    ip.wait_for_timeout(300)
+    img_h = ip.evaluate("() => document.documentElement.scrollHeight")
+    # v2.4 실측(portrait 프리셋): 문서 7,952px → v2.5 절반 이하
+    assert img_h <= 3600, f"390 이미지 편집기 높이가 충분히 줄지 않음: {img_h}"
+    for gid in ["core", "detail"]:
+        det = ip.locator(f'[data-testid="img-group-{gid}"]')
+        assert det.count() == 1 and det.get_attribute("open") is None, gid
+    for key in ["params", "sheet", "refs", "errors"]:
+        det = ip.locator(f'[data-img-fold="{key}"]')
+        assert det.count() == 1 and det.get_attribute("open") is None, key
+    # 묶음 요약 줄이 진행률과 연결: 활성 11/17 → 필수 7/7 · 선택 4/10
+    core_sum = ip.locator('[data-testid="img-group-core"] > summary').inner_text()
+    detail_sum = ip.locator('[data-testid="img-group-detail"] > summary').inner_text()
+    assert "필수(핵심) 단계" in core_sum and "7단계" in core_sum and "활성 7 / 7" in core_sum and "입력 0 / 7" in core_sum, core_sum
+    assert "선택(디테일) 단계" in detail_sum and "10단계" in detail_sum and "활성 4 / 10" in detail_sum and "입력 0 / 4" in detail_sum, detail_sum
+    assert ip.locator('[data-testid="img-step-progress-text"]').inner_text() == "내용 입력 0 / 11"
+    assert ip.locator('[data-testid="img-group-core"] > summary').bounding_box()["height"] >= 43.5
+    # 주 버튼 위계: 화면 전체 채운 주 버튼은 「조합 프롬프트 생성」 하나 — 새 설계·저장은 soft
+    filled = ip.evaluate(FILLED_PRIMARY_JS, '[data-view="image"]')
+    assert [b["testid"] for b in filled] == ["img-generate"], filled
+    assert "btn-soft" in (ip.get_attribute('[data-testid="image-new-top"]', "class") or "")
+    assert "btn-soft" in (ip.get_attribute('[data-testid="image-save"]', "class") or "")
+    # 묶음 펼침 → 단계 토글(리렌더) → 열림 유지 + 요약 갱신
+    img_open_group(ip, "detail")
+    ip.click('[data-testid="step-toggle-wardrobe"]')
+    ip.wait_for_timeout(250)
+    assert ip.locator('[data-testid="img-group-detail"]').get_attribute("open") is not None
+    detail_sum = ip.locator('[data-testid="img-group-detail"] > summary').inner_text()
+    assert "활성 5 / 10" in detail_sum and "입력 0 / 5" in detail_sum, detail_sum
+    assert ip.locator('[data-testid="img-step-count"]').inner_text() == "활성 12 / 17"
+    # 좋은 예/나쁜 예는 기본 접힘 → 펼치면 내용 · 리렌더 뒤 펼침 유지
+    ex = ip.locator('[data-step-ex="wardrobe"]')
+    assert ex.get_attribute("open") is None
+    assert not ip.locator('[data-testid="step-examples-wardrobe"]').is_visible()
+    img_open_examples(ip, "wardrobe")
+    assert ip.locator('[data-testid="step-examples-wardrobe"]').is_visible()
+    assert "좋은 예" in ip.locator('[data-testid="step-examples-wardrobe"]').inner_text()
+    ip.click('[data-testid="step-toggle-wardrobe"]')
+    ip.wait_for_timeout(200)
+    ip.click('[data-testid="step-toggle-wardrobe"]')
+    ip.wait_for_timeout(200)
+    assert ip.locator('[data-step-ex="wardrobe"]').get_attribute("open") is not None, "리렌더 뒤 예시 접이식 열림 유지"
+    # 「비어 있는 첫 단계로」: 필수 묶음은 접혀 있음 → 클릭하면 묶음을 먼저 펼치고 purpose로 포커스
+    assert ip.locator('[data-testid="img-group-core"]').get_attribute("open") is None
+    ip.click('[data-testid="img-jump-empty"]')
+    ip.wait_for_timeout(250)
+    assert ip.locator('[data-testid="img-group-core"]').get_attribute("open") is not None, "점프 시 해당 묶음이 펼쳐져야 함"
+    assert ip.evaluate("() => document.activeElement && document.activeElement.dataset.stepInput") == "purpose"
+    ip.fill('[data-step-input="purpose"]', "인스타그램 프로필용 인물 화보 4:5")
+    ip.wait_for_timeout(150)
+    core_sum = ip.locator('[data-testid="img-group-core"] > summary').inner_text()
+    assert "입력 1 / 7" in core_sum, core_sum
+    assert ip.locator('[data-testid="img-step-progress-text"]').inner_text() == "내용 입력 1 / 12"
+    # 선택 카드 펼침·입력 → 리렌더(단계 토글) 뒤에도 열림 유지 + 개수 메타 갱신
+    img_open_fold(ip, "params")
+    ip.fill('[data-testid="img-param-seed"]', "4217")
+    img_open_fold(ip, "sheet")
+    ip.wait_for_timeout(100)
+    assert "1개 입력됨" in ip.locator('[data-img-fold="params"] > summary').inner_text()
+    ip.click('[data-testid="step-toggle-wardrobe"]')
+    ip.wait_for_timeout(250)
+    assert ip.locator('[data-img-fold="params"]').get_attribute("open") is not None
+    assert ip.locator('[data-img-fold="sheet"]').get_attribute("open") is not None
+    mi.close()
+    print(f"[v2.5 390px 높이 실측] Experiment 문서 {exp_h}px·편집기 {ed_h}px (v2.4 6,150/5,300px) · Image 문서 {img_h}px (v2.4 7,952px)")
+
+    # ── ④ Prompt Library 검색 placeholder: 320·360·390에서 잘리지 않음 ──
+    for w in (320, 360, 390):
+        p2 = Session(browser, viewport={"width": w, "height": 800})
+        pp = p2.page
+        p2.goto("library")
+        ph = pp.evaluate("""() => {
+          const i = document.querySelector('[data-testid="lib-search"]'); const cs = getComputedStyle(i);
+          const c = document.createElement('canvas').getContext('2d');
+          c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+          return { ph: i.placeholder, textW: Math.ceil(c.measureText(i.placeholder).width), avail: Math.floor(i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) };
+        }""")
+        assert "프롬프트 검색" in ph["ph"] and ph["textW"] <= ph["avail"] - 2, (w, ph)
+        p2.close()
+
+    # ── ⑤ 320·360·390·1280 × 라이트/다크: Experiment 편집기(전 구역 펼침·입력) · Image 편집기(묶음·예시·선택 카드 펼침) ──
+    #    넘침 0 · 대비 4.5:1↑ · 터치 44px↑ · 단어 중간 줄바꿈 0 · 배지 1곳 · 콘솔 오류 0
+    for (w, h) in [(390, 844), (360, 800), (320, 568), (1280, 800)]:
+        for theme in ["light", "dark"]:
+            t = Session(browser, viewport={"width": w, "height": h})
+            tp = t.page
+            t.goto("settings")
+            tp.click(f'[data-testid="theme-{theme}"]')
+            tp.wait_for_timeout(150)
+
+            # Experiment: 새 실험 → 초안 생성 → 점수·반복·차트·근거·결과·실패 원인 펼침·입력
+            t.goto("experiment")
+            tp.click('[data-testid="exp-new"]')
+            tp.wait_for_selector('[data-testid="exp-editor"]')
+            tp.fill("#expTitle", "v2.5 반응형 실험")
+            tp.fill("#expRequest", "창가 카페 인물 화보 4:5")
+            tp.click('[data-testid="exp-generate"]')
+            tp.wait_for_timeout(250)
+            exp_open_scores(tp)
+            for k, vals in zip("ABC", ([20, 15, 10, 10, 6, 6, 3], [18, 14, 12, 12, 8, 7, 2], [24, 18, 13, 13, 8, 9, 4])):
+                for i, v in enumerate(vals):
+                    tp.locator(f'[data-variant="{k}"] [data-score]').nth(i).fill(str(v))
+            exp_open_fold(tp, "runs")
+            tp.fill("#runLabel", "1회차 · 시드 1")
+            tp.click('[data-testid="exp-add-run"]')
+            tp.wait_for_timeout(250)
+            for k in ["chart", "evidence", "results", "fails"]:
+                exp_open_fold(tp, k)
+            tp.mouse.move(5, 5)
+            tp.wait_for_timeout(150)
+            ov = tp.evaluate(OVERFLOW_JS); cf = tp.evaluate(CONTRAST_JS); mwd = tp.evaluate(MIDWORD_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], (w, theme, "experiment", ov)
+            assert not cf, (w, theme, "experiment", cf[:5])
+            assert not mwd, (w, theme, "experiment", mwd[:5])
+            if w < 960:
+                tc = tp.evaluate(TOUCH_JS)
+                assert not tc, (w, theme, "experiment", tc[:5])
+            badges = tp.evaluate(BADGE_COUNT_JS)
+            assert len(badges) == 1, (w, theme, "experiment", badges)
+
+            # Image: 새 설계 → portrait → 두 묶음·예시 하나·선택 카드 4개 펼침
+            t.goto("image")
+            tp.click('[data-testid="image-new-top"]')
+            tp.wait_for_selector("#imgTitle")
+            tp.fill("#imgTitle", "v2.5 반응형 이미지")
+            tp.select_option("#imgPurpose", "portrait")
+            tp.wait_for_timeout(250)
+            img_open_group(tp)
+            img_open_examples(tp, "purpose")
+            for k in ["params", "sheet", "refs", "errors"]:
+                img_open_fold(tp, k)
+            tp.mouse.move(5, 5)
+            tp.wait_for_timeout(150)
+            ov = tp.evaluate(OVERFLOW_JS); cf = tp.evaluate(CONTRAST_JS); mwd = tp.evaluate(MIDWORD_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], (w, theme, "image", ov)
+            assert not cf, (w, theme, "image", cf[:5])
+            assert not mwd, (w, theme, "image", mwd[:5])
+            if w < 960:
+                tc = tp.evaluate(TOUCH_JS)
+                assert not tc, (w, theme, "image", tc[:5])
+            badges = tp.evaluate(BADGE_COUNT_JS)
+            assert len(badges) == 1, (w, theme, "image", badges)
             t.close()
 
 

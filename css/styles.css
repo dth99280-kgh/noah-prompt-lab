@@ -565,8 +565,8 @@ html[data-theme="dark"] .fav-btn.is-on { color: #fbbf24; }
 .variant-name { font-size: 0.88rem; font-weight: 800; }
 .variant-desc { font-size: 0.72rem; color: var(--muted); }
 .score-table { display: flex; flex-direction: column; gap: 5px; }
-.score-row { display: grid; grid-template-columns: minmax(0, 1fr) 66px 48px; gap: 6px; align-items: center; font-size: 0.78rem; }
-.score-row label { font-weight: 650; color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
+.score-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 48px; gap: 6px; align-items: center; font-size: 0.78rem; }
+.score-row label { font-weight: 650; color: var(--ink-2); min-width: 0; word-break: keep-all; overflow-wrap: break-word; }
 .score-row .max { font-size: 0.7rem; color: var(--muted); text-align: right; }
 .score-row .input { min-height: 44px; padding: 6px 8px; }
 .variant-total { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
@@ -859,7 +859,7 @@ html[data-theme="dark"] .prompt-actions { box-shadow: 0 -6px 18px rgba(0, 0, 0, 
   .toast-has-action .toast-close { grid-area: close; }
   .toast-has-action .toast-action { grid-area: act; margin-left: 0; justify-self: stretch; text-align: center; }
 }
-.exp-stat-table th[scope="row"] { white-space: normal; font-size: 0.78rem; color: var(--ink); font-weight: 750; background: transparent; }
+.exp-stat-table th[scope="row"] { white-space: normal; font-size: 0.78rem; color: var(--ink); font-weight: 750; background: transparent; word-break: keep-all; overflow-wrap: break-word; }
 .exp-stat-table thead th { text-align: right; }
 .exp-stat-table thead th:first-child { text-align: left; }
 .exp-stat-table td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -868,8 +868,8 @@ html[data-theme="dark"] .prompt-actions { box-shadow: 0 -6px 18px rgba(0, 0, 0, 
 @media (max-width: 620px) {
   .exp-stat-table { table-layout: fixed; width: 100%; }
   .exp-stat-table th, .exp-stat-table td { padding: 6px 4px; font-size: 0.74rem; }
-  .exp-stat-table th[scope="row"], .exp-stat-table thead th:first-child { width: 30%; font-size: 0.72rem; }
-  .exp-stat-table thead th { width: 23.33%; text-align: center; }
+  .exp-stat-table th[scope="row"], .exp-stat-table thead th:first-child { width: 34%; font-size: 0.7rem; }
+  .exp-stat-table thead th { width: 22%; text-align: center; }
   .exp-stat-table td { text-align: center; white-space: normal; overflow-wrap: anywhere; }
   .exp-stat-table .stat-mean { font-size: 0.8rem; }
   .exp-stat-table .stat-sub { font-size: 0.62rem; white-space: normal; overflow-wrap: anywhere; }
@@ -1281,3 +1281,84 @@ html[data-theme="dark"] [data-view="library"] .lib-card:hover { box-shadow: none
 .lib-result-hint { margin-top: 14px; padding: 12px 13px; border: 1px dashed var(--border-strong); border-radius: 12px; background: var(--surface-2); }
 /* 복사 직후 피드백은 즉시(전환 중간의 저대비 상태를 만들지 않는다) */
 .btn.is-copied, .btn-soft.is-copied { transition: none; }
+
+/* ───────────── v2.5: Experiment Lab · Image Engine 「보기 쉽게」 — 필수/선택 묶음 · 접이식 · 구역당 주 버튼 1개 ───────────── */
+/* (레퍼런스: T161~T167, G145~G161, W138~W150) */
+
+/* 공용 접이식(fold): 요약 줄 48px↑ · 제목+상태 메타+꺾쇠. 열림 상태는 ui에 기억해 리렌더 뒤에도 유지 */
+.fold { min-width: 0; }
+.fold-summary {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  column-gap: 10px; row-gap: 2px; min-height: 48px; padding: 9px 12px;
+  cursor: pointer; list-style: none; border-radius: 12px; color: var(--ink-2);
+  border: 1px solid var(--border); background: var(--surface-2);
+}
+.fold-summary::-webkit-details-marker { display: none; }
+.fold-summary:hover { background: var(--surface-3); }
+.fold-main { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; font-size: 0.89rem; font-weight: 800; color: var(--ink); line-height: 1.35; }
+.fold-main .ic { color: var(--accent); flex: 0 0 auto; }
+.fold-title { min-width: 0; overflow-wrap: anywhere; word-break: keep-all; }
+.fold-sub { font-size: 0.74rem; font-weight: 600; color: var(--muted); }
+.fold-meta { grid-column: 1; font-size: 0.77rem; color: var(--muted); line-height: 1.45; min-width: 0; overflow-wrap: anywhere; }
+.fold-chev { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); font-size: 0.78rem; line-height: 1; transition: transform 0.15s; }
+.fold[open] > .fold-summary .fold-chev { transform: rotate(180deg); }
+.fold[open] > .fold-summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.fold-body {
+  padding: 12px 12px 13px; display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  border: 1px solid var(--border); border-top: 0; border-radius: 0 0 12px 12px; background: var(--surface);
+}
+.fold-body > .card-sub { margin: 0; }
+/* tinted card(.card-flat) 안에서는 요약 줄을 surface로 올리고, 본문은 surface-2로 다시 맞춘다 */
+.card-flat > .fold > .fold-summary { background: var(--surface); }
+.card-flat > .fold > .fold-summary:hover { background: var(--surface-3); }
+.card-flat > .fold > .fold-body { background: var(--surface-2); }
+.fold-sm > .fold-summary { min-height: 44px; padding: 7px 10px; }
+.fold-sm .fold-main { font-size: 0.82rem; font-weight: 750; color: var(--ink-2); }
+.fold-sm > .fold-body { padding: 8px 10px 10px; }
+
+/* Experiment Lab: 변형별 점수표 접이식 — 요약 줄에 합계·평균·입력 완료 여부 */
+.exp-scores { margin-top: 2px; }
+.exp-scores-summary { min-height: 52px; padding: 8px 11px; }
+.exp-scores-meta { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.exp-scores-sum { display: inline-flex; align-items: baseline; gap: 4px; font-size: 0.8rem; font-weight: 700; color: var(--ink-2); min-width: 0; }
+.exp-scores-sum .variant-total-num { font-size: 1.2rem; }
+.exp-scores-state { font-size: 0.72rem; }
+.exp-scores-body { gap: 8px; }
+.exp-scores-body .hint { margin: 0; }
+
+/* Image Engine: 17단계 필수/선택 묶음 */
+.step-groups { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.img-step-group > .fold-body { gap: 8px; }
+.step-group-body .hint { margin: 0; }
+.step-group-body .step-card { background: var(--surface); }
+.step-examples-fold { border: 1px dashed var(--border-strong); border-radius: 10px; background: var(--surface-2); }
+.step-examples-fold > .fold-summary { border: 0; background: transparent; border-radius: 10px; }
+.step-examples-fold > .fold-summary:hover { background: var(--surface-3); }
+.step-examples-fold[open] > .fold-summary { border-bottom: 1px solid var(--border); border-radius: 10px 10px 0 0; }
+.step-examples-fold > .fold-body { border: 0; background: transparent; padding-top: 8px; }
+.step-examples-fold .step-examples { margin: 0; }
+
+/* Image Engine: 선택 카드 4개 접이식 (파라미터·시트·레퍼런스·오류 유형) */
+.img-opt-fold { min-width: 0; }
+.img-opt-fold > .fold-body .grid { gap: 10px; }
+.img-opt-fold > .fold-summary .ic { color: var(--accent); }
+
+/* 좁은 화면에서 요약 줄 상태 메타가 길면 자연스럽게 두 줄 (꺾쇠는 오른쪽 고정) */
+@media (max-width: 420px) {
+  .fold-summary { padding: 9px 10px; column-gap: 8px; }
+  .fold-main { font-size: 0.86rem; }
+  .exp-scores-summary { padding: 8px 10px; }
+}
+
+/* v2.5: 320px대(≤359) 단계 머리 — 상태 배지를 아래 줄로 내려 제목·영문 이름 폭 확보(영문 단어 중간 줄바꿈 방지) */
+@media (max-width: 359px) {
+  .step-head {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "no wrap sw" ". badge badge";
+    align-items: center; column-gap: 9px; row-gap: 2px;
+  }
+  .step-no { grid-area: no; }
+  .step-title-wrap { grid-area: wrap; }
+  .step-switch { grid-area: sw; }
+  .step-status { grid-area: badge; justify-self: start; margin-left: 35px; }
+  .step-en { overflow-wrap: normal; word-break: normal; }
+}

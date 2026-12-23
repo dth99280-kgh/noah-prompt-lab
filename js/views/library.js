@@ -312,7 +312,7 @@ export function renderLibrary(root) {
     <section class="card lib-toolbar-card">
       <div class="lib-toolbar">
         <div class="lib-search-row">
-          <div class="lib-search grow"><span>${icon('search', 18)}</span><input class="input" id="libSearch" type="search" placeholder="주제·규칙·작업 지시·출력 형식 검색 (150개 + 나만의 프롬프트)" value="${esc(ui.q)}" aria-label="프롬프트 검색" data-testid="lib-search"></div>
+          <div class="lib-search grow"><span>${icon('search', 18)}</span><input class="input" id="libSearch" type="search" placeholder="프롬프트 검색 · 150개" value="${esc(ui.q)}" aria-label="프롬프트 검색" data-testid="lib-search"></div>
           <div class="btn-row lib-toolbar-actions">
             <button type="button" class="btn btn-ghost btn-sm" data-act="guide" data-testid="lib-guide">${icon('book', 16)} 사용 설명서</button>
             <button type="button" class="btn btn-soft btn-sm" data-act="add-own" data-testid="lib-add-own">${icon('plus', 16)} 나만의 프롬프트</button>

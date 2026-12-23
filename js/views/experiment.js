@@ -75,7 +75,12 @@ function fromExperiment(e) {
   return base;
 }
 
-const ui = { editing: false, expId: null, draft: newDraft(), q: '', filter: 'all', sort: 'updated', compare: false, runLabel: '' };
+// v2.5: 접이식 구역(점수표·차트·반복 실행·근거 메모·반복 결과·실패 원인) 열림 상태 — 화면 안 리렌더 뒤에도 유지
+function newFolds() {
+  return { scoresA: false, scoresB: false, scoresC: false, chart: false, runs: false, evidence: false, results: false, fails: false };
+}
+const ui = { editing: false, expId: null, draft: newDraft(), q: '', filter: 'all', sort: 'updated', compare: false, runLabel: '', folds: newFolds() };
+const foldAttr = (k) => (ui.folds[k] ? ' open' : '');
 
 export function computeExperiment(draft) {
   const per = {};
@@ -89,7 +94,8 @@ export function computeExperiment(draft) {
     });
     const total = vals.reduce((a, b) => a + b, 0);
     const any = vals.some((x) => x > 0);
-    per[v.key] = { total, avg: total / EXP_CRITERIA.length, vals, any };
+    const filled = EXP_CRITERIA.filter((c) => { const raw = sc[c.id]; return raw !== '' && raw !== null && raw !== undefined && Number.isFinite(Number(raw)); }).length;
+    per[v.key] = { total, avg: total / EXP_CRITERIA.length, vals, any, filled };
     if (any) active.push(v.key);
   }
   const all = active.flatMap((k) => per[k].vals);
@@ -417,7 +423,7 @@ export function exportExperimentsCSV(experiments) {
 function openExperiment(id) {
   const e = getState().experiments.find((x) => x.id === id);
   if (!e) return;
-  ui.expId = id; ui.draft = fromExperiment(e); ui.editing = true; ui.runLabel = '';
+  ui.expId = id; ui.draft = fromExperiment(e); ui.editing = true; ui.runLabel = ''; ui.folds = newFolds();
 }
 
 /* v2.2 A안: 홈 최근 작업에서 저장된 실험을 바로 연다. */
@@ -430,7 +436,7 @@ export function openExperimentById(id) {
 }
 
 function startNew() {
-  ui.expId = null; ui.draft = newDraft(); ui.editing = true; ui.runLabel = ''; rerender();
+  ui.expId = null; ui.draft = newDraft(); ui.editing = true; ui.runLabel = ''; ui.folds = newFolds(); rerender();
   requestAnimationFrame(() => document.getElementById('expTitle')?.focus());
 }
 
@@ -543,6 +549,13 @@ export function renderExperiment(root) {
     const calc = computeExperiment(d);
     const ext = criterionExtremes(calc);
     const runStats = d.runs.length ? criterionRunStats(d.runs) : null;
+    const runAgg = aggregateRuns(d.runs);
+    const runVars = EXP_VARIANTS.filter((v) => runAgg[v.key].n > 0);
+    const runsMeta = runVars.length
+      ? `평균 합계 ${runVars.map((v) => `${v.key} ${runAgg[v.key].mean.toFixed(1)}`).join(' · ')}`
+      : '아직 저장한 실행 없음';
+    const evidenceCount = EXP_CRITERIA.filter((c) => String((d.evidence || {})[c.id] || '').trim()).length;
+    const chartMeta = calc.active.length ? `입력 ${calc.active.length}개 변형 · 최고 ${calc.best || '—'}` : '점수 입력 시 레이더 표시';
     return `<section class="card card-elev" data-testid="exp-editor">
       <div class="card-head">
         <div><h2 class="card-title">${icon('edit', 19)} ${ui.expId ? '실험 편집' : '새 비교 실험'}</h2><p class="card-sub">A(간결 일반형) · B(외부 상세 원본형) · C(NOAH 최적화형) 세 프롬프트를 같은 조건에서 비교합니다.</p></div>
@@ -560,19 +573,33 @@ export function renderExperiment(root) {
         </div>
 
         <div class="variant-grid">
-          ${EXP_VARIANTS.map((v) => `<div class="variant-card" data-variant="${v.key}">
+          ${EXP_VARIANTS.map((v) => {
+            const f = calc.per[v.key].filled;
+            const stateCls = f === EXP_CRITERIA.length ? 'badge-ok' : 'badge-neutral';
+            return `<div class="variant-card" data-variant="${v.key}">
             <div class="variant-head"><span class="variant-key v-${v.key.toLowerCase()}">${v.key}</span><div><div class="variant-name">${esc(v.label)}</div><div class="variant-desc">${esc(v.desc)}</div></div></div>
             <textarea class="textarea textarea-sm mono" rows="6" data-var-prompt="${v.key}" aria-label="${esc(v.label)} 프롬프트" placeholder="${v.key} 프롬프트를 입력하거나 초안을 생성하세요">${esc(d.variants[v.key].prompt)}</textarea>
-            <div class="section-label">평가 점수 (100점 배점)</div>
-            <div class="score-table">
-              ${EXP_CRITERIA.map((c) => `<div class="score-row">
-                <label for="sc-${v.key}-${c.id}" title="${esc(c.desc)}">${esc(c.label)} ${extBadge(v.key, c.id, 'best', !!(ext[c.id] && ext[c.id].best.includes(v.key)))}${extBadge(v.key, c.id, 'worst', !!(ext[c.id] && ext[c.id].worst.includes(v.key)))}</label>
-                <span class="max">/ ${c.max}</span>
-                <input class="input" id="sc-${v.key}-${c.id}" type="number" inputmode="numeric" min="0" max="${c.max}" step="1" value="${esc(d.variants[v.key].scores[c.id])}" data-score="${v.key}:${c.id}" data-max="${c.max}" aria-label="${v.key} ${esc(c.label)} 점수 (최대 ${c.max})">
-              </div>`).join('')}
-            </div>
-            <div class="variant-total"><span class="muted" style="font-size:.78rem">합계 · 평균</span><span><span class="variant-total-num" data-total="${v.key}">${calc.per[v.key].total}</span><span class="muted"> / 100 · 평균 <span data-avg="${v.key}">${calc.per[v.key].avg.toFixed(2)}</span></span></span></div>
-          </div>`).join('')}
+            <details class="fold exp-scores" data-testid="exp-scores-${v.key}" data-exp-fold="scores${v.key}"${foldAttr(`scores${v.key}`)}>
+              <summary class="fold-summary exp-scores-summary">
+                <span class="fold-main"><span class="fold-title">평가 점수</span> <span class="fold-sub">100점 배점 · 7항목</span></span>
+                <span class="exp-scores-meta">
+                  <span class="exp-scores-sum">합계 <b class="variant-total-num" data-total="${v.key}">${calc.per[v.key].total}</b><span class="muted"> / 100 · 평균 <span data-avg="${v.key}">${calc.per[v.key].avg.toFixed(2)}</span></span></span>
+                  <span class="badge ${stateCls} exp-scores-state" data-score-state="${v.key}">${f}/${EXP_CRITERIA.length} 입력됨${f === EXP_CRITERIA.length ? ' · 완료' : ''}</span>
+                </span>
+                <span class="fold-chev" aria-hidden="true">▾</span>
+              </summary>
+              <div class="fold-body exp-scores-body">
+                <p class="hint">항목별로 0~배점 점수를 직접 입력하세요. 빈 칸은 0점으로 계산됩니다.</p>
+                <div class="score-table">
+                  ${EXP_CRITERIA.map((c) => `<div class="score-row">
+                    <label for="sc-${v.key}-${c.id}" title="${esc(c.desc)}">${esc(c.label)} ${extBadge(v.key, c.id, 'best', !!(ext[c.id] && ext[c.id].best.includes(v.key)))}${extBadge(v.key, c.id, 'worst', !!(ext[c.id] && ext[c.id].worst.includes(v.key)))}</label>
+                    <span class="max">/ ${c.max}</span>
+                    <input class="input" id="sc-${v.key}-${c.id}" type="number" inputmode="numeric" min="0" max="${c.max}" step="1" value="${esc(d.variants[v.key].scores[c.id])}" data-score="${v.key}:${c.id}" data-max="${c.max}" aria-label="${v.key} ${esc(c.label)} 점수 (최대 ${c.max})">
+                  </div>`).join('')}
+                </div>
+              </div>
+            </details>
+          </div>`; }).join('')}
         </div>
 
         <section class="card card-flat" aria-label="실시간 계산 요약">
@@ -587,19 +614,35 @@ export function renderExperiment(root) {
         </section>
 
         <section class="card card-flat" aria-label="A/B/C 비교 차트" data-testid="exp-chart-card">
-          <div class="card-head"><div><h3 class="card-title">${icon('experiment', 18)} A/B/C 비교 차트 <span class="badge badge-neutral">7개 항목 · 배점 대비</span></h3><p class="card-sub">점수를 입력하면 7개 항목을 배점 비율로 정규화한 레이더와 총점 막대가 즉시 갱신됩니다. 로컬 계산이며 AI 판정이 아닙니다.</p></div></div>
-          <div class="exp-chart-wrap">
-            <div class="exp-radar-box" data-testid="exp-chart">${radarSVG(calc)}</div>
-            <div class="exp-bars-box">
-              <div class="exp-bars" data-testid="exp-bars">${barsHTML(calc)}</div>
-              <div class="exp-legend"><span class="legend-dot dot-a"></span>A · 간결 일반형 <span class="legend-dot dot-b"></span>B · 외부 상세 원본형 <span class="legend-dot dot-c"></span>C · NOAH 최적화형</div>
-              <p class="hint mt-2" data-sum="chart-hint">${calc.active.length ? `입력된 변형: ${calc.active.join(', ')} · 최고 점수 변형: ${calc.best || '—'}` : '아직 입력된 점수가 없습니다. 위 평가 점수를 입력하세요.'}</p>
+          <details class="fold" data-testid="exp-chart-fold" data-exp-fold="chart"${foldAttr('chart')}>
+            <summary class="fold-summary">
+              <span class="fold-main">${icon('experiment', 18)} <span class="fold-title">A/B/C 비교 차트</span> <span class="badge badge-neutral">7개 항목 · 배점 대비</span></span>
+              <span class="fold-meta" data-chart-meta>${esc(chartMeta)}</span>
+              <span class="fold-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="fold-body">
+              <p class="card-sub">점수를 입력하면 7개 항목을 배점 비율로 정규화한 레이더와 총점 막대가 즉시 갱신됩니다. 로컬 계산이며 AI 판정이 아닙니다.</p>
+              <div class="exp-chart-wrap">
+                <div class="exp-radar-box" data-testid="exp-chart">${radarSVG(calc)}</div>
+                <div class="exp-bars-box">
+                  <div class="exp-bars" data-testid="exp-bars">${barsHTML(calc)}</div>
+                  <div class="exp-legend"><span class="legend-dot dot-a"></span>A · 간결 일반형 <span class="legend-dot dot-b"></span>B · 외부 상세 원본형 <span class="legend-dot dot-c"></span>C · NOAH 최적화형</div>
+                  <p class="hint mt-2" data-sum="chart-hint">${calc.active.length ? `입력된 변형: ${calc.active.join(', ')} · 최고 점수 변형: ${calc.best || '—'}` : '아직 입력된 점수가 없습니다. 위 평가 점수를 입력하세요.'}</p>
+                </div>
+              </div>
             </div>
-          </div>
+          </details>
         </section>
 
         <section class="card card-flat" aria-label="반복 실행 집계" data-testid="exp-runs-card">
-          <div class="card-head"><div><h3 class="card-title">${icon('refresh', 18)} 반복 실행(run) 기록 · 집계 <span class="badge badge-neutral" data-sum="run-count">${d.runs.length}회 실행</span></h3><p class="card-sub">지금 입력한 A/B/C 점수 세트를 하나의 실행으로 저장합니다. 같은 실험을 여러 번 실행하면 변형별 평균 합계와 범위(최소~최대)를 보여 줍니다.</p></div></div>
+          <details class="fold" data-testid="exp-runs-fold" data-exp-fold="runs"${foldAttr('runs')}>
+          <summary class="fold-summary">
+            <span class="fold-main">${icon('refresh', 18)} <span class="fold-title">반복 실행(run) 기록 · 집계</span> <span class="badge badge-neutral" data-sum="run-count">${d.runs.length}회 실행</span></span>
+            <span class="fold-meta" data-runs-meta>${esc(runsMeta)}</span>
+            <span class="fold-chev" aria-hidden="true">▾</span>
+          </summary>
+          <div class="fold-body">
+          <p class="card-sub">지금 입력한 A/B/C 점수 세트를 하나의 실행으로 저장합니다. 같은 실험을 여러 번 실행하면 변형별 평균 합계와 범위(최소~최대)를 보여 줍니다.</p>
           <div class="row row-wrap">
             <input class="input grow" id="runLabel" type="text" value="${esc(ui.runLabel)}" placeholder="실행 메모 (선택 — 예: 1회차 · 시드 1234)" style="min-width:180px" aria-label="실행 메모" data-testid="exp-run-label">
             <button type="button" class="btn btn-soft" data-act="add-run" data-testid="exp-add-run">${icon('plus', 17)} 이번 실행 점수 저장</button>
@@ -625,18 +668,36 @@ export function renderExperiment(root) {
             <p class="fineprint mt-2">저장된 실행 점수만 사용한 표본 통계입니다. SD는 표본 표준편차(n−1)로 2회 이상부터 계산하며, 1회 실행은 평균만 표시합니다. 표본이 적을수록 우연한 차이일 수 있어 신뢰구간·표준오차(SE)·유의성 검정은 표시하지 않습니다.</p>
           </div>` : '<p class="hint mt-2" data-testid="exp-crit-stats-empty">아직 저장한 실행이 없습니다. 실행을 저장하면 항목별 평균·표본 표준편차가 여기에 표시됩니다.</p>'}
           <p class="fineprint mt-2">평균·표준편차·범위는 사용자가 직접 입력한 실행 점수만 사용한 참고 통계입니다. 1회 실행은 평균=합계이고 SD·범위는 2회 이상부터 생깁니다. 가상 점수·AI 판정은 넣지 않습니다.</p>
+          </div>
+          </details>
         </section>
 
-        <section class="card card-flat" aria-label="항목별 점수 근거 메모">
-          <div class="card-head"><div><h3 class="card-title">${icon('edit', 18)} 항목별 점수 근거 메모 <span class="opt">선택</span></h3><p class="card-sub">왜 그 점수를 줬는지 관찰 근거를 항목별로 남깁니다. 저장·Markdown 내보내기에 함께 포함됩니다.</p></div></div>
-          <div class="evidence-grid">
-            ${EXP_CRITERIA.map((c) => `<div class="field"><label class="field-label" for="ev-${c.id}">${esc(c.label)} <span class="opt">/ ${c.max}</span></label><input class="input" id="ev-${c.id}" type="text" value="${esc(d.evidence[c.id] || '')}" data-evidence="${c.id}" placeholder="${esc(EVIDENCE_HINTS[c.id] || c.desc)}" data-testid="exp-evidence-${c.id}"></div>`).join('')}
-          </div>
+        <section class="card card-flat" aria-label="항목별 점수 근거 메모" data-testid="exp-evidence-card">
+          <details class="fold" data-testid="exp-evidence-fold" data-exp-fold="evidence"${foldAttr('evidence')}>
+            <summary class="fold-summary">
+              <span class="fold-main">${icon('edit', 18)} <span class="fold-title">항목별 점수 근거 메모</span> <span class="badge badge-neutral">선택</span></span>
+              <span class="fold-meta" data-evidence-count data-testid="exp-evidence-count">${evidenceCount}/${EXP_CRITERIA.length} 입력됨</span>
+              <span class="fold-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="fold-body">
+              <p class="card-sub">왜 그 점수를 줬는지 관찰 근거를 항목별로 남깁니다. 저장·Markdown 내보내기에 함께 포함됩니다.</p>
+              <div class="evidence-grid">
+                ${EXP_CRITERIA.map((c) => `<div class="field"><label class="field-label" for="ev-${c.id}">${esc(c.label)} <span class="opt">/ ${c.max}</span></label><input class="input" id="ev-${c.id}" type="text" value="${esc(d.evidence[c.id] || '')}" data-evidence="${c.id}" placeholder="${esc(EVIDENCE_HINTS[c.id] || c.desc)}" data-testid="exp-evidence-${c.id}"></div>`).join('')}
+              </div>
+            </div>
+          </details>
         </section>
 
         <div class="split-even">
-          <section class="card card-flat">
-            <div class="card-head"><div><h3 class="card-title">${icon('refresh', 18)} 반복 결과 기록</h3><p class="card-sub">같은 변형을 여러 번 실행한 결과를 기록합니다.</p></div></div>
+          <section class="card card-flat" data-testid="exp-results-card">
+            <details class="fold" data-testid="exp-results-fold" data-exp-fold="results"${foldAttr('results')}>
+            <summary class="fold-summary">
+              <span class="fold-main">${icon('refresh', 18)} <span class="fold-title">반복 결과 기록</span> <span class="badge badge-neutral">${d.results.length}건</span></span>
+              <span class="fold-meta">같은 변형을 여러 번 실행한 결과</span>
+              <span class="fold-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="fold-body">
+            <p class="card-sub">같은 변형을 여러 번 실행한 결과를 기록합니다.</p>
             <div class="row row-wrap">
               <select class="select" id="resVariant" aria-label="결과 변형" style="width:auto;min-width:100px">${EXP_VARIANTS.map((v) => `<option value="${v.key}">${v.key} · ${esc(v.label)}</option>`).join('')}</select>
               <select class="select" id="resOutcome" aria-label="결과 판정" style="width:auto;min-width:110px"><option>성공</option><option>부분 성공</option><option>실패</option></select>
@@ -644,9 +705,18 @@ export function renderExperiment(root) {
               <button type="button" class="btn btn-soft btn-sm" data-act="add-result" data-testid="exp-add-result">추가</button>
             </div>
             ${d.results.length ? `<div class="list mt-2">${d.results.map((r) => `<div class="list-item"><div class="list-item-main"><div class="list-item-title"><span class="badge badge-accent">${esc(r.variant)}</span> <span class="badge ${r.outcome === '성공' ? 'badge-ok' : r.outcome === '실패' ? 'badge-bad' : 'badge-warn'}">${esc(r.outcome)}</span> ${esc(r.note || '')}</div><div class="list-item-sub">${esc(fmtDateTime(r.at))}</div></div><button type="button" class="icon-btn" data-del-result="${r.id}" aria-label="반복 결과 삭제">${icon('trash', 17)}</button></div>`).join('')}</div>` : '<p class="hint mt-2">기록된 반복 결과가 없습니다.</p>'}
+            </div>
+            </details>
           </section>
-          <section class="card card-flat">
-            <div class="card-head"><div><h3 class="card-title">${icon('alert', 18)} 실패 원인 기록</h3><p class="card-sub">어느 변형에서 어떤 오류 유형이 나왔는지 기록합니다.</p></div></div>
+          <section class="card card-flat" data-testid="exp-fails-card">
+            <details class="fold" data-testid="exp-fails-fold" data-exp-fold="fails"${foldAttr('fails')}>
+            <summary class="fold-summary">
+              <span class="fold-main">${icon('alert', 18)} <span class="fold-title">실패 원인 기록</span> <span class="badge badge-neutral">${d.failureCauses.length}건</span></span>
+              <span class="fold-meta">어느 변형에서 어떤 오류 유형이 나왔는지</span>
+              <span class="fold-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="fold-body">
+            <p class="card-sub">어느 변형에서 어떤 오류 유형이 나왔는지 기록합니다.</p>
             <div class="row row-wrap">
               <select class="select" id="failVariant" aria-label="원인 변형" style="width:auto;min-width:100px">${EXP_VARIANTS.map((v) => `<option value="${v.key}">${v.key} · ${esc(v.label)}</option>`).join('')}</select>
               <select class="select" id="failType" aria-label="오류 유형" style="width:auto;min-width:140px">${IMAGE_ERROR_TYPES.map((e) => `<option>${esc(e)}</option>`).join('')}</select>
@@ -654,6 +724,8 @@ export function renderExperiment(root) {
               <button type="button" class="btn btn-soft btn-sm" data-act="add-fail" data-testid="exp-add-fail">추가</button>
             </div>
             ${d.failureCauses.length ? `<div class="list mt-2">${d.failureCauses.map((f) => `<div class="list-item"><div class="list-item-main"><div class="list-item-title"><span class="badge badge-accent">${esc(f.variant)}</span> <span class="badge badge-warn">${esc(f.type)}</span> ${esc(f.note || '')}</div><div class="list-item-sub">${esc(fmtDateTime(f.at))}</div></div><button type="button" class="icon-btn" data-del-fail="${f.id}" aria-label="실패 원인 삭제">${icon('trash', 17)}</button></div>`).join('')}</div>` : '<p class="hint mt-2">기록된 실패 원인이 없습니다.</p>'}
+            </div>
+            </details>
           </section>
         </div>
 
@@ -669,7 +741,7 @@ export function renderExperiment(root) {
   root.innerHTML = `<div class="view" data-view="experiment">
     <div class="notice notice-top"><strong>실험 점수는 사용자가 직접 관찰해 입력한 값만 사용합니다</strong> — 가상의 점수·연구 결과는 생성하지 않습니다. AI 모델에 연결하지 않습니다.</div>
     <section class="card">
-      <div class="card-head"><div><h2 class="card-title">${icon('experiment', 19)} 비교 실험 목록 <span class="badge badge-neutral">${experiments.length}건</span></h2><p class="card-sub">A / B / C 변형의 점수와 반복 실행을 한 실험으로 묶어 보관합니다. 여러 실험을 검색·필터하고 표로 나란히 비교할 수 있습니다.</p></div><button type="button" class="btn btn-sm" data-act="new" data-testid="exp-new-top">${icon('plus', 16)} 새 실험</button></div>
+      <div class="card-head"><div><h2 class="card-title">${icon('experiment', 19)} 비교 실험 목록 <span class="badge badge-neutral">${experiments.length}건</span></h2><p class="card-sub">A / B / C 변형의 점수와 반복 실행을 한 실험으로 묶어 보관합니다. 여러 실험을 검색·필터하고 표로 나란히 비교할 수 있습니다.</p></div><button type="button" class="btn btn-soft btn-sm" data-act="new" data-testid="exp-new-top">${icon('plus', 16)} 새 실험</button></div>
       ${listHTML}
       <div class="btn-row mt-3" data-testid="exp-export-row">
         <button type="button" class="btn btn-ghost btn-sm" data-act="export-json" data-testid="exp-export-json">${icon('download', 15)} JSON 내보내기</button>
@@ -681,6 +753,10 @@ export function renderExperiment(root) {
   </div>`;
 
   const $ = (sel) => root.querySelector(sel);
+  // v2.5: 접이식 열림 상태를 기억 — 점수 추가·초안 생성 같은 리렌더 뒤에도 펼침 유지
+  root.querySelectorAll('[data-exp-fold]').forEach((det) => {
+    det.addEventListener('toggle', () => { ui.folds[det.dataset.expFold] = det.open; });
+  });
 
   root.querySelectorAll('[data-act="new"]').forEach((b) => b.addEventListener('click', startNew));
   // v2.1: 목록 전체 JSON/CSV 내보내기 — 0건이면 내려받지 않고 안내한다.
@@ -743,7 +819,15 @@ export function renderExperiment(root) {
     for (const v of EXP_VARIANTS) {
       const tEl = root.querySelector(`[data-total="${v.key}"]`); if (tEl) tEl.textContent = String(c.per[v.key].total);
       const aEl = root.querySelector(`[data-avg="${v.key}"]`); if (aEl) aEl.textContent = c.per[v.key].avg.toFixed(2);
+      const stEl = root.querySelector(`[data-score-state="${v.key}"]`);
+      if (stEl) {
+        const filled = c.per[v.key].filled;
+        stEl.textContent = `${filled}/${EXP_CRITERIA.length} 입력됨${filled === EXP_CRITERIA.length ? ' · 완료' : ''}`;
+        stEl.className = `badge exp-scores-state ${filled === EXP_CRITERIA.length ? 'badge-ok' : 'badge-neutral'}`;
+      }
     }
+    const cm = root.querySelector('[data-chart-meta]');
+    if (cm) cm.textContent = c.active.length ? `입력 ${c.active.length}개 변형 · 최고 ${c.best || '—'}` : '점수 입력 시 레이더 표시';
     const m = root.querySelector('[data-sum="mean"]'); if (m) m.textContent = c.mean === null ? '—' : c.mean.toFixed(2);
     const sd = root.querySelector('[data-sum="sd"]'); if (sd) sd.textContent = c.sd === null ? '—' : c.sd.toFixed(2);
     const b = root.querySelector('[data-sum="best"]'); if (b) b.textContent = c.best || '—';
@@ -769,7 +853,11 @@ export function renderExperiment(root) {
   $('#expRequest')?.addEventListener('input', (e) => { d.request = e.target.value; });
   $('#runLabel')?.addEventListener('input', (e) => { ui.runLabel = e.target.value; });
   root.querySelectorAll('[data-var-prompt]').forEach((ta) => ta.addEventListener('input', () => { d.variants[ta.dataset.varPrompt].prompt = ta.value; }));
-  root.querySelectorAll('[data-evidence]').forEach((inp) => inp.addEventListener('input', () => { d.evidence[inp.dataset.evidence] = inp.value; }));
+  root.querySelectorAll('[data-evidence]').forEach((inp) => inp.addEventListener('input', () => {
+    d.evidence[inp.dataset.evidence] = inp.value;
+    const cnt = root.querySelector('[data-evidence-count]');
+    if (cnt) cnt.textContent = `${EXP_CRITERIA.filter((c) => String(d.evidence[c.id] || '').trim()).length}/${EXP_CRITERIA.length} 입력됨`;
+  }));
 
   root.querySelectorAll('[data-score]').forEach((inp) => {
     inp.addEventListener('input', () => {

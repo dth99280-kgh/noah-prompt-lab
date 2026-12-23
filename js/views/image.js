@@ -47,7 +47,18 @@ function newDraft() {
   return { title: '', purposeId: '', requestNote: '', tags: [], steps: emptySteps(), params: emptyParams(), sheet: emptySheet(), references: [], errorTypes: [], errorNote: '', prompt: '', versions: [] };
 }
 
-const ui = { editing: false, projectId: null, draft: newDraft(), pending: null, busy: false };
+/* v2.5: 17단계를 「필수(핵심) 7 / 선택(디테일) 10」 두 묶음으로 — 각 단계의 tier(단일 소스: constants.js)로 묶는다. */
+export const IMAGE_STEP_GROUPS = [
+  { id: 'core', label: '필수(핵심) 단계', desc: '목적·피사체·구도·조명·색감·네거티브·출력 — 거의 항상 필요한 7단계', ids: IMAGE_STEPS.filter((s) => s.tier === 'core').map((s) => s.id) },
+  { id: 'detail', label: '선택(디테일) 단계', desc: '정체성 고정·관찰/추정·카메라·질감·의상·배경·스타일·앵커·일관성 체크 — 필요할 때만', ids: IMAGE_STEPS.filter((s) => s.tier !== 'core').map((s) => s.id) },
+];
+
+// v2.5: 접이식 열림 상태 — 화면 안 리렌더 뒤에도 유지(탭 새로고침 시에는 기본 접힘)
+function newUiOpen() {
+  return { groups: { core: false, detail: false }, examples: {}, folds: { params: false, sheet: false, refs: false, errors: false } };
+}
+
+const ui = { editing: false, projectId: null, draft: newDraft(), pending: null, busy: false, open: newUiOpen() };
 
 function fromProject(p) {
   const base = newDraft();
@@ -71,14 +82,14 @@ function serializeDraft() {
 }
 
 function newProject() {
-  ui.projectId = null; ui.draft = newDraft(); ui.pending = null; ui.editing = true; rerender();
+  ui.projectId = null; ui.draft = newDraft(); ui.pending = null; ui.editing = true; ui.open = newUiOpen(); rerender();
   requestAnimationFrame(() => document.getElementById('imgTitle')?.focus());
 }
 
 function openProject(id) {
   const p = getState().imageProjects.find((x) => x.id === id);
   if (!p) return;
-  ui.projectId = id; ui.draft = fromProject(p); ui.pending = null; ui.editing = true;
+  ui.projectId = id; ui.draft = fromProject(p); ui.pending = null; ui.editing = true; ui.open = newUiOpen();
 }
 
 /* v2.2 A안: 홈 최근 작업에서 저장된 이미지 설계를 바로 연다. */
@@ -228,7 +239,12 @@ export function stepProgress(draft) {
     else emptyIds.push(s.id);
   }
   const enabled = active.length;
-  return { enabled, filled, empty: emptyIds.length, emptyIds, pct: enabled ? Math.round((filled / enabled) * 100) : 0 };
+  const groups = {};
+  for (const g of IMAGE_STEP_GROUPS) {
+    const gActive = g.ids.filter((id) => steps[id] && steps[id].enabled);
+    groups[g.id] = { total: g.ids.length, enabled: gActive.length, filled: gActive.filter((id) => String((steps[id] && steps[id].value) || '').trim()).length };
+  }
+  return { enabled, filled, empty: emptyIds.length, emptyIds, pct: enabled ? Math.round((filled / enabled) * 100) : 0, groups };
 }
 
 function compressImage(file, maxDim = 1280, quality = 0.78) {
@@ -287,6 +303,8 @@ export function renderImage(root) {
   const d = ui.draft;
   const enabledCount = IMAGE_STEPS.filter((x) => d.steps[x.id].enabled).length;
   const prog = stepProgress(d);
+  const paramFilled = IMAGE_PARAM_FIELDS.filter((f) => String(((d.params || {})[f.key]) || '').trim()).length;
+  const sheetFilled = IMAGE_SHEET_FIELDS.filter((f) => String(((d.sheet || {})[f.key]) || '').trim()).length;
   const projects = s.imageProjects;
 
   const projectsHTML = projects.length ? `<div class="list">${projects.map((p) => `<div class="list-item ${p.id === ui.projectId ? 'card-accent' : ''}">
@@ -308,7 +326,7 @@ export function renderImage(root) {
         <div><h2 class="card-title">${icon('edit', 19)} ${ui.projectId ? '이미지 설계 편집' : '새 이미지 설계'}</h2><p class="card-sub">제목과 목적을 정하면 태그·단계를 자동 추천합니다. 선택한 단계만 조합 프롬프트에 들어갑니다.</p></div>
         <div class="btn-row">
           <button type="button" class="btn btn-ghost btn-sm" data-act="new" data-testid="image-new">${icon('plus', 16)} 새 설계</button>
-          <button type="button" class="btn btn-sm" data-act="save" data-testid="image-save">${icon('save', 16)} 프로젝트 저장</button>
+          <button type="button" class="btn btn-soft btn-sm" data-act="save" data-testid="image-save">${icon('save', 16)} 프로젝트 저장</button>
         </div>
       </div>
       <div class="stack">
@@ -352,43 +370,88 @@ export function renderImage(root) {
         <p class="hint">${enabledCount === 0 ? '아직 활성화된 단계가 없습니다. 목적 프리셋을 고르거나 단계를 켜 보세요.' : (prog.empty ? "내용이 비어 있는 활성 단계는 조합 프롬프트에 '(내용 미입력)'으로 표시됩니다." : '활성 단계 모두 내용이 입력되었습니다.')}</p>
         <button type="button" class="btn btn-sm btn-ghost" data-act="jump-empty" data-testid="img-jump-empty"${prog.empty ? '' : ' hidden'}>${icon('alert', 15)} <span class="jump-label">비어 있는 첫 단계로${prog.empty ? ` (${prog.empty}개)` : ''}</span></button>
       </div>
-      <div class="stack-sm">
-        ${IMAGE_STEPS.map((st) => { const on = d.steps[st.id].enabled; const filled = on && Boolean(String(d.steps[st.id].value || '').trim()); return `<div class="step-card ${on ? 'is-on' : ''}${filled ? ' is-filled' : ''}" data-step-card="${st.id}">
-          <button type="button" class="step-head" data-step-toggle="${st.id}" aria-pressed="${on}" data-testid="step-toggle-${st.id}">
-            <span class="step-no">${st.no}</span>
-            <span class="step-title-wrap"><span class="step-title">${esc(st.title)}</span> <span class="step-en">${esc(st.en)}</span></span>
-            ${on ? `<span class="badge ${filled ? 'badge-ok' : 'badge-warn'} step-status" data-testid="step-status-${st.id}">${filled ? '완료' : '비어 있음'}</span>` : ''}
-            <span class="step-switch" aria-hidden="true"></span>
-          </button>
-          ${on ? `<div class="step-body"><p class="hint">${esc(st.hint)}</p>
-            <div class="step-examples" data-testid="step-examples-${st.id}">
-              <p class="step-ex step-ex-good"><span class="step-ex-label">좋은 예</span><span>${esc(st.good)}</span></p>
-              <p class="step-ex step-ex-bad"><span class="step-ex-label">나쁜 예</span><span>${esc(st.bad)}</span></p>
+      <div class="step-groups">
+        ${IMAGE_STEP_GROUPS.map((g) => {
+          const gp = prog.groups[g.id];
+          const gMeta = gp.enabled ? `활성 ${gp.enabled} / ${gp.total} · 입력 ${gp.filled} / ${gp.enabled}` : `활성 없음 · 전체 ${gp.total}단계`;
+          return `<details class="fold img-step-group" data-testid="img-group-${g.id}" data-img-group="${g.id}"${ui.open.groups[g.id] ? ' open' : ''}>
+            <summary class="fold-summary">
+              <span class="fold-main">${icon(g.id === 'core' ? 'layers' : 'menu', 17)} <span class="fold-title">${esc(g.label)}</span> <span class="badge badge-neutral">${gp.total}단계</span></span>
+              <span class="fold-meta" data-group-meta="${g.id}">${esc(gMeta)}</span>
+              <span class="fold-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="fold-body step-group-body">
+              <p class="hint">${esc(g.desc)}</p>
+              <div class="stack-sm">
+                ${g.ids.map((sid) => { const st = IMAGE_STEPS.find((x) => x.id === sid); const on = d.steps[st.id].enabled; const filled = on && Boolean(String(d.steps[st.id].value || '').trim()); return `<div class="step-card ${on ? 'is-on' : ''}${filled ? ' is-filled' : ''}" data-step-card="${st.id}">
+                  <button type="button" class="step-head" data-step-toggle="${st.id}" aria-pressed="${on}" data-testid="step-toggle-${st.id}">
+                    <span class="step-no">${st.no}</span>
+                    <span class="step-title-wrap"><span class="step-title">${esc(st.title)}</span> <span class="step-en">${esc(st.en)}</span></span>
+                    ${on ? `<span class="badge ${filled ? 'badge-ok' : 'badge-warn'} step-status" data-testid="step-status-${st.id}">${filled ? '완료' : '비어 있음'}</span>` : ''}
+                    <span class="step-switch" aria-hidden="true"></span>
+                  </button>
+                  ${on ? `<div class="step-body"><p class="hint">${esc(st.hint)}</p>
+                    <details class="fold fold-sm step-examples-fold" data-testid="step-exfold-${st.id}" data-step-ex="${st.id}"${ui.open.examples[st.id] ? ' open' : ''}>
+                      <summary class="fold-summary"><span class="fold-main"><span class="fold-title">좋은 예 · 나쁜 예 보기</span></span><span class="fold-chev" aria-hidden="true">▾</span></summary>
+                      <div class="fold-body step-examples-body">
+                        <div class="step-examples" data-testid="step-examples-${st.id}">
+                          <p class="step-ex step-ex-good"><span class="step-ex-label">좋은 예</span><span>${esc(st.good)}</span></p>
+                          <p class="step-ex step-ex-bad"><span class="step-ex-label">나쁜 예</span><span>${esc(st.bad)}</span></p>
+                        </div>
+                      </div>
+                    </details>
+                    <textarea class="textarea textarea-sm step-input-sm autogrow" data-autogrow-max="200" data-step-input="${st.id}" rows="2" placeholder="${esc(st.placeholder)}" aria-label="${esc(st.title)}">${esc(d.steps[st.id].value)}</textarea></div>` : ''}
+                </div>`; }).join('')}
+              </div>
             </div>
-            <textarea class="textarea textarea-sm step-input-sm autogrow" data-autogrow-max="200" data-step-input="${st.id}" rows="2" placeholder="${esc(st.placeholder)}" aria-label="${esc(st.title)}">${esc(d.steps[st.id].value)}</textarea></div>` : ''}
-        </div>`; }).join('')}
+          </details>`; }).join('')}
       </div>
     </section>
 
     <section class="card" data-testid="image-params-card">
-      <div class="card-head"><div><h2 class="card-title">${icon('settings', 19)} 재현·제어 파라미터 <span class="badge badge-neutral">선택 · 기록용</span></h2><p class="card-sub">시드·모델·비율·해상도·스타일/캐릭터 참조를 프롬프트와 별도로 기록합니다. 입력한 값만 조합 프롬프트의 [재현·제어 파라미터] 블록에 들어갑니다.</p></div></div>
-      <div class="grid cols-2">
-        ${IMAGE_PARAM_FIELDS.map((f) => `<div class="field"><label class="field-label" for="imgParam-${f.key}">${esc(f.label)} <span class="opt">선택</span></label><input class="input" id="imgParam-${f.key}" type="text" ${f.key === 'cw' ? 'inputmode="numeric"' : ''} value="${esc(d.params[f.key] || '')}" placeholder="${esc(f.placeholder)}" data-param="${f.key}" data-testid="img-param-${f.key}"></div>`).join('')}
-      </div>
-      <p class="fineprint mt-2">예: Midjourney 계열은 <span class="nowrap">--ar</span> · <span class="nowrap">--sref</span> · <span class="nowrap">--cref</span> · <span class="nowrap">--cw</span> · <span class="nowrap">--seed</span>, 다른 모델은 화면 비율·해상도만 적어도 됩니다. <strong>로컬 규칙 기반 · AI 미연결</strong> — 앱은 값을 기록만 하고 이미지를 생성하거나 플래그를 자동으로 붙이지 않습니다.</p>
+      <details class="fold img-opt-fold" data-testid="img-fold-params" data-img-fold="params"${ui.open.folds.params ? ' open' : ''}>
+        <summary class="fold-summary">
+          <span class="fold-main">${icon('settings', 19)} <span class="fold-title">재현·제어 파라미터</span> <span class="badge badge-neutral">선택 · 기록용</span></span>
+          <span class="fold-meta" data-param-count>${paramFilled ? `${paramFilled}개 입력됨 · ` : ''}시드·모델·비율·해상도·참조</span>
+          <span class="fold-chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="fold-body">
+          <p class="card-sub">시드·모델·비율·해상도·스타일/캐릭터 참조를 프롬프트와 별도로 기록합니다. 입력한 값만 조합 프롬프트의 [재현·제어 파라미터] 블록에 들어갑니다.</p>
+          <div class="grid cols-2">
+            ${IMAGE_PARAM_FIELDS.map((f) => `<div class="field"><label class="field-label" for="imgParam-${f.key}">${esc(f.label)} <span class="opt">선택</span></label><input class="input" id="imgParam-${f.key}" type="text" ${f.key === 'cw' ? 'inputmode="numeric"' : ''} value="${esc(d.params[f.key] || '')}" placeholder="${esc(f.placeholder)}" data-param="${f.key}" data-testid="img-param-${f.key}"></div>`).join('')}
+          </div>
+          <p class="fineprint mt-2">예: Midjourney 계열은 <span class="nowrap">--ar</span> · <span class="nowrap">--sref</span> · <span class="nowrap">--cref</span> · <span class="nowrap">--cw</span> · <span class="nowrap">--seed</span>, 다른 모델은 화면 비율·해상도만 적어도 됩니다. <strong>로컬 규칙 기반 · AI 미연결</strong> — 앱은 값을 기록만 하고 이미지를 생성하거나 플래그를 자동으로 붙이지 않습니다.</p>
+        </div>
+      </details>
     </section>
 
     <section class="card" data-testid="image-sheet-card">
-      <div class="card-head"><div><h2 class="card-title">${icon('layers', 19)} 레퍼런스 시트 4칸 메모 <span class="badge badge-neutral">선택</span></h2><p class="card-sub">4패널 레퍼런스 시트(상단 얼굴 클로즈업·하단 전신 등)처럼 <strong>인물·의상·배경·스타일</strong>을 나눠 적어 두면 장면이 바뀌어도 고정할 항목이 흔들리지 않습니다. 채운 칸만 [레퍼런스 시트 4칸] 블록에 들어갑니다.</p></div></div>
-      <div class="grid cols-2">
-        ${IMAGE_SHEET_FIELDS.map((f) => `<div class="field"><label class="field-label" for="imgSheet-${f.key}">${esc(f.label)} <span class="opt">선택</span></label><input class="input" id="imgSheet-${f.key}" type="text" value="${esc(d.sheet[f.key] || '')}" placeholder="${esc(f.placeholder)}" data-sheet="${f.key}" data-testid="img-sheet-${f.key}"></div>`).join('')}
-      </div>
-      <div class="sheet-note mt-2"><p class="hint">우선순위 참고: <strong>정체성(인물) &gt; 의상 &gt; 배경 &gt; 스타일</strong>. 정체성 참조는 '누구인지', 스타일 참조는 '어떻게 그릴지'를 담당하며, 한 장을 기준(앵커)으로 두고 나머지 컷은 그 기준에서 파생합니다. 이 앱은 이미지를 생성하지 않고 메모만 구조화합니다.</p></div>
+      <details class="fold img-opt-fold" data-testid="img-fold-sheet" data-img-fold="sheet"${ui.open.folds.sheet ? ' open' : ''}>
+        <summary class="fold-summary">
+          <span class="fold-main">${icon('layers', 19)} <span class="fold-title">레퍼런스 시트 4칸 메모</span> <span class="badge badge-neutral">선택</span></span>
+          <span class="fold-meta" data-sheet-count>${sheetFilled}/4 입력됨 · 인물·의상·배경·스타일</span>
+          <span class="fold-chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="fold-body">
+          <p class="card-sub">4패널 레퍼런스 시트(상단 얼굴 클로즈업·하단 전신 등)처럼 <strong>인물·의상·배경·스타일</strong>을 나눠 적어 두면 장면이 바뀌어도 고정할 항목이 흔들리지 않습니다. 채운 칸만 [레퍼런스 시트 4칸] 블록에 들어갑니다.</p>
+          <div class="grid cols-2">
+            ${IMAGE_SHEET_FIELDS.map((f) => `<div class="field"><label class="field-label" for="imgSheet-${f.key}">${esc(f.label)} <span class="opt">선택</span></label><input class="input" id="imgSheet-${f.key}" type="text" value="${esc(d.sheet[f.key] || '')}" placeholder="${esc(f.placeholder)}" data-sheet="${f.key}" data-testid="img-sheet-${f.key}"></div>`).join('')}
+          </div>
+          <div class="sheet-note mt-2"><p class="hint">우선순위 참고: <strong>정체성(인물) &gt; 의상 &gt; 배경 &gt; 스타일</strong>. 정체성 참조는 '누구인지', 스타일 참조는 '어떻게 그릴지'를 담당하며, 한 장을 기준(앵커)으로 두고 나머지 컷은 그 기준에서 파생합니다. 이 앱은 이미지를 생성하지 않고 메모만 구조화합니다.</p></div>
+        </div>
+      </details>
     </section>
 
-    <section class="card">
-      <div class="card-head"><div><h2 class="card-title">${icon('image', 19)} 레퍼런스 이미지 <span class="badge badge-neutral">${d.references.length}장</span></h2><p class="card-sub">이미지는 이 기기에만 저장됩니다(압축 후 IndexedDB, 실패 시 로컬 폴백). <strong>관찰 사실</strong>과 <strong>추정 정보</strong>를 반드시 분리해 입력하세요.</p></div></div>
-      <div class="stack">
+    <section class="card" data-testid="image-refs-card">
+      <details class="fold img-opt-fold" data-testid="img-fold-refs" data-img-fold="refs"${ui.open.folds.refs ? ' open' : ''}>
+        <summary class="fold-summary">
+          <span class="fold-main">${icon('image', 19)} <span class="fold-title">레퍼런스 이미지</span> <span class="badge badge-neutral">${d.references.length}장</span></span>
+          <span class="fold-meta">${d.references.length ? '관찰 사실 · 추정 정보 메모됨' : '선택 — 관찰 사실과 추정 정보를 나눠 기록'}</span>
+          <span class="fold-chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="fold-body">
+          <p class="card-sub">이미지는 이 기기에만 저장됩니다(압축 후 IndexedDB, 실패 시 로컬 폴백). <strong>관찰 사실</strong>과 <strong>추정 정보</strong>를 반드시 분리해 입력하세요.</p>
+          <div class="stack">
         <div class="row row-wrap">
           <label class="btn btn-ghost btn-sm" style="cursor:pointer">${icon('upload', 16)} 레퍼런스 이미지 선택<input type="file" id="refFile" accept="image/*" style="display:none" data-testid="ref-file"></label>
           <span class="hint">긴 변 1280px 이하 JPEG로 압축해 보관합니다.</span>
@@ -405,7 +468,7 @@ export function renderImage(root) {
               <label class="obs-label" for="refInf">${icon('spark', 15)} 추정 정보 — 해석·확인되지 않은 내용 (검증 필요)</label>
               <textarea class="input" id="refInf" rows="2" placeholder="예: 필름 카메라로 촬영한 듯한 — 실제 촬영 정보 미확인">${esc(ui.pending.inference)}</textarea>
             </div>
-            <div class="btn-row"><button type="button" class="btn btn-sm" data-act="register-ref" data-testid="ref-register">${icon('check', 16)} 레퍼런스 등록</button><button type="button" class="btn btn-ghost btn-sm" data-act="cancel-ref">취소</button></div>
+            <div class="btn-row"><button type="button" class="btn btn-soft btn-sm" data-act="register-ref" data-testid="ref-register">${icon('check', 16)} 레퍼런스 등록</button><button type="button" class="btn btn-ghost btn-sm" data-act="cancel-ref">취소</button></div>
           </div>
         </div>` : ''}
         ${d.references.length ? `<div class="stack-sm">${d.references.map((r, i) => `<div class="ref-card" data-ref="${r.id}">
@@ -416,15 +479,26 @@ export function renderImage(root) {
             <div class="inf-box"><div class="obs-label">${icon('spark', 14)} 추정 정보 (검증 필요)</div><div class="ref-text">${esc(r.inference || '(미입력)')}</div></div>
           </div>
         </div>`).join('')}</div>` : '<p class="hint">등록된 레퍼런스가 없습니다. 선택 사항입니다.</p>'}
-      </div>
+          </div>
+        </div>
+      </details>
     </section>
 
-    <section class="card">
-      <div class="card-head"><div><h2 class="card-title">${icon('alert', 19)} 오류 유형 기록</h2><p class="card-sub">이전 시도에서 자주 생긴 실패를 미리 표시해 두면 조합 프롬프트에 주의 목록으로 들어갑니다.</p></div></div>
-      <div class="chip-pick">
-        ${IMAGE_ERROR_TYPES.map((e) => `<button type="button" class="chip ${d.errorTypes.includes(e) ? 'is-active' : ''}" data-err="${esc(e)}" aria-pressed="${d.errorTypes.includes(e)}">${esc(e)}</button>`).join('')}
-      </div>
-      <div class="field mt-3"><label class="field-label" for="imgErrNote">오류 메모 <span class="opt">선택</span></label><input class="input" id="imgErrNote" type="text" value="${esc(d.errorNote)}" placeholder="예: 반복 생성 시 눈 색이 바뀜"></div>
+    <section class="card" data-testid="image-errors-card">
+      <details class="fold img-opt-fold" data-testid="img-fold-errors" data-img-fold="errors"${ui.open.folds.errors ? ' open' : ''}>
+        <summary class="fold-summary">
+          <span class="fold-main">${icon('alert', 19)} <span class="fold-title">오류 유형 기록</span> <span class="badge badge-neutral">${d.errorTypes.length}개 선택</span></span>
+          <span class="fold-meta">${d.errorTypes.length ? d.errorTypes.join(' · ') : '이전 시도에서 자주 생긴 실패를 미리 표시'}</span>
+          <span class="fold-chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="fold-body">
+          <p class="card-sub">이전 시도에서 자주 생긴 실패를 미리 표시해 두면 조합 프롬프트에 주의 목록으로 들어갑니다.</p>
+          <div class="chip-pick">
+            ${IMAGE_ERROR_TYPES.map((e) => `<button type="button" class="chip ${d.errorTypes.includes(e) ? 'is-active' : ''}" data-err="${esc(e)}" aria-pressed="${d.errorTypes.includes(e)}">${esc(e)}</button>`).join('')}
+          </div>
+          <div class="field"><label class="field-label" for="imgErrNote">오류 메모 <span class="opt">선택</span></label><input class="input" id="imgErrNote" type="text" value="${esc(d.errorNote)}" placeholder="예: 반복 생성 시 눈 색이 바뀜"></div>
+        </div>
+      </details>
     </section>
 
     <section class="card card-elev">
@@ -446,7 +520,7 @@ export function renderImage(root) {
     <div class="notice notice-top"><strong>이미지를 생성·분석·검증하지 않습니다</strong> — 이 화면은 프롬프트 설계를 구조화해 저장할 뿐입니다. AI 모델에 연결하지 않습니다.</div>
 
     <section class="card">
-      <div class="card-head"><div><h2 class="card-title">${icon('layers', 19)} 저장된 이미지 설계 <span class="badge badge-neutral">${projects.length}건</span></h2><p class="card-sub">프로젝트는 이 브라우저에만 저장됩니다. JSON 백업은 설정에서 할 수 있습니다.</p></div><button type="button" class="btn btn-sm" data-act="new" data-testid="image-new-top">${icon('plus', 16)} 새 설계</button></div>
+      <div class="card-head"><div><h2 class="card-title">${icon('layers', 19)} 저장된 이미지 설계 <span class="badge badge-neutral">${projects.length}건</span></h2><p class="card-sub">프로젝트는 이 브라우저에만 저장됩니다. JSON 백업은 설정에서 할 수 있습니다.</p></div><button type="button" class="btn btn-soft btn-sm" data-act="new" data-testid="image-new-top">${icon('plus', 16)} 새 설계</button></div>
       ${projectsHTML}
       <div class="btn-row mt-3" data-testid="image-export-row">
         <button type="button" class="btn btn-ghost btn-sm" data-act="image-export-json" data-testid="image-export-json">${icon('download', 15)} JSON 내보내기</button>
@@ -458,6 +532,17 @@ export function renderImage(root) {
   </div>`;
 
   const $ = (sel) => root.querySelector(sel);
+
+  // v2.5: 접이식 열림 상태 기억 — 단계 토글·입력 같은 화면 안 리렌더 뒤에도 유지
+  root.querySelectorAll('[data-img-group]').forEach((det) => {
+    det.addEventListener('toggle', () => { ui.open.groups[det.dataset.imgGroup] = det.open; });
+  });
+  root.querySelectorAll('[data-step-ex]').forEach((det) => {
+    det.addEventListener('toggle', () => { ui.open.examples[det.dataset.stepEx] = det.open; });
+  });
+  root.querySelectorAll('[data-img-fold]').forEach((det) => {
+    det.addEventListener('toggle', () => { ui.open.folds[det.dataset.imgFold] = det.open; });
+  });
 
   // 프로젝트 목록
   root.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { openProject(b.dataset.open); rerender(); }));
@@ -528,8 +613,22 @@ export function renderImage(root) {
   // v1.2: 재현·제어 파라미터 · 레퍼런스 시트 4칸 메모 (입력 즉시 초안에 반영)
   if (!ui.draft.params) ui.draft.params = emptyParams();
   if (!ui.draft.sheet) ui.draft.sheet = emptySheet();
-  root.querySelectorAll('[data-param]').forEach((el) => el.addEventListener('input', () => { ui.draft.params[el.dataset.param] = el.value; }));
-  root.querySelectorAll('[data-sheet]').forEach((el) => el.addEventListener('input', () => { ui.draft.sheet[el.dataset.sheet] = el.value; }));
+  root.querySelectorAll('[data-param]').forEach((el) => el.addEventListener('input', () => {
+    ui.draft.params[el.dataset.param] = el.value;
+    const cnt = root.querySelector('[data-param-count]');
+    if (cnt) {
+      const n = IMAGE_PARAM_FIELDS.filter((f) => String(ui.draft.params[f.key] || '').trim()).length;
+      cnt.textContent = `${n ? `${n}개 입력됨 · ` : ''}시드·모델·비율·해상도·참조`;
+    }
+  }));
+  root.querySelectorAll('[data-sheet]').forEach((el) => el.addEventListener('input', () => {
+    ui.draft.sheet[el.dataset.sheet] = el.value;
+    const cnt = root.querySelector('[data-sheet-count]');
+    if (cnt) {
+      const n = IMAGE_SHEET_FIELDS.filter((f) => String(ui.draft.sheet[f.key] || '').trim()).length;
+      cnt.textContent = `${n}/4 입력됨 · 인물·의상·배경·스타일`;
+    }
+  }));
 
   function applyPreset(pre, labelNote) {
     ui.draft.purposeId = pre.id;
@@ -592,6 +691,13 @@ export function renderImage(root) {
       const lbl = jb.querySelector('.jump-label');
       if (lbl) lbl.textContent = `비어 있는 첫 단계로${p.empty ? ` (${p.empty}개)` : ''}`;
     }
+    for (const g of IMAGE_STEP_GROUPS) {
+      const gm = root.querySelector(`[data-group-meta="${g.id}"]`);
+      if (gm) {
+        const gp = p.groups[g.id];
+        gm.textContent = gp.enabled ? `활성 ${gp.enabled} / ${gp.total} · 입력 ${gp.filled} / ${gp.enabled}` : `활성 없음 · 전체 ${gp.total}단계`;
+      }
+    }
     for (const st of IMAGE_STEPS) {
       const cell = ui.draft.steps[st.id];
       if (!cell || !cell.enabled) continue;
@@ -609,6 +715,12 @@ export function renderImage(root) {
     const p = stepProgress(ui.draft);
     if (!p.emptyIds.length) { toast('비어 있는 활성 단계가 없습니다.', 'info'); return; }
     const first = p.emptyIds[0];
+    // v2.5: 그 단계가 속한 묶음을 먼저 펼쳐야 입력칸이 보인다(사용자가 요약 줄 위치를 잃지 않게 스크롤은 그 단계로만)
+    const g = IMAGE_STEP_GROUPS.find((x) => x.ids.includes(first));
+    if (g) {
+      const det = root.querySelector(`[data-testid="img-group-${g.id}"]`);
+      if (det && !det.open) { det.open = true; ui.open.groups[g.id] = true; }
+    }
     const ta = root.querySelector(`[data-step-input="${first}"]`);
     if (ta) {
       ta.scrollIntoView({ block: 'center' });
