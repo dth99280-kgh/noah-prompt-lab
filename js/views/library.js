@@ -1,8 +1,8 @@
 // Prompt Library — 6.6 원본 150개 무손실 이식 + 필터/검색/즐겨찾기 + 스마트 입력 + 기본형/전문가형 생성 + 직접 편집 + 자동 검수 + 나만의 프롬프트
 import { LIBRARY66 } from '../data-library66.js';
 import { LIB_CATEGORIES, LIB_LEVELS, DEFAULT_QUESTIONS } from '../constants.js';
-import { getState, mutate, update } from '../store.js';
-import { icon, esc, toast, copyText, shareText, downloadText, safeFileName, uid, nowISO, fmtDateTime, openModal, confirmModal, debounce } from '../ui.js';
+import { getState, mutate, update, restoreDeletedItem } from '../store.js';
+import { icon, esc, toast, toastUndoDelete, copyText, shareText, downloadText, safeFileName, uid, nowISO, fmtDateTime, openModal, confirmModal, debounce } from '../ui.js';
 import { auditPrompt, renderAuditHTML } from '../audit.js';
 import { rerender } from '../router.js';
 
@@ -393,16 +393,28 @@ export function renderLibrary(root) {
     });
     $('[data-edit-own]')?.addEventListener('click', () => openCustomForm(idStr));
     $('[data-del-own]')?.addEventListener('click', async () => {
-      const ok = await confirmModal({ title: '나만의 프롬프트 삭제', message: `「${selItem.topic}」을(를) 삭제할까요? 원본 6.6 150개는 영향받지 않습니다.`, confirmLabel: '삭제', danger: true });
+      const ok = await confirmModal({ title: '나만의 프롬프트 삭제', message: `「${selItem.topic}」을(를) 삭제할까요? 원본 6.6 150개는 영향받지 않습니다.`, details: '삭제 직후 10초 동안 토스트의 「되돌리기」로 프롬프트·입력 초안·최근 본 기록까지 원래 자리에 복원할 수 있습니다.', detailsClass: 'notice-info', confirmLabel: '삭제', danger: true });
       if (!ok) return;
+      const st0 = getState();
+      const cp = st0.customPrompts.find((c) => c.id === idStr);
+      if (!cp) return;
+      const idx = st0.customPrompts.findIndex((c) => c.id === idStr);
+      const draft = st0.libraryDrafts[idStr] !== undefined ? JSON.parse(JSON.stringify(st0.libraryDrafts[idStr])) : null;
+      const recent = (st0.libraryRecent || []).find((r) => String(r.id) === idStr) || null;
       mutate('prompt', '나만의 프롬프트 삭제', selItem.topic, idStr, (st) => {
         st.customPrompts = st.customPrompts.filter((c) => c.id !== idStr);
         delete st.libraryDrafts[idStr];
         st.libraryRecent = (st.libraryRecent || []).filter((r) => String(r.id) !== idStr);
       });
       ui.selId = null; ui.edited = ''; ui.audit = null;
-      toast('나만의 프롬프트를 삭제했습니다.', 'success');
       rerender();
+      toastUndoDelete(`「${cp.topic}」 나만의 프롬프트를 삭제했습니다.`, () => {
+        const res = restoreDeletedItem('customPrompts', cp, idx, { draft, recent });
+        if (!res.ok) { toast(res.reason || '복원하지 못했습니다.', 'warn'); return; }
+        loadDetail(idStr);
+        rerender();
+        toast(`「${cp.topic}」을(를) 원래 자리에 되돌렸습니다.`, 'info');
+      });
     });
   }
 }

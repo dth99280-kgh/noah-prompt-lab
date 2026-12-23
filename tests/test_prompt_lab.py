@@ -1406,7 +1406,7 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
 def test_13_v12_studio_diff_and_image_params_sheet(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.7.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
 
     # ── 순수 함수: 빈 줄·줄 끝 공백만 다른 경우는 변경 없음, 블록/줄 diff 규칙 ──
     pure = page.evaluate("""async () => {
@@ -1688,7 +1688,7 @@ def test_13_v12_studio_diff_and_image_params_sheet(browser):
 def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.7.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
 
     # ── 순수 함수: 빈 템플릿(가짜 데이터 0) · 병합 규칙 · 검색 강조 ──
     pure = page.evaluate("""async () => {
@@ -2031,8 +2031,8 @@ def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
 def test_15_v14_history_preview_undo_and_research_tags_io(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.7.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.7.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.8.0"
     s.goto("research")
 
     # ── 자료 2건 등록 (기술 태그·판정 다르게) ──
@@ -2312,8 +2312,8 @@ def test_15_v14_history_preview_undo_and_research_tags_io(browser):
 def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.7.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.7.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.8.0"
 
     # ── 순수 함수: aggregateRuns · criterionExtremes · totalOf · shortcuts ──
     pure = page.evaluate("""async () => {
@@ -2700,8 +2700,8 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
 def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.7.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.7.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.8.0"
 
     # ── 순수 함수: resultMeta · stepProgress · ui 자동 높이 헬퍼 ──
     pure = page.evaluate("""async () => {
@@ -2902,8 +2902,8 @@ def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
 def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.7.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.7.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.8.0"
 
     # ── 순수: IMAGE_STEPS 17단계 모두 good/bad 한 줄 · ui 헬퍼 export · 조합 프롬프트에 안내문이 섞이지 않음 ──
     pure = page.evaluate("""async () => {
@@ -3018,6 +3018,294 @@ def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
             assert not fails, f"{w}-{theme} image v1.7 contrast {fails[:5]}"
             assert not bad, f"{w}-{theme} image v1.7 touch {bad[:5]}"
             m.close()
+
+
+@test
+def test_19_v18_delete_undo_and_experiment_criterion_stats(browser):
+    s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
+    page = s.page
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.8.0"
+    sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert "noah-prompt-lab-v1.8.0-r1" in sw_src
+
+    # ── 순수 함수: criterionRunStats · fmtStatText · aggregateRuns.sd · restoreDeletedItem · toastUndoDelete ──
+    pure = page.evaluate("""async () => {
+      const m = await import('./js/views/experiment.js');
+      const st = await import('./js/store.js');
+      const ui = await import('./js/ui.js');
+      const cs = m.criterionRunStats([
+        { totals: { A: 70, B: 80 }, scores: { A: { identity: 20, instruction: 15 }, B: {} } },
+        { totals: { A: 60, B: 80 }, scores: { A: { identity: 10, instruction: 15 }, B: { identity: 18 } } },
+      ]);
+      const agg = m.aggregateRuns([{ totals: { A: 70 } }, { totals: { A: 60 } }]);
+      const one = m.aggregateRuns([{ totals: { A: 70 } }]);
+      return {
+        id: cs.A.identity, ins: cs.A.instruction, none: cs.B.instruction, oneB: cs.B.identity,
+        fmt: [m.fmtStatText(cs.A.identity), m.fmtStatText(cs.B.identity), m.fmtStatText(cs.B.instruction)],
+        sd: agg.A.sd, sd1: one.A.sd, keys: Object.keys(st.DELETED_RESTORE).sort(),
+        restoreType: typeof st.restoreDeletedItem, undoToast: typeof ui.toastUndoDelete,
+      };
+    }""")
+    assert pure["id"]["n"] == 2 and abs(pure["id"]["mean"] - 15) < 1e-9 and abs(pure["id"]["sd"] - math.sqrt(50)) < 1e-9, pure
+    assert pure["ins"]["n"] == 2 and pure["ins"]["sd"] == 0, pure
+    assert pure["none"]["n"] == 0 and pure["none"]["mean"] is None and pure["none"]["sd"] is None, pure
+    assert pure["oneB"]["n"] == 1 and pure["oneB"]["sd"] is None, pure
+    assert pure["fmt"] == ["15.0 (SD 7.1 · n=2)", "18.0 (1회)", "—"], pure["fmt"]
+    assert all("±" not in x for x in pure["fmt"])
+    assert abs(pure["sd"] - math.sqrt(50)) < 1e-9 and pure["sd1"] is None
+    assert pure["keys"] == sorted(["codes", "research", "customPrompts", "experiments", "promptVersions", "imageProjects"]), pure["keys"]
+    assert pure["restoreType"] == "function" and pure["undoToast"] == "function"
+
+    # ── ① 비밀코드: 취소(기존 모달 유지) → 삭제 → 되돌리기 → 원래 자리 복원 ──
+    s.goto("codes")
+    page.click('[data-testid="code-add-toggle"]')
+    page.fill("#cfCode", "UNDO-01")
+    page.fill("#cfName", "되돌리기 점검 코드")
+    page.click('[data-testid="code-save"]')
+    page.wait_for_timeout(250)
+    assert len(s.state()["codes"]) == 1
+    code_card(page, "UNDO-01").locator("[data-del]").click()
+    page.wait_for_selector('.modal [data-act="cancel"]')
+    assert "되돌리기" in page.locator(".modal").inner_text()
+    page.click('.modal [data-act="cancel"]')
+    page.wait_for_timeout(150)
+    assert len(s.state()["codes"]) == 1
+    assert page.locator('[data-testid="toast-undo-delete"]').count() == 0
+    code_card(page, "UNDO-01").locator("[data-del]").click()
+    click_confirm(page)
+    page.wait_for_timeout(200)
+    assert s.state()["codes"] == []
+    undo_btn = page.locator('[data-testid="toast-undo-delete"]')
+    undo_btn.wait_for(timeout=3000)
+    toast_txt = page.locator("#toast-root").inner_text()
+    assert "UNDO-01" in toast_txt and "되돌리기" in toast_txt, toast_txt
+    assert "toast-has-action" in page.locator("#toast-root .toast").last.get_attribute("class")
+    assert s.state()["history"][0]["action"] == "비밀코드 삭제"
+    # 토스트 지속 시간: 10초 (버튼이 사라지기 전 9초 시점에도 남아 있음)
+    page.wait_for_timeout(900)
+    assert page.locator('[data-testid="toast-undo-delete"]').count() == 1
+    undo_btn.click()
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert [c["code"] for c in st["codes"]] == ["UNDO-01"], st["codes"]
+    assert st["codes"][0]["name"] == "되돌리기 점검 코드"
+    assert st["history"][0]["action"] == "비밀코드 삭제 되돌리기"
+    assert "되돌렸습니다" in page.locator("#toast-root").inner_text()
+    assert code_card(page, "UNDO-01").count() == 1
+
+    # ── ② 리서치 자료: 삭제 → 되돌리기 (메모 그대로) ──
+    s.goto("research")
+    page.click('[data-testid="research-new"]')
+    page.fill("#rsTitle", "되돌리기 점검 자료")
+    page.fill("#rsMemo", "초안 메모 유지 확인")
+    page.click('[data-testid="research-save"]')
+    page.wait_for_timeout(250)
+    assert len(s.state()["research"]) == 1
+    page.locator(".code-card", has_text="되돌리기 점검 자료").locator("[data-del]").click()
+    click_confirm(page)
+    page.wait_for_timeout(200)
+    assert s.state()["research"] == []
+    page.locator('[data-testid="toast-undo-delete"]').click()
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["research"]) == 1 and st["research"][0]["title"] == "되돌리기 점검 자료"
+    assert st["research"][0]["memo"] == "초안 메모 유지 확인"
+    assert st["history"][0]["action"] == "리서치 자료 삭제 되돌리기"
+
+    # ── ③ 나만의 프롬프트: 초안(libraryDrafts)·최근 본(libraryRecent)까지 복원 ──
+    s.goto("library")
+    page.click('[data-testid="lib-add-own"]')
+    page.wait_for_selector("#cmSave")
+    page.fill("#cmTopic", "되돌리기 점검 프롬프트")
+    page.fill("#cmTask", "1. 내용을 정리한다.")
+    page.click('[data-testid="custom-save"]')
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["customPrompts"]) == 1
+    cid = st["customPrompts"][0]["id"]
+    # 목록 카드 클릭 → 최근 본 기록 + 상세 열기
+    page.locator(f'[data-select="{cid}"]').click()
+    page.wait_for_selector('[data-testid="lib-detail"]')
+    page.locator('[data-testid="lib-detail"] [data-q]').first.fill("목표 메모")
+    page.wait_for_timeout(500)  # 디바운스 초안 저장
+    st = s.state()
+    assert cid in st["libraryDrafts"] and st["libraryDrafts"][cid]["answers"][0] == "목표 메모"
+    assert any(str(r["id"]) == cid for r in st["libraryRecent"])
+    page.locator("[data-del-own]").click()
+    click_confirm(page)
+    page.wait_for_timeout(250)
+    st = s.state()
+    assert st["customPrompts"] == [] and cid not in st["libraryDrafts"]
+    assert not any(str(r["id"]) == cid for r in st["libraryRecent"])
+    page.locator('[data-testid="toast-undo-delete"]').click()
+    page.wait_for_timeout(400)
+    st = s.state()
+    assert len(st["customPrompts"]) == 1 and st["customPrompts"][0]["id"] == cid
+    assert st["customPrompts"][0]["topic"] == "되돌리기 점검 프롬프트"
+    assert st["libraryDrafts"][cid]["answers"][0] == "목표 메모"
+    assert any(str(r["id"]) == cid for r in st["libraryRecent"])
+    assert "되돌리기 점검 프롬프트" in page.locator('[data-testid="lib-detail"]').inner_text()
+    assert page.input_value('[data-testid="lib-detail"] [data-q]') == "목표 메모"
+
+    # ── ④ 스튜디오 프롬프트 버전: 삭제 → 되돌리기 ──
+    s.goto("studio")
+    page.fill("#studioRequest", "되돌리기 점검 요청 — 인물 화보 프롬프트")
+    page.click('[data-testid="studio-assemble"]')
+    page.wait_for_selector("#studioResult")
+    page.wait_for_timeout(300)
+    page.click('[data-testid="studio-save"]')
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["promptVersions"]) == 1
+    ver_id = st["promptVersions"][0]["id"]
+    page.locator('[aria-label="버전 삭제"]').first.click()
+    click_confirm(page)
+    page.wait_for_timeout(200)
+    assert s.state()["promptVersions"] == []
+    page.locator('[data-testid="toast-undo-delete"]').click()
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["promptVersions"]) == 1 and st["promptVersions"][0]["id"] == ver_id
+    assert st["promptVersions"][0]["content"].strip() != ""
+    assert st["history"][0]["action"] == "스튜디오 버전 삭제 되돌리기"
+
+    # ── ⑤ 실험: 항목별 반복 통계(평균·표본 SD·n) + 삭제 → 되돌리기 ──
+    s.goto("experiment")
+    page.click('[data-testid="exp-new"]')
+    page.wait_for_selector('[data-testid="exp-editor"]')
+    assert page.locator('[data-testid="exp-crit-stats-empty"]').is_visible()
+    page.fill("#expTitle", "v1.18 통계·되돌리기 점검 실험")
+    A = [20, 15, 10, 10, 6, 6, 3]
+    for i, v in enumerate(A):
+        page.locator('[data-variant="A"] [data-score]').nth(i).fill(str(v))
+    page.fill("#runLabel", "1회차 · 시드 1")
+    page.click('[data-testid="exp-add-run"]')
+    page.wait_for_timeout(250)
+    # 1회: SD 없이 '1회' 표시, 합계 SD 열은 '—'
+    one_txt = page.locator('[data-crit-stat="A:identity"]').inner_text()
+    assert "20.0" in one_txt and "1회" in one_txt, one_txt
+    assert page.locator('[data-run-sd="A"]').inner_text() == "—"
+    # 2회차: A 인물 정체성 20 → 10 (합계 60)
+    page.locator('[data-variant="A"] [data-score]').nth(0).fill("10")
+    page.fill("#runLabel", "2회차 · 시드 2")
+    page.click('[data-testid="exp-add-run"]')
+    page.wait_for_timeout(250)
+    two_txt = page.locator('[data-crit-stat="A:identity"]').inner_text()
+    assert "15.0" in two_txt and "SD 7.1" in two_txt and "n=2" in two_txt, two_txt
+    assert page.locator('[data-run-sd="A"]').inner_text() == "7.07"
+    assert page.locator('[data-run-sd="B"]').inner_text() == "0.00"
+    assert page.locator('[data-crit-stat="B:identity"]').inner_text() == "—"
+    stat_txt = page.locator('[data-testid="exp-criterion-stats"]').inner_text()
+    assert "±" not in stat_txt and "신뢰구간" in stat_txt
+    assert "표본 표준편차(n−1)" in page.locator('[data-testid="exp-runs-card"]').inner_text()
+    page.click('[data-testid="exp-save"]')
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["experiments"]) == 1 and len(st["experiments"][0]["runs"]) == 2
+    exp_id = st["experiments"][0]["id"]
+
+    # Markdown 내보내기에 항목별 통계 절 포함
+    page.locator(".list-item", has_text="v1.18 통계·되돌리기 점검 실험").locator("[data-open]").click()
+    page.wait_for_selector('[data-testid="exp-editor"]')
+    with page.expect_download(timeout=8000) as dl_info:
+        page.click('[data-testid="exp-export"]')
+    md = pathlib.Path(dl_info.value.path()).read_text(encoding="utf-8")
+    for key in ["### 항목별 반복 통계 — 평균 (SD · n)", "| 인물 정체성 (25) | 15.0 (SD 7.1 · n=2) |", "표본 SD", "표준오차(SE)"]:
+        assert key in md, f"Markdown 누락 {key}: {md[:600]}"
+    page.locator("[data-act='close']").first.click()
+    page.wait_for_timeout(150)
+
+    # 목록에서 실험 삭제 → 되돌리기 → 반복 실행까지 보존
+    page.locator(".list-item", has_text="v1.18 통계·되돌리기 점검 실험").locator("[data-del]").click()
+    click_confirm(page)
+    page.wait_for_timeout(200)
+    assert s.state()["experiments"] == []
+    page.locator('[data-testid="toast-undo-delete"]').click()
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["experiments"]) == 1 and st["experiments"][0]["id"] == exp_id
+    assert len(st["experiments"][0]["runs"]) == 2
+    assert st["experiments"][0]["runs"][0]["scores"]["A"]["identity"] in (10, 20)
+    assert st["history"][0]["action"] == "실험 삭제 되돌리기"
+
+    # ── ⑥ 이미지 설계: 삭제 → 되돌리기 ──
+    s.goto("image")
+    if page.locator('[data-testid="image-new"]').count():
+        page.click('[data-testid="image-new"]')
+    page.wait_for_selector("#imgTitle")
+    page.fill("#imgTitle", "되돌리기 점검 이미지 설계")
+    page.fill("#imgRequest", "창가 자연광 카페 인물 화보")
+    page.click('[data-act="analyze"]')
+    page.wait_for_timeout(300)
+    page.click('[data-testid="image-save"]')
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["imageProjects"]) == 1
+    img_id = st["imageProjects"][0]["id"]
+    page.locator('[data-delproj]').first.click()
+    click_confirm(page)
+    page.wait_for_timeout(250)
+    assert s.state()["imageProjects"] == []
+    page.locator('[data-testid="toast-undo-delete"]').click()
+    page.wait_for_timeout(400)
+    st = s.state()
+    assert len(st["imageProjects"]) == 1 and st["imageProjects"][0]["id"] == img_id
+    assert st["imageProjects"][0]["title"] == "되돌리기 점검 이미지 설계"
+    assert len(st["imageProjects"][0].get("tags", [])) >= 1
+    assert st["history"][0]["action"] == "이미지 설계 삭제 되돌리기"
+
+    # ── History: 되돌리기 기록도 남고, 기존 스냅숏 복원 정책은 그대로 ──
+    s.goto("history")
+    assert "비밀코드 삭제 되돌리기" in page.locator('[data-testid="history-list"]').inner_text()
+    assert "이미지 설계 삭제 되돌리기" in page.locator('[data-testid="history-list"]').inner_text()
+    desktop_state = s.state()
+    s.close()
+
+    # ── 모바일 390(라이트/다크) · 320(라이트): 통계 표·되돌리기 토스트 넘침 0 · 대비 · 터치 44px ──
+
+    for (w, h, theme) in [(390, 844, "light"), (390, 844, "dark"), (320, 568, "light")]:
+        m = Session(browser, viewport={"width": w, "height": h})
+        mp = m.page
+        # 위 데스크톱 흐름의 상태를 심는다(실험 1건·반복 실행 2회 포함)
+        mp.evaluate("""(st) => { localStorage.setItem('noah_prompt_lab_v1', JSON.stringify(st)); }""", desktop_state)
+        mp.reload(wait_until="load")
+        mp.wait_for_selector('#main .view', timeout=15000)
+        m.goto("settings")
+        mp.click(f'[data-testid="theme-{theme}"]')
+        mp.wait_for_timeout(150)
+        m.goto("experiment")
+        mp.locator(".list-item", has_text="v1.18 통계·되돌리기 점검 실험").locator("[data-open]").click()
+        mp.wait_for_selector('[data-testid="exp-criterion-stats"]')
+        mp.wait_for_timeout(250)
+        mp.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"exp-criterion-stats\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 90); }")
+        mp.wait_for_timeout(200)
+        ov = mp.evaluate(OVERFLOW_JS); fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
+        assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], f"{w}-{theme} exp v1.18 overflow {ov}"
+        assert not fails, f"{w}-{theme} exp v1.18 contrast {fails[:5]}"
+        assert not bad, f"{w}-{theme} exp v1.18 touch {bad[:5]}"
+        stat_vis = mp.evaluate("""() => { const t = document.querySelector('[data-testid="exp-criterion-stats"]'); const r = t.getBoundingClientRect(); const wrap = t.querySelector('.table-wrap'); return { text: t.innerText.includes('SD 7.1') && t.innerText.includes('n=2'), tableScroll: wrap.scrollWidth - wrap.clientWidth, pageOverflow: document.documentElement.scrollWidth - window.innerWidth }; }""")
+        assert stat_vis["text"] and stat_vis["tableScroll"] <= 1 and stat_vis["pageOverflow"] <= 1, (w, theme, stat_vis)
+        # 목록으로 닫고 실험 삭제 → 되돌리기 토스트가 하단 내비게이션 위에 뜨고 화면 밖으로 넘치지 않는다
+        mp.locator("[data-act='close']").first.click()
+        mp.wait_for_timeout(150)
+        mp.locator(".list-item", has_text="v1.18 통계·되돌리기 점검 실험").locator("[data-del]").click()
+        click_confirm(mp)
+        mp.wait_for_selector('[data-testid="toast-undo-delete"]')
+        mp.wait_for_timeout(250)
+        geo = mp.evaluate("""() => { const root = document.getElementById('toast-root'); const t = root.querySelector('.toast:last-child'); const btn = t.querySelector('[data-testid="toast-undo-delete"]'); const nav = document.querySelector('.bottomnav').getBoundingClientRect(); const tr = t.getBoundingClientRect(); const br = btn.getBoundingClientRect(); return { toastLeft: Math.round(tr.left), toastRight: Math.round(tr.right), toastBottom: Math.round(tr.bottom), toastScroll: t.scrollWidth - t.clientWidth, btnH: Math.round(br.height), btnW: Math.round(br.width), navTop: Math.round(nav.top), innerW: window.innerWidth, innerH: window.innerHeight, label: btn.textContent, role: t.getAttribute('role') }; }""")
+        assert geo["label"] == "되돌리기" and geo["role"] == "status", (w, theme, geo)
+        assert geo["toastLeft"] >= 0 and geo["toastRight"] <= geo["innerW"], (w, theme, geo)
+        assert geo["toastScroll"] <= 1, (w, theme, geo)
+        assert geo["toastBottom"] <= geo["navTop"] + 1, (w, theme, geo)
+        assert geo["btnH"] >= 44 and geo["btnW"] >= 44, (w, theme, geo)
+        # Undo 클릭 → 복원 + 다시 목록에 생김
+        mp.locator('[data-testid="toast-undo-delete"]').click()
+        mp.wait_for_timeout(350)
+        assert len(m.state()["experiments"]) == 1, (w, theme)
+        assert "v1.18 통계·되돌리기 점검 실험" in mp.locator('[data-testid="exp-list"]').inner_text()
+        m.close()
+
 
 
 # ════════════════ 실행기 ════════════════

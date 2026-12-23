@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.7 — 공통 UI 헬퍼
+// NOAH AI PROMPT LAB v1.8 — 공통 UI 헬퍼
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -207,6 +207,11 @@ export function toast(message, kind = 'info', ms = 2800, action = null) {
   requestAnimationFrame(() => toastLift(root));
   timer = setTimeout(dismiss, ms);
   return { el, dismiss };
+}
+
+// v1.8: 삭제 직후 「되돌리기」 토스트 — 10초 유지, 버튼 하나, 포커스를 뺏지 않음.
+export function toastUndoDelete(message, onUndo, { ms = 10000, label = '되돌리기', testid = 'toast-undo-delete' } = {}) {
+  return toast(message, 'success', ms, { label, testid, onClick: onUndo });
 }
 
 /* ───────────── 모달 ───────────── */

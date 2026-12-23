@@ -1,7 +1,7 @@
 // Prompt Studio — 자연어 요청 → 목적·유형 분석 → 코드 추천 → 기본형/전문가형 조립 → 규칙 검수 → 저장·버전 → 버전 비교(diff)
 import { STUDIO_TYPES, VERIFICATION_LEVELS } from '../constants.js';
-import { getState, mutate, update } from '../store.js';
-import { icon, esc, toast, copyText, uid, nowISO, fmtDateTime, initAutoGrow } from '../ui.js';
+import { getState, mutate, update, restoreDeletedItem } from '../store.js';
+import { icon, esc, toast, toastUndoDelete, copyText, uid, nowISO, fmtDateTime, initAutoGrow } from '../ui.js';
 import { auditPrompt, renderAuditHTML } from '../audit.js';
 import { confirmModal } from '../ui.js';
 import { rerender } from '../router.js';
@@ -537,10 +537,16 @@ export function renderStudio(root) {
     const v = getState().promptVersions.find((x) => x.id === b.dataset.del);
     if (!v) return;
     // eslint-disable-next-line no-unused-vars
-    const ok = await confirmModal({ title: '버전 삭제', message: `「${v.title}」 v${v.versionNo}을(를) 삭제할까요?`, confirmLabel: '삭제', danger: true });
+    const ok = await confirmModal({ title: '버전 삭제', message: `「${v.title}」 v${v.versionNo}을(를) 삭제할까요?`, details: '삭제 직후 10초 동안 토스트의 「되돌리기」로 원래 자리에 복원할 수 있습니다.', detailsClass: 'notice-info', confirmLabel: '삭제', danger: true });
     if (!ok) return;
+    const idx = getState().promptVersions.findIndex((x) => x.id === v.id);
     mutate('prompt', '스튜디오 버전 삭제', v.title, `v${v.versionNo} 삭제`, (state) => { state.promptVersions = state.promptVersions.filter((x) => x.id !== v.id); });
-    toast('버전을 삭제했습니다.', 'success');
     rerender();
+    toastUndoDelete(`「${v.title}」 v${v.versionNo}을(를) 삭제했습니다.`, () => {
+      const res = restoreDeletedItem('promptVersions', v, idx);
+      if (!res.ok) { toast(res.reason || '복원하지 못했습니다.', 'warn'); return; }
+      rerender();
+      toast(`「${v.title}」 v${v.versionNo}을(를) 원래 자리에 되돌렸습니다.`, 'info');
+    });
   }));
 }

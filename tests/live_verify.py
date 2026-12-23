@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""NOAH AI PROMPT LAB v1.7 — GitHub Pages 라이브 검증 + 대표 스크린샷
+"""NOAH AI PROMPT LAB v1.8 — GitHub Pages 라이브 검증 + 대표 스크린샷
 사용:
   LD_LIBRARY_PATH=... python3 tests/live_verify.py [--url https://dth99280-kgh.github.io/noah-prompt-lab/]
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
 검사 항목:
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
-  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 1.7.0
-  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (v1.7 고정 막대·요약 위로 올라간 토스트 · Image 단계별 좋은 예/나쁜 예 포함)
-  4) 대표 스크린샷 4장 저장 (noah-prompt-lab-v17-live-desktop-studio.png · desktop-image-steps.png · studio-390.png · image-steps-390.png)
+  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 1.8.0
+  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (v1.8 Experiment 항목별 반복 통계 평균(SD·n) · 삭제 되돌리기 토스트)
+  4) 대표 스크린샷 4장 저장 (noah-prompt-lab-v18-live-desktop-exp-stats.png · desktop-undo-toast.png · mobile390-exp-stats.png · mobile390-undo-toast.png)
 """
 import argparse
 import hashlib
@@ -38,7 +38,7 @@ C_SCORES = [24, 18, 13, 13, 8, 9, 4]   # 89
 
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/1.7", "Cache-Control": "no-cache"})
+    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/1.8", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.status, dict(r.headers), r.read()
 
@@ -194,8 +194,8 @@ def main():
             report["errors"].append(f"라이브러리 150개 아님: {lib_len}")
         ver = page.evaluate("() => window.NOAH_LAB && window.NOAH_LAB.version")
         report["version"] = ver
-        if ver != "1.7.0":
-            report["errors"].append(f"앱 버전이 1.7.0이 아님: {ver}")
+        if ver != "1.8.0":
+            report["errors"].append(f"앱 버전이 1.8.0이 아님: {ver}")
         routes = ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]
         for r in routes:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
@@ -218,8 +218,8 @@ def main():
             report["sw"] = sw
             if not sw.get("active") or not sw.get("cached"):
                 report["errors"].append(f"Service Worker 캐시 확인 실패: {sw}")
-            if not any("v1.7.0" in k for k in sw.get("caches", [])):
-                report["errors"].append(f"SW 캐시 이름이 v1.7.0이 아님: {sw.get('caches')}")
+            if not any("v1.8.0" in k for k in sw.get("caches", [])):
+                report["errors"].append(f"SW 캐시 이름이 v1.8.0이 아님: {sw.get('caches')}")
         except Exception as e:
             report["sw"] = {"error": str(e)}
             report["errors"].append(f"Service Worker 확인 실패: {e}")
@@ -250,8 +250,35 @@ def main():
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-runs-card\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'instant' }); }")
         page.wait_for_timeout(400)
         check_a11y(page, report, "experiment-runs", 1280)
+        # v1.8: 항목별 반복 통계(평균 (SD · n)) 확인 + 대표 스크린샷 1
+        exp_stats = page.evaluate("""() => { const el = document.querySelector('[data-testid="exp-criterion-stats"]'); const t = el ? el.innerText : ''; const cell = document.querySelector('[data-crit-stat="A:identity"]'); return { present: !!el, cell: cell ? cell.innerText : '', hasPlusMinus: t.includes('±'), sub: t.includes('표본 표준편차(n−1)') }; }""")
+        report["exp_stats_v18"] = exp_stats
+        if not (exp_stats["present"] and "SD" in exp_stats["cell"] and "n=2" in exp_stats["cell"] and not exp_stats["hasPlusMinus"] and exp_stats["sub"]):
+            report["errors"].append(f"Experiment v1.8 항목별 반복 통계 이상: {exp_stats}")
+        page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-criterion-stats\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80, behavior: 'instant' }); }")
+        page.wait_for_timeout(300)
+        check_a11y(page, report, "experiment-stats", 1280)
+        shot = shots / "noah-prompt-lab-v18-live-desktop-exp-stats.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.locator("[data-act='close']").first.click()
         page.wait_for_timeout(200)
+        # v1.8: 실험 삭제 → 「되돌리기」 토스트 → 대표 스크린샷 2 → 되돌리기로 원복
+        exp_before = len(page.evaluate("() => window.NOAH_LAB.getState().experiments"))
+        page.locator(".list-item", has_text="보조").locator("[data-del]").first.click()
+        page.wait_for_selector('.modal [data-act="ok"]', timeout=5000)
+        page.click('.modal [data-act="ok"]')
+        page.wait_for_selector('[data-testid="toast-undo-delete"]', timeout=5000)
+        page.wait_for_timeout(250)
+        undo_geo = page.evaluate("""() => { const t = document.querySelector('#toast-root .toast:last-child'); const btn = t.querySelector('[data-testid="toast-undo-delete"]'); const r = t.getBoundingClientRect(); const br = btn.getBoundingClientRect(); return { label: btn.textContent, msg: t.querySelector('.toast-msg').textContent, h: Math.round(br.height), w: Math.round(br.width), left: Math.round(r.left), right: Math.round(r.right), bw: window.innerWidth, scroll: t.scrollWidth - t.clientWidth, after: window.NOAH_LAB.getState().experiments.length }; }""")
+        report["undo_v18_desktop"] = undo_geo
+        if not (undo_geo["label"] == "되돌리기" and undo_geo["after"] == exp_before - 1 and undo_geo["h"] >= 44 and undo_geo["left"] >= 0 and undo_geo["right"] <= undo_geo["bw"] and undo_geo["scroll"] <= 1):
+            report["errors"].append(f"삭제 되돌리기 토스트 이상(desktop): {undo_geo}")
+        shot = shots / "noah-prompt-lab-v18-live-desktop-undo-toast.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.click('[data-testid="toast-undo-delete"]')
+        page.wait_for_timeout(350)
+        if len(page.evaluate("() => window.NOAH_LAB.getState().experiments")) != exp_before:
+            report["errors"].append("되돌리기 후 실험 복원 실패(desktop)")
 
         # 도움말 모달 (상단 버튼) + 스크린샷 2 + 단축키 검증
         page.evaluate("location.hash='#/dashboard'")
@@ -305,8 +332,6 @@ def main():
         page.evaluate("() => { const el = document.getElementById('studioResult'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'instant' }); }")
         page.wait_for_timeout(250)
         check_a11y(page, report, "studio-v16", 1280)
-        shot = shots / "noah-prompt-lab-v17-live-desktop-studio.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.wait_for_timeout(1750)
 
         setup_image_page(page)
@@ -319,8 +344,6 @@ def main():
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"img-step-progress\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'instant' }); }")
         page.wait_for_timeout(300)
         check_a11y(page, report, "image-v16", 1280)
-        shot = shots / "noah-prompt-lab-v17-live-desktop-image-steps.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         if errs:
             report["errors"].extend([f"desktop {e}" for e in errs])
         ctx.close()
@@ -343,8 +366,31 @@ def main():
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-runs-card\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'instant' }); }")
         page.wait_for_timeout(400)
         check_a11y(page, report, "experiment-runs", 390, check_overflow=True)
+        # v1.8 (390): 항목별 반복 통계 스크린샷 3
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"exp-criterion-stats\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 90); }")
+        page.wait_for_timeout(300)
+        check_a11y(page, report, "experiment-stats", 390, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v18-live-mobile390-exp-stats.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.locator("[data-act='close']").first.click()
         page.wait_for_timeout(200)
+        # v1.8 (390): 실험 삭제 → 되돌리기 토스트(하단 내비 위 · 넘침 0 · 44px) 스크린샷 4 → 되돌리기
+        mp_before = len(page.evaluate("() => window.NOAH_LAB.getState().experiments"))
+        page.locator(".list-item", has_text="보조").locator("[data-del]").first.click()
+        page.wait_for_selector('.modal [data-act="ok"]', timeout=5000)
+        page.click('.modal [data-act="ok"]')
+        page.wait_for_selector('[data-testid="toast-undo-delete"]', timeout=5000)
+        page.wait_for_timeout(250)
+        undo390 = page.evaluate("""() => { const t = document.querySelector('#toast-root .toast:last-child'); const btn = t.querySelector('[data-testid="toast-undo-delete"]'); const r = t.getBoundingClientRect(); const br = btn.getBoundingClientRect(); const nav = document.querySelector('.bottomnav').getBoundingClientRect(); return { label: btn.textContent, h: Math.round(br.height), w: Math.round(br.width), left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom), navTop: Math.round(nav.top), scroll: t.scrollWidth - t.clientWidth, after: window.NOAH_LAB.getState().experiments.length, iw: window.innerWidth }; }""")
+        report["undo_v18_390"] = undo390
+        if not (undo390["label"] == "되돌리기" and undo390["after"] == mp_before - 1 and undo390["h"] >= 44 and undo390["w"] >= 44 and undo390["left"] >= 0 and undo390["right"] <= undo390["iw"] and undo390["bottom"] <= undo390["navTop"] + 1 and undo390["scroll"] <= 1):
+            report["errors"].append(f"삭제 되돌리기 토스트 이상(390): {undo390}")
+        shot = shots / "noah-prompt-lab-v18-live-mobile390-undo-toast.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.click('[data-testid="toast-undo-delete"]')
+        page.wait_for_timeout(350)
+        if len(page.evaluate("() => window.NOAH_LAB.getState().experiments")) != mp_before:
+            report["errors"].append("되돌리기 후 실험 복원 실패(390)")
         # 도움말 모달 (390)
         page.evaluate("location.hash='#/dashboard'")
         page.wait_for_selector('#main [data-view="dashboard"]')
@@ -382,8 +428,6 @@ def main():
         if not (v17["lift"] > 0 and v17["metaPos"] == "sticky" and v17["toastTop"] >= 0 and v17["toastBottom"] <= v17["metaTop"] - 4 and v17["metaBottom"] <= v17["barTop"] + 1 and v17["barBottom"] <= v17["vh"] - 60):
             report["errors"].append(f"390 Studio v1.7 토스트·요약·막대 배치 이상: {v17}")
         check_a11y(page, report, "studio-v16", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v17-live-studio-390.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.wait_for_timeout(1750)
 
         setup_image_page(page)
@@ -393,8 +437,6 @@ def main():
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"img-step-progress\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: 'instant' }); }")
         page.wait_for_timeout(300)
         check_a11y(page, report, "image-v16", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v17-live-image-steps-390.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # 나머지 메뉴 넘침 점검 (390)
         for r in ["dashboard", "studio", "codes", "library", "image", "experiment", "history", "settings"]:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
@@ -417,6 +459,8 @@ def main():
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-runs-card\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'instant' }); }")
         page.wait_for_timeout(300)
         check_a11y(page, report, "experiment-runs", 320, check_overflow=True)
+        if page.locator('[data-testid="exp-criterion-stats"]').count() != 1 or "SD" not in page.locator('[data-crit-stat="A:identity"]').inner_text():
+            report["errors"].append("320 Experiment v1.8 항목별 반복 통계 없음")
         page.locator("[data-act='close']").first.click(); page.wait_for_timeout(150)
         page.evaluate("location.hash='#/dashboard'")
         page.wait_for_selector('#main [data-view="dashboard"]'); page.wait_for_timeout(200)

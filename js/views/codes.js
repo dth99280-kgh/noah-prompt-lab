@@ -1,7 +1,7 @@
 // Secret Code Lab — 원본 607건 미확보 빈 상태 · 수동 CRUD · JSON/CSV 가져오기 미리보기 · 빈 템플릿 · 충돌 후보 비교·해소 · 결과 요약 · 4단계 검증 등급 · 사용 이력 · 코드 상세
 import { VERIFICATION_LEVELS, CODE_CATEGORIES } from '../constants.js';
-import { getState, mutate } from '../store.js';
-import { icon, esc, toast, uid, nowISO, fmtDateTime, confirmModal, openModal, downloadFile } from '../ui.js';
+import { getState, mutate, restoreDeletedItem } from '../store.js';
+import { icon, esc, toast, toastUndoDelete, uid, nowISO, fmtDateTime, confirmModal, openModal, downloadFile } from '../ui.js';
 import { rerender } from '../router.js';
 
 const ui = {
@@ -450,7 +450,7 @@ export function renderCodes(root) {
           <div class="code-meta"><span>출처: ${esc(c.source || '미기록')}</span><span>·</span><span>사용 ${c.usageCount || 0}회</span><span>·</span><span>최근 사용: ${c.lastUsedAt ? esc(fmtDateTime(c.lastUsedAt)) : '없음'}</span>${(c.tags || []).length ? `<span>·</span><span>태그: ${esc(c.tags.join(', '))}</span>` : ''}</div>
           ${logs.length ? `<details><summary class="hint" style="cursor:pointer;min-height:32px">사용 이력 ${logs.length}건</summary><ul class="stack-sm mt-2">${logs.slice(0, 5).map((l) => `<li class="hint">${esc(fmtDateTime(l.at))} — ${esc(l.note || '')}</li>`).join('')}</ul></details>` : ''}
         </article>`;
-      }).join('') : (s.codes.length ? `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 코드가 없습니다</div><div class="empty-desc">검색어나 필터를 넓혀 보세요.</div></div>` : '')}
+      }).join('') : (s.codes.length ? `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 코드가 없습니다</div><div class="empty-desc">검색어를 지우거나 분류·검증 등급 필터를 ‘전체’로 바꿔 보세요.</div></div>` : '')}
     </section>
   </div>`;
 
@@ -502,11 +502,17 @@ export function renderCodes(root) {
   root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
     const c = getState().codes.find((x) => x.id === b.dataset.del);
     if (!c) return;
-    const ok = await confirmModal({ title: '비밀코드 삭제', message: `코드 ${c.code} (${c.name})을(를) 삭제할까요?`, confirmLabel: '삭제', danger: true });
+    const ok = await confirmModal({ title: '비밀코드 삭제', message: `코드 ${c.code} (${c.name})을(를) 삭제할까요?`, details: '삭제 직후 10초 동안 토스트의 「되돌리기」로 원래 자리에 복원할 수 있습니다.', detailsClass: 'notice-info', confirmLabel: '삭제', danger: true });
     if (!ok) return;
+    const idx = getState().codes.findIndex((x) => x.id === c.id);
     mutate('code', '비밀코드 삭제', c.code, c.name, (state) => { state.codes = state.codes.filter((x) => x.id !== c.id); });
-    toast('코드를 삭제했습니다.', 'success');
     rerender();
+    toastUndoDelete(`코드 ${c.code}을(를) 삭제했습니다.`, () => {
+      const res = restoreDeletedItem('codes', c, idx);
+      if (!res.ok) { toast(res.reason || '복원하지 못했습니다.', 'warn'); return; }
+      rerender();
+      toast(`코드 ${c.code}을(를) 원래 자리에 되돌렸습니다.`, 'info');
+    });
   }));
 
   root.querySelectorAll('[data-impfmt]').forEach((b) => b.addEventListener('click', () => { ui.importFormat = b.dataset.impfmt; ui.importPreview = null; ui.importError = ''; rerender(); }));

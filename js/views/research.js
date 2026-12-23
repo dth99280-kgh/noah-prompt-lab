@@ -1,7 +1,7 @@
 // NOAH AI PROMPT LAB v1.4 — Research Center — 외부 자료 등록·수정·삭제 · 기술 태그 필터 · 항목 상세 · 빈 템플릿/가져오기
 import { RESEARCH_TYPES, RESEARCH_VERIFY, RESEARCH_VALUE, RESEARCH_COST, RESEARCH_VERDICTS } from '../constants.js';
-import { getState, mutate } from '../store.js';
-import { icon, esc, toast, uid, nowISO, fmtDateTime, confirmModal, openModal, downloadFile } from '../ui.js';
+import { getState, mutate, restoreDeletedItem } from '../store.js';
+import { icon, esc, toast, toastUndoDelete, uid, nowISO, fmtDateTime, confirmModal, openModal, downloadFile } from '../ui.js';
 import { rerender } from '../router.js';
 import {
   buildResearchMarkdownTemplate, buildResearchJsonTemplate, parseResearchImport, RESEARCH_FIELDS,
@@ -222,7 +222,7 @@ export function renderResearch(root) {
         </div>
         ${r.keyTech ? `<div class="row-wrap">${splitTags(r.keyTech).map((x) => `<span class="tag">${icon('tag', 12)} ${esc(x)}</span>`).join('')}</div>` : ''}
         ${r.memo ? `<p class="code-desc">${esc(r.memo)}</p>` : ''}
-      </article>`).join('')}</section>` : (s.research.length ? `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 자료가 없습니다</div><div class="empty-desc">검색어나 필터를 넓혀 보세요.</div></div>` : `<div class="empty" data-testid="research-empty"><span class="empty-icon">${icon('research', 24)}</span><div class="empty-title">등록된 리서치 자료 0건</div><div class="empty-desc">외부에서 찾은 프롬프트·이미지·PDF·강의·문서를 등록하고, 검증 수준과 도입 판정을 기록해 보세요. 초기 예시 자료는 넣지 않았습니다.</div><div class="btn-row mt-2"><button type="button" class="btn" data-act="new">${icon('plus', 17)} 첫 자료 등록</button></div></div>`)}
+      </article>`).join('')}</section>` : (s.research.length ? `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 자료가 없습니다</div><div class="empty-desc">검색어를 지우거나 판정·유형·태그 필터를 ‘전체’로 바꿔 보세요.</div></div>` : `<div class="empty" data-testid="research-empty"><span class="empty-icon">${icon('research', 24)}</span><div class="empty-title">등록된 리서치 자료 0건</div><div class="empty-desc">외부에서 찾은 프롬프트·이미지·PDF·강의·문서를 등록하고, 검증 수준과 도입 판정을 기록해 보세요. 초기 예시 자료는 넣지 않았습니다.</div><div class="btn-row mt-2"><button type="button" class="btn" data-act="new">${icon('plus', 17)} 첫 자료 등록</button></div></div>`)}
   </div>`;
 
   const $ = (sel) => root.querySelector(sel);
@@ -281,10 +281,16 @@ export function renderResearch(root) {
   root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
     const r = getState().research.find((x) => x.id === b.dataset.del);
     if (!r) return;
-    const ok = await confirmModal({ title: '리서치 자료 삭제', message: `「${r.title}」 자료를 삭제할까요?`, details: '삭제 직전 상태는 History 스냅숏에 남아 필요하면 되돌릴 수 있습니다.', detailsClass: 'notice-info', confirmLabel: '삭제', danger: true });
+    const ok = await confirmModal({ title: '리서치 자료 삭제', message: `「${r.title}」 자료를 삭제할까요?`, details: '삭제 직후 10초 동안 토스트의 「되돌리기」로 원래 자리에 복원할 수 있습니다. 삭제 직전 상태는 History 스냅숏에도 남습니다.', detailsClass: 'notice-info', confirmLabel: '삭제', danger: true });
     if (!ok) return;
+    const idx = getState().research.findIndex((x) => x.id === r.id);
     mutate('research', '리서치 자료 삭제', r.title, `판정: ${r.verdict}`, (st) => { st.research = st.research.filter((x) => x.id !== r.id); });
-    toast('리서치 자료를 삭제했습니다.', 'success');
     rerender();
+    toastUndoDelete(`「${r.title}」 자료를 삭제했습니다.`, () => {
+      const res = restoreDeletedItem('research', r, idx);
+      if (!res.ok) { toast(res.reason || '복원하지 못했습니다.', 'warn'); return; }
+      rerender();
+      toast(`「${r.title}」 자료를 원래 자리에 되돌렸습니다.`, 'info');
+    });
   }));
 }

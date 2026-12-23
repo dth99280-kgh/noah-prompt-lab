@@ -1,8 +1,8 @@
-// Experiment Lab v1.5 — A(간결 일반형) / B(외부 상세 원본형) / C(NOAH 최적화형) 비교 실험 · 7항목 100점 배점 · 합계·평균·표준편차 실시간 계산
-// 반복 실행(run) 점수 집계(변형별 평균·범위) · 항목별 최고/최저 변형 강조 · 실험 목록 검색·필터·정렬·비교 표 · 반복 결과·실패 원인
+// Experiment Lab v1.8 — A(간결 일반형) / B(외부 상세 원본형) / C(NOAH 최적화형) 비교 실험 · 7항목 100점 배점 · 합계·평균·표준편차 실시간 계산
+// 반복 실행(run) 점수 집계(변형별 평균·표준편차·범위) · 항목별 반복 평균·표본 SD · 항목별 최고/최저 변형 강조 · 실험 목록 검색·필터·정렬·비교 표 · 반복 결과·실패 원인
 import { EXP_CRITERIA, EXP_TOTAL_MAX, EXP_VARIANTS, IMAGE_ERROR_TYPES } from '../constants.js';
-import { getState, mutate } from '../store.js';
-import { icon, esc, toast, uid, nowISO, fmtDateTime, confirmModal, clampNum, downloadFile } from '../ui.js';
+import { getState, mutate, restoreDeletedItem } from '../store.js';
+import { icon, esc, toast, toastUndoDelete, uid, nowISO, fmtDateTime, confirmModal, clampNum, downloadFile } from '../ui.js';
 import { rerender } from '../router.js';
 
 function emptyScores() { const o = {}; for (const c of EXP_CRITERIA) o[c.id] = ''; return o; }
@@ -135,7 +135,7 @@ export function snapshotRunScores(variants) {
 /** 실행(run) 목록 → 변형별 실행 수 · 평균 · 최소 · 최대 · 범위 (실행이 없으면 null) */
 export function aggregateRuns(runs) {
   const per = {};
-  for (const v of EXP_VARIANTS) per[v.key] = { n: 0, mean: null, min: null, max: null, range: null, totals: [] };
+  for (const v of EXP_VARIANTS) per[v.key] = { n: 0, mean: null, sd: null, min: null, max: null, range: null, totals: [] };
   for (const r of Array.isArray(runs) ? runs : []) {
     if (!r || !r.totals) continue;
     for (const v of EXP_VARIANTS) {
@@ -153,9 +153,62 @@ export function aggregateRuns(runs) {
       p.max = Math.max(...p.totals);
       p.mean = p.totals.reduce((a, b) => a + b, 0) / p.n;
       p.range = p.max - p.min;
+      // v1.8: 표본 표준편차(n−1) — 2회 이상부터. 작은 표본에서 SE·신뢰구간은 표시하지 않는다.
+      p.sd = p.n >= 2 ? Math.sqrt(p.totals.reduce((a, x) => a + (x - p.mean) ** 2, 0) / (p.n - 1)) : null;
     }
   }
   return per;
+}
+
+/** v1.8: 실행(run)에 저장된 항목 점수 스냅숏 → 변형별·항목별 표본 통계(평균 · 표본 SD n−1 · n)
+    점수가 비어 있는 칸은 건너뛰고, SD는 2회 이상일 때만 계산한다. */
+export function criterionRunStats(runs) {
+  const out = {};
+  const vals = {};
+  for (const v of EXP_VARIANTS) {
+    out[v.key] = {}; vals[v.key] = {};
+    for (const c of EXP_CRITERIA) { out[v.key][c.id] = { n: 0, mean: null, sd: null, min: null, max: null }; vals[v.key][c.id] = []; }
+  }
+  for (const r of Array.isArray(runs) ? runs : []) {
+    if (!r || !r.scores || typeof r.scores !== 'object') continue;
+    for (const v of EXP_VARIANTS) {
+      const sc = r.scores[v.key];
+      if (!sc || typeof sc !== 'object') continue;
+      for (const c of EXP_CRITERIA) {
+        const raw = sc[c.id];
+        const n = Number(raw);
+        if (raw === '' || raw === null || raw === undefined || !Number.isFinite(n)) continue;
+        vals[v.key][c.id].push(n);
+      }
+    }
+  }
+  for (const v of EXP_VARIANTS) {
+    for (const c of EXP_CRITERIA) {
+      const arr = vals[v.key][c.id];
+      const p = out[v.key][c.id];
+      p.n = arr.length;
+      if (p.n > 0) {
+        p.mean = arr.reduce((a, b) => a + b, 0) / p.n;
+        p.min = Math.min(...arr);
+        p.max = Math.max(...arr);
+        p.sd = p.n >= 2 ? Math.sqrt(arr.reduce((a, x) => a + (x - p.mean) ** 2, 0) / (p.n - 1)) : null;
+      }
+    }
+  }
+  return out;
+}
+
+/** v1.8: 통계 표기 — `평균 (SD x.x · n=3)` / 1회는 `평균 (1회)` / 0회는 `—`. ± 기호는 쓰지 않는다. */
+export function fmtStatText(st) {
+  if (!st || !st.n) return '—';
+  if (st.n === 1 || st.sd === null || st.sd === undefined) return `${st.mean.toFixed(1)} (1회)`;
+  return `${st.mean.toFixed(1)} (SD ${st.sd.toFixed(1)} · n=${st.n})`;
+}
+
+function statCellHTML(st) {
+  if (!st || !st.n) return '—';
+  const sub = (st.n === 1 || st.sd === null || st.sd === undefined) ? '1회' : `SD ${st.sd.toFixed(1)} · n=${st.n}`;
+  return `<span class="stat-mean">${st.mean.toFixed(1)}</span><span class="stat-sub">${sub}</span>`;
 }
 
 /** 활성 변형 2개 이상이고 항목별 값이 다를 때만 최고/최저 변형을 계산 (입력 점수만 사용) */
@@ -265,13 +318,22 @@ export function buildExperimentMarkdown(d, calc) {
   if (runs.length) {
     const agg = aggregateRuns(runs);
     L.push(`- 저장된 실행: ${runs.length}회`);
-    L.push(`- 변형별: ${EXP_VARIANTS.map((v) => `${v.key} ${agg[v.key].n}회 평균 ${agg[v.key].mean === null ? '—' : agg[v.key].mean.toFixed(2)} (최소 ${agg[v.key].min ?? '—'} · 최대 ${agg[v.key].max ?? '—'} · 범위 ${agg[v.key].range ?? '—'})`).join(' · ')}`);
+    L.push(`- 변형별: ${EXP_VARIANTS.map((v) => `${v.key} ${agg[v.key].n}회 평균 ${agg[v.key].mean === null ? '—' : agg[v.key].mean.toFixed(2)} (표본 SD ${agg[v.key].sd === null ? '—' : agg[v.key].sd.toFixed(2)} · 최소 ${agg[v.key].min ?? '—'} · 최대 ${agg[v.key].max ?? '—'} · 범위 ${agg[v.key].range ?? '—'})`).join(' · ')}`);
     L.push('');
     L.push('| 실행 | 시각 | A | B | C | 최고 |');
     L.push('|---|---|---:|---:|---:|---|');
     for (const r of runs) L.push(`| ${mdCell(r.label || '-')} | ${fmtDateTime(r.at)} | ${r.totals ? (r.totals.A ?? '—') : '—'} | ${r.totals ? (r.totals.B ?? '—') : '—'} | ${r.totals ? (r.totals.C ?? '—') : '—'} | ${r.best || '—'} |`);
     L.push('');
-    L.push('- 평균·범위는 직접 입력한 실행 점수만 사용한 참고 통계입니다(가상 점수·AI 판정 없음). 표본이 적을수록 우연한 차이일 수 있어 신뢰구간·유의성 검정은 하지 않습니다.');
+    L.push('- 평균·표준편차·범위는 직접 입력한 실행 점수만 사용한 참고 통계입니다(가상 점수·AI 판정 없음). 표준편차는 표본 SD(n−1)이며 2회 이상부터 계산합니다. 표본이 적을수록 우연한 차이일 수 있어 신뢰구간·표준오차(SE)·유의성 검정은 하지 않습니다.');
+    L.push('');
+    L.push('### 항목별 반복 통계 — 평균 (SD · n)');
+    L.push('');
+    const cs = criterionRunStats(runs);
+    L.push('| 항목 (배점) | A | B | C |');
+    L.push('|---|---:|---:|---:|');
+    EXP_CRITERIA.forEach((c) => {
+      L.push(`| ${mdCell(c.label)} (${c.max}) | ${EXP_VARIANTS.map((v) => fmtStatText(cs[v.key][c.id])).join(' | ')} |`);
+    });
   } else L.push('- 저장된 실행 없음');
   L.push('');
   L.push('## 항목별 최고 · 최저 변형 (현재 점수)');
@@ -330,6 +392,7 @@ function runsSummaryRows(d) {
       <td><span class="variant-key v-${v.key.toLowerCase()} run-key">${v.key}</span> <span class="muted run-label">${esc(v.label)}</span></td>
       <td data-run-n="${v.key}">${a.n}</td>
       <td data-run-mean="${v.key}">${a.mean === null ? '—' : a.mean.toFixed(2)}</td>
+      <td data-run-sd="${v.key}">${a.sd === null ? '—' : a.sd.toFixed(2)}</td>
       <td data-run-min="${v.key}">${a.min === null ? '—' : a.min}</td>
       <td data-run-max="${v.key}">${a.max === null ? '—' : a.max}</td>
       <td data-run-range="${v.key}">${a.range === null ? '—' : a.range}</td>
@@ -423,12 +486,13 @@ export function renderExperiment(root) {
       </div>
       <div class="li-actions"><button type="button" class="btn btn-sm btn-ghost" data-open="${e.id}">열기</button><button type="button" class="icon-btn" data-del="${e.id}" aria-label="실험 삭제">${icon('trash', 18)}</button></div>
     </div>`;
-  }).join('')}</div>` : `<div class="empty" data-testid="exp-list-empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 실험이 없습니다</div><div class="empty-desc">검색어나 필터를 넓혀 보세요.</div></div>`}`;
+  }).join('')}</div>` : `<div class="empty" data-testid="exp-list-empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 실험이 없습니다</div><div class="empty-desc">검색어를 지우거나 필터를 ‘전체’로 바꿔 보세요. 저장된 실험은 ${experiments.length}건 있습니다.</div></div>`}`;
 
   const editorHTML = ui.editing ? (() => {
     const d = ui.draft;
     const calc = computeExperiment(d);
     const ext = criterionExtremes(calc);
+    const runStats = d.runs.length ? criterionRunStats(d.runs) : null;
     return `<section class="card card-elev" data-testid="exp-editor">
       <div class="card-head">
         <div><h2 class="card-title">${icon('edit', 19)} ${ui.expId ? '실험 편집' : '새 비교 실험'}</h2><p class="card-sub">A(간결 일반형) · B(외부 상세 원본형) · C(NOAH 최적화형) 세 프롬프트를 같은 조건에서 비교합니다.</p></div>
@@ -492,12 +556,25 @@ export function renderExperiment(root) {
           </div>
           <div class="table-wrap mt-2" data-testid="exp-run-summary">
             <table class="table">
-              <thead><tr><th scope="col">변형</th><th scope="col">실행 수</th><th scope="col">평균 합계</th><th scope="col">최소</th><th scope="col">최대</th><th scope="col">범위</th></tr></thead>
+              <thead><tr><th scope="col">변형</th><th scope="col">실행 수</th><th scope="col">평균 합계</th><th scope="col">표준편차 (SD)</th><th scope="col">최소</th><th scope="col">최대</th><th scope="col">범위</th></tr></thead>
               <tbody>${runsSummaryRows(d)}</tbody>
             </table>
           </div>
           ${runsListHTML(d)}
-          <p class="fineprint mt-2">평균·범위는 사용자가 직접 입력한 실행 점수만 사용한 참고 통계입니다. 1회 실행은 평균=합계이고 범위는 2회 이상부터 생깁니다. 표본이 적을수록 우연한 차이일 수 있어 신뢰구간·유의성 검정 없이 범위만 표시하며, 가상 점수·AI 판정은 넣지 않습니다.</p>
+          ${d.runs.length ? `<div class="mt-3" data-testid="exp-criterion-stats">
+            <div class="section-label">항목별 반복 통계 <span class="badge badge-neutral">평균 (SD · n)</span></div>
+            <div class="table-wrap">
+              <table class="table exp-stat-table">
+                <thead><tr><th scope="col">항목</th>${EXP_VARIANTS.map((v) => `<th scope="col">${v.key}</th>`).join('')}</tr></thead>
+                <tbody>${EXP_CRITERIA.map((c) => `<tr data-crit-row="${c.id}">
+                  <th scope="row">${esc(c.label)} <span class="muted">/ ${c.max}</span></th>
+                  ${EXP_VARIANTS.map((v) => `<td data-crit-stat="${v.key}:${c.id}">${statCellHTML(runStats[v.key][c.id])}</td>`).join('')}
+                </tr>`).join('')}</tbody>
+              </table>
+            </div>
+            <p class="fineprint mt-2">저장된 실행 점수만 사용한 표본 통계입니다. SD는 표본 표준편차(n−1)로 2회 이상부터 계산하며, 1회 실행은 평균만 표시합니다. 표본이 적을수록 우연한 차이일 수 있어 신뢰구간·표준오차(SE)·유의성 검정은 표시하지 않습니다.</p>
+          </div>` : '<p class="hint mt-2" data-testid="exp-crit-stats-empty">아직 저장한 실행이 없습니다. 실행을 저장하면 항목별 평균·표본 표준편차가 여기에 표시됩니다.</p>'}
+          <p class="fineprint mt-2">평균·표준편차·범위는 사용자가 직접 입력한 실행 점수만 사용한 참고 통계입니다. 1회 실행은 평균=합계이고 SD·범위는 2회 이상부터 생깁니다. 가상 점수·AI 판정은 넣지 않습니다.</p>
         </section>
 
         <section class="card card-flat" aria-label="항목별 점수 근거 메모">
@@ -556,12 +633,18 @@ export function renderExperiment(root) {
   root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
     const e = getState().experiments.find((x) => x.id === b.dataset.del);
     if (!e) return;
-    const ok = await confirmModal({ title: '실험 삭제', message: `「${e.title}」 실험과 점수·기록을 삭제할까요?`, confirmLabel: '삭제', danger: true });
+    const ok = await confirmModal({ title: '실험 삭제', message: `「${e.title}」 실험과 점수·기록을 삭제할까요?`, details: '삭제 직후 10초 동안 토스트의 「되돌리기」로 점수·반복 실행·실패 원인까지 원래 자리에 복원할 수 있습니다.', detailsClass: 'notice-info', confirmLabel: '삭제', danger: true });
     if (!ok) return;
+    const idx = getState().experiments.findIndex((x) => x.id === e.id);
     mutate('experiment', '실험 삭제', e.title, '점수·반복 결과·실패 원인 함께 삭제', (st) => { st.experiments = st.experiments.filter((x) => x.id !== e.id); });
     if (ui.expId === e.id) { ui.editing = false; ui.expId = null; }
-    toast('실험을 삭제했습니다.', 'success');
     rerender();
+    toastUndoDelete(`「${e.title}」 실험을 삭제했습니다.`, () => {
+      const res = restoreDeletedItem('experiments', e, idx);
+      if (!res.ok) { toast(res.reason || '복원하지 못했습니다.', 'warn'); return; }
+      rerender();
+      toast(`「${e.title}」 실험을 원래 자리에 되돌렸습니다.`, 'info');
+    });
   }));
 
   // 목록 검색·필터·정렬·비교 표

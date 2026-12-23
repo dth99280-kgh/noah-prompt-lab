@@ -841,3 +841,38 @@ html[data-theme="dark"] .prompt-actions { box-shadow: 0 -6px 18px rgba(0, 0, 0, 
 .step-ex-bad .step-ex-label { background: var(--warn-soft); color: var(--warn); }
 .step-ex-good > span:last-child { color: var(--ink); }
 .step-ex-bad > span:last-child { color: var(--ink-2); }
+
+/* ───────────── v1.8: 삭제 되돌리기 토스트 · Experiment 항목별 반복 통계 ───────────── */
+.toast-has-action { width: 100%; max-width: 430px; flex-wrap: wrap; row-gap: 4px; }
+.toast-has-action .toast-msg { flex: 1 1 140px; min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.toast-has-action .toast-action { margin-left: auto; }
+/* 좁은 화면: 1행 아이콘 + 메시지 + 닫기, 2행 전체 너비 「되돌리기」 버튼(엄지로 누르기 쉽게) */
+@media (max-width: 460px) {
+  .toast-has-action {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) 44px;
+    grid-template-areas: "ic msg close" ". act act";
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 2px;
+  }
+  .toast-has-action > .ic { grid-area: ic; }
+  .toast-has-action .toast-msg { grid-area: msg; }
+  .toast-has-action .toast-close { grid-area: close; }
+  .toast-has-action .toast-action { grid-area: act; margin-left: 0; justify-self: stretch; text-align: center; }
+}
+.exp-stat-table th[scope="row"] { white-space: normal; font-size: 0.78rem; color: var(--ink); font-weight: 750; background: transparent; }
+.exp-stat-table thead th { text-align: right; }
+.exp-stat-table thead th:first-child { text-align: left; }
+.exp-stat-table td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.exp-stat-table .stat-mean { display: block; font-weight: 800; color: var(--ink); font-size: 0.84rem; line-height: 1.25; }
+.exp-stat-table .stat-sub { display: block; margin-top: 1px; font-size: 0.68rem; color: var(--muted); font-weight: 600; line-height: 1.3; }
+@media (max-width: 620px) {
+  .exp-stat-table { table-layout: fixed; width: 100%; }
+  .exp-stat-table th, .exp-stat-table td { padding: 6px 4px; font-size: 0.74rem; }
+  .exp-stat-table th[scope="row"], .exp-stat-table thead th:first-child { width: 30%; font-size: 0.72rem; }
+  .exp-stat-table thead th { width: 23.33%; text-align: center; }
+  .exp-stat-table td { text-align: center; white-space: normal; overflow-wrap: anywhere; }
+  .exp-stat-table .stat-mean { font-size: 0.8rem; }
+  .exp-stat-table .stat-sub { font-size: 0.62rem; white-space: normal; overflow-wrap: anywhere; }
+}

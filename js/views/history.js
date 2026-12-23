@@ -101,7 +101,7 @@ export function renderHistory(root) {
         </div>
         <div class="li-actions">${can ? `<button type="button" class="btn btn-sm btn-soft" data-restore="${h.id}" data-testid="history-restore" aria-label="${esc(h.action)} 이전 상태로 복원 (미리보기)">${icon('refresh', 15)} 복원</button>` : ''}</div>
       </article>`;
-    }).join('')}</section>` : `<div class="empty" data-testid="history-empty"><span class="empty-icon">${icon('history', 24)}</span><div class="empty-title">표시할 이력이 없습니다</div><div class="empty-desc">프롬프트·코드·이미지 설계·실험·리서치를 저장하거나 수정하면 여기에 기록됩니다.</div></div>`}
+    }).join('')}</section>` : (s.history.length ? `<div class="empty" data-testid="history-empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 이력이 없습니다</div><div class="empty-desc">검색어를 지우거나 유형 필터를 ‘전체’로 바꿔 보세요. 저장된 이력은 ${s.history.length}건 있습니다.</div></div>` : `<div class="empty" data-testid="history-empty"><span class="empty-icon">${icon('history', 24)}</span><div class="empty-title">아직 변경 이력이 없습니다</div><div class="empty-desc">프롬프트·코드·이미지 설계·실험·리서치를 저장하거나 수정하면 여기에 기록됩니다. 기록이 쌓이면 최근 30건은 스냅숏으로 되돌릴 수 있습니다.</div></div>`)}
   </div>`;
 
   const $ = (sel) => root.querySelector(sel);

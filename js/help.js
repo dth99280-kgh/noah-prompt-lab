@@ -37,6 +37,7 @@ export function helpModalHTML() {
     <section aria-labelledby="helpDataTitle">
       <div class="section-label" id="helpDataTitle">데이터 안전</div>
       <div class="notice notice-warn">모든 데이터는 이 브라우저의 localStorage · IndexedDB에만 저장됩니다. 브라우저 데이터를 지우거나 기기를 바꾸면 사라지므로 <strong>JSON 전체 백업</strong>을 내려받아 보관하세요.</div>
+      <p class="hint mt-1">삭제한 항목은 삭제 직후 10초 동안 토스트의 「되돌리기」로 원래 자리에 복원할 수 있고, History의 스냅숏 복원으로도 되돌릴 수 있습니다.</p>
       <div class="btn-row mt-2">
         <button type="button" class="btn btn-sm" data-act="help-backup" data-testid="help-backup">${icon('download', 16)} JSON 전체 백업 다운로드</button>
         <a class="btn btn-ghost btn-sm" href="#/settings" data-help-goto>${icon('settings', 16)} 설정으로 이동</a>

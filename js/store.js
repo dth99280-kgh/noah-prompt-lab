@@ -1,5 +1,5 @@
-// NOAH AI PROMPT LAB v1.7 — 로컬 상태 저장소 (localStorage + 선택적 IndexedDB 이미지 보관)
-export const APP_VERSION = '1.7.0';
+// NOAH AI PROMPT LAB v1.8 — 로컬 상태 저장소 (localStorage + 선택적 IndexedDB 이미지 보관)
+export const APP_VERSION = '1.8.0';
 export const SCHEMA_VERSION = 1;
 export const STORAGE_KEY = 'noah_prompt_lab_v1';
 
@@ -160,6 +160,45 @@ export function clearHistory() {
   const ok = persist();
   emit(ok ? 'mutate' : 'quota');
   return ok;
+}
+
+/* ───────────── v1.8: 삭제 1건 실행 취소(Undo) ─────────────
+   삭제 직전 항목 스냅숏을 원래 인덱스에 그대로 되돌린다(History 스냅숏과 별개인 짧은 복원).
+   없던 컬렉션(잘못된 이름)이거나 이미 같은 id가 있으면 복원하지 않는다. */
+export const DELETED_RESTORE = {
+  codes: { kind: 'code', action: '비밀코드 삭제 되돌리기' },
+  research: { kind: 'research', action: '리서치 자료 삭제 되돌리기' },
+  customPrompts: { kind: 'prompt', action: '나만의 프롬프트 삭제 되돌리기' },
+  experiments: { kind: 'experiment', action: '실험 삭제 되돌리기' },
+  promptVersions: { kind: 'prompt', action: '스튜디오 버전 삭제 되돌리기' },
+  imageProjects: { kind: 'image', action: '이미지 설계 삭제 되돌리기' },
+};
+
+export function restoreDeletedItem(collection, item, index = 0, extras = null) {
+  const spec = DELETED_RESTORE[collection];
+  if (!spec || !item || typeof item !== 'object' || !item.id) return { ok: false, reason: '복원할 항목이 없습니다.' };
+  if (!Array.isArray(state[collection])) return { ok: false, reason: '복원할 목록이 없습니다.' };
+  if (state[collection].some((x) => x && x.id === item.id)) return { ok: false, reason: '같은 항목이 이미 있어 복원하지 않았습니다.' };
+  const target = item.code || item.title || item.topic || item.name || String(item.id);
+  let restoredDraft = false;
+  let restoredRecent = false;
+  mutate(spec.kind, spec.action, target, '삭제 직전 위치로 1건 복원', (s) => {
+    const arr = s[collection];
+    const raw = Number(index);
+    const at = Number.isFinite(raw) ? Math.max(0, Math.min(Math.trunc(raw), arr.length)) : 0;
+    arr.splice(at, 0, clone(item));
+    if (collection === 'customPrompts' && extras && typeof extras === 'object') {
+      if (extras.draft !== undefined && extras.draft !== null && !s.libraryDrafts[item.id]) {
+        s.libraryDrafts[item.id] = clone(extras.draft);
+        restoredDraft = true;
+      }
+      if (extras.recent && !(s.libraryRecent || []).some((r) => String(r.id) === String(item.id))) {
+        s.libraryRecent = [{ id: String(item.id), at: extras.recent.at || nowISO() }, ...(s.libraryRecent || [])].slice(0, 8);
+        restoredRecent = true;
+      }
+    }
+  });
+  return { ok: true, action: spec.action, target, restoredDraft, restoredRecent };
 }
 
 export function resetAll() {

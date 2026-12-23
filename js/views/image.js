@@ -1,7 +1,7 @@
 // Image Engine — 10개 핵심 기술 태그 · 17단계 정밀 설계 · 재현·제어 파라미터 · 레퍼런스 시트 4칸 메모 · 레퍼런스(관찰 사실 vs 추정 정보 분리) · 오류 유형 · 조합 프롬프트 · 버전 관리
 import { IMAGE_TAGS, IMAGE_STEPS, IMAGE_PURPOSES, IMAGE_ERROR_TYPES } from '../constants.js';
-import { getState, mutate } from '../store.js';
-import { icon, esc, toast, copyText, uid, nowISO, fmtDateTime, confirmModal, clone } from '../ui.js';
+import { getState, mutate, restoreDeletedItem } from '../store.js';
+import { icon, esc, toast, toastUndoDelete, copyText, uid, nowISO, fmtDateTime, confirmModal, clone } from '../ui.js';
 import { idbPutImage, idbGetImage, idbDeleteImage } from '../idb.js';
 import { rerender } from '../router.js';
 
@@ -410,16 +410,32 @@ export function renderImage(root) {
   root.querySelectorAll('[data-delproj]').forEach((b) => b.addEventListener('click', async () => {
     const p = getState().imageProjects.find((x) => x.id === b.dataset.delproj);
     if (!p) return;
-    const ok = await confirmModal({ title: '프로젝트 삭제', message: `「${p.title || '제목 없음'}」 프로젝트와 버전 기록을 삭제할까요?`, confirmLabel: '삭제', danger: true });
+    const ok = await confirmModal({ title: '프로젝트 삭제', message: `「${p.title || '제목 없음'}」 프로젝트와 버전 기록을 삭제할까요?`, details: '삭제 직후 10초 동안 토스트의 「되돌리기」로 프로젝트·버전·보관된 레퍼런스 이미지까지 원래 자리에 복원할 수 있습니다.', detailsClass: 'notice-info', confirmLabel: '삭제', danger: true });
     if (!ok) return;
+    const idx = getState().imageProjects.findIndex((x) => x.id === p.id);
+    // v1.8: 되돌리기를 위해 IndexedDB 이미지를 먼저 읽어 두었다가 삭제 후 Undo 시 되돌려 넣는다.
+    const media = [];
+    const seenRef = new Set();
+    for (const r of p.references || []) {
+      if (r.storage !== 'idb' || seenRef.has(r.id)) continue;
+      seenRef.add(r.id);
+      const dataUrl = await idbGetImage(r.id);
+      if (dataUrl) media.push({ id: r.id, dataUrl });
+    }
     mutate('image', '이미지 설계 삭제', p.title || '제목 없음', `태그 ${(p.tags || []).length} · 버전 ${(p.versions || []).length}`, (st) => {
       st.imageProjects = st.imageProjects.filter((x) => x.id !== p.id);
     });
     // 이미지 보관 삭제 (best-effort)
     for (const r of p.references || []) if (r.storage === 'idb') idbDeleteImage(r.id);
     if (ui.projectId === p.id) { ui.projectId = null; ui.draft = newDraft(); ui.editing = false; ui.pending = null; }
-    toast('프로젝트를 삭제했습니다.', 'success');
     rerender();
+    toastUndoDelete(`「${p.title || '제목 없음'}」 프로젝트를 삭제했습니다.`, async () => {
+      const res = restoreDeletedItem('imageProjects', p, idx);
+      if (!res.ok) { toast(res.reason || '복원하지 못했습니다.', 'warn'); return; }
+      for (const m of media) { try { await idbPutImage(m.id, m.dataUrl); } catch (e) { /* 이미지 보관 복원 실패는 무시 */ } }
+      rerender();
+      toast(`「${p.title || '제목 없음'}」 프로젝트를 원래 자리에 되돌렸습니다.`, 'info');
+    });
   }));
 
   root.querySelectorAll('[data-act="new"]').forEach((b) => b.addEventListener('click', () => {
