@@ -529,7 +529,7 @@ def main():
         page.wait_for_selector('#main [data-view="settings"]')
         page.wait_for_timeout(250)
         wait_toast_gone(page)
-        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.getElementById('settings-h-backup'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 130); }")
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.getElementById('settings-sec-data'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 74); }")
         page.wait_for_timeout(300)
         s390 = page.evaluate("""() => {
           const card = document.getElementById('settings-h-backup').closest('.card').getBoundingClientRect();
