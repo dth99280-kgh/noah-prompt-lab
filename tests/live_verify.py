@@ -5,9 +5,9 @@
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
 검사 항목:
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
-  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 2.3.0
+  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 2.4.0
   3) 390×844 · 360×800 · 320×568 · 1280×800 가로 넘침 0 (v2.0 Settings 5개 구역·요약·바로가기·위험 구역·좁은 화면 카드 머리 · Esc 최근 토스트 닫기 · 대화상자 포커스 트랩·inert·최상위 모달만 · 대시보드 빠른 이동 모바일 숨김 · 360px 대시보드 줄바꿈(구분점·‘임의 생성 없음’)과 단어 중간 줄바꿈 0)
-  4) Service Worker 버전 일관성(v2.0 수정): 캐시 이름 `noah-prompt-lab-v2.3.0-r1` · 캐시 키 31개(쿼리 ?v= 없음) · index.html의 버전 쿼리 자산(`css/styles.css?v=2.3.0`·`js/app.js?v=2.3.0`)이 로컬과 SHA-256 일치
+  4) Service Worker 버전 일관성(v2.0 수정): 캐시 이름 `noah-prompt-lab-v2.4.0-r1` · 캐시 키 31개(쿼리 ?v= 없음) · index.html의 버전 쿼리 자산(`css/styles.css?v=2.4.0`·`js/app.js?v=2.4.0`)이 로컬과 SHA-256 일치
   5) 대표 스크린샷 9장 저장 (v2.3: noah-prompt-lab-v23-live-desktop-home.png · mobile390-home.png · mobile390-home-dark.png · mobile390-more.png · mobile360-home.png + desktop-settings.png · desktop-settings-danger.png · desktop-research-export.png · mobile390-settings.png)
   6) v2.1: 링크 미리보기 제목·OG(버전 없음) · 실험·리서치 JSON/CSV 내보내기(다운로드 바이트·파일 이름) · 확인 창 role=alertdialog
   7) v2.2 A안(대화·명령 입력 중심 홈): 히어로 입력창·빠른 실행 칩 7종·최근 작업 빈 상태·컴팩트 상태 요약·접이식 자산 현황·플로팅 하단 내비게이션
@@ -192,13 +192,13 @@ def main():
         if status == 200 and not same:
             report["mismatches"].append(f)
 
-    # 1b) v2.0: 라이브 index.html이 참조하는 버전 쿼리 자산(?v=2.3.0)이 최신 파일과 SHA-256 일치하는지
+    # 1b) v2.0: 라이브 index.html이 참조하는 버전 쿼리 자산(?v=2.4.0)이 최신 파일과 SHA-256 일치하는지
     idx_live = bodies.get("index.html", b"").decode("utf-8", "ignore")
-    report["index_versioned_refs"] = {"css": 'href="css/styles.css?v=2.3.0"' in idx_live, "app": 'src="js/app.js?v=2.3.0"' in idx_live}
+    report["index_versioned_refs"] = {"css": 'href="css/styles.css?v=2.4.0"' in idx_live, "app": 'src="js/app.js?v=2.4.0"' in idx_live}
     if not (report["index_versioned_refs"]["css"] and report["index_versioned_refs"]["app"]):
         report["errors"].append(f"index.html 버전 쿼리 자산 누락: {report['index_versioned_refs']}")
     for f in ["css/styles.css", "js/app.js"]:
-        qurl = base + f + "?v=2.3.0"
+        qurl = base + f + "?v=2.4.0"
         try:
             qstatus, qheaders, qbody = fetch(qurl)
         except Exception as e:
@@ -206,11 +206,11 @@ def main():
             continue
         local = (APP_DIR / f).read_bytes()
         qsame = hashlib.sha256(qbody).hexdigest() == hashlib.sha256(local).hexdigest()
-        report["http"][f + "?v=2.3.0"] = {"status": qstatus, "bytes": len(qbody), "same_as_local": qsame}
+        report["http"][f + "?v=2.4.0"] = {"status": qstatus, "bytes": len(qbody), "same_as_local": qsame}
         if qstatus != 200:
-            report["errors"].append(f"HTTP {qstatus}: {f}?v=2.3.0")
+            report["errors"].append(f"HTTP {qstatus}: {f}?v=2.4.0")
         if qstatus == 200 and not qsame:
-            report["mismatches"].append(f + "?v=2.3.0")
+            report["mismatches"].append(f + "?v=2.4.0")
 
     # 2) 브라우저 검증
     with sync_playwright() as p:
@@ -235,8 +235,8 @@ def main():
             report["errors"].append(f"라이브러리 150개 아님: {lib_len}")
         ver = page.evaluate("() => window.NOAH_LAB && window.NOAH_LAB.version")
         report["version"] = ver
-        if ver != "2.3.0":
-            report["errors"].append(f"앱 버전이 2.3.0이 아님: {ver}")
+        if ver != "2.4.0":
+            report["errors"].append(f"앱 버전이 2.4.0이 아님: {ver}")
         # v2.1 (최우선): 링크 미리보기 고착 수정 — 문서 제목·OG·manifest에 버전이 없다
         man_live = bodies.get("manifest.webmanifest", b"").decode("utf-8", "ignore")
         preview = {
@@ -279,8 +279,8 @@ def main():
             report["sw"] = sw
             if not sw.get("active") or not sw.get("cached"):
                 report["errors"].append(f"Service Worker 캐시 확인 실패: {sw}")
-            if "noah-prompt-lab-v2.3.0-r1" not in sw.get("caches", []):
-                report["errors"].append(f"SW 캐시 이름이 v2.3.0-r1이 아님: {sw.get('caches')}")
+            if "noah-prompt-lab-v2.4.0-r1" not in sw.get("caches", []):
+                report["errors"].append(f"SW 캐시 이름이 v2.4.0-r1이 아님: {sw.get('caches')}")
             if not (sw.get("cached") == 31 and sw.get("hasCss") and sw.get("hasApp") and sw.get("queryKeys") == 0 and sw.get("ctrl")):
                 report["errors"].append(f"SW 캐시 키 정규화 이상(?v= 없는 31개) : {sw}")
         except Exception as e:

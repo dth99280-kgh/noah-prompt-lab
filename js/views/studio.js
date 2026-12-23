@@ -14,9 +14,17 @@ const ui = {
   mode: 'basic', result: '', edited: false,
   analysis: null, recs: [], audit: null, recUsed: false,
   blocks: [], showBlocks: false, showCode: false,
+  optionalOpen: false, reasonOpen: false, // v2.4: 선택 입력·조립 근거는 보조 정보라 기본 접힘(핵심 입력·결과가 먼저 보이게)
   diff: null, // { baseId, targetId, hideUnchanged } — 저장 버전끼리 또는 현재 편집 중인 프롬프트와 비교
   pendingAssemble: false, // v2.2: 홈 히어로 입력창에서 넘어온 요청을 렌더 직후 자동 분석·조립
 };
+
+/* v2.4: 접힌 「선택 입력」 줄에 현재 입력 상태를 한 줄로 보여 준다(무엇이 들어 있는지 잃지 않게). */
+function optionalStateText() {
+  const vals = [ui.audience, ui.context, ui.constraints, ui.format].map((x) => String(x || '').trim()).filter(Boolean);
+  if (!vals.length) return '4개 모두 비워 두어도 조립됩니다';
+  return `${vals.length}/4 입력됨 · ${vals.join(' · ')}`;
+}
 
 /* v2.2 A안(대화·명령 입력 중심): 홈의 입력창·빠른 실행 칩에서 Prompt Studio로 요청을 넘겨 즉시 분석·조립한다. */
 export function stageStudioRequest(text) {
@@ -26,6 +34,7 @@ export function stageStudioRequest(text) {
   ui.audience = ''; ui.context = ''; ui.constraints = ''; ui.format = '';
   ui.result = ''; ui.edited = false; ui.analysis = null; ui.recs = []; ui.audit = null;
   ui.blocks = []; ui.showBlocks = false; ui.showCode = false; ui.diff = null;
+  ui.optionalOpen = false; ui.reasonOpen = false;
   ui.pendingAssemble = true;
   if (currentRoute() === 'studio') rerender(); else navigate('studio');
   return true;
@@ -34,6 +43,7 @@ export function stageStudioRequest(text) {
 function applyVersionToUi(v) {
   ui.result = v.content || ''; ui.mode = v.mode || 'basic'; ui.edited = true; ui.audit = null;
   ui.blocks = splitPromptBlocks(ui.result); ui.showBlocks = false; ui.showCode = false; ui.diff = null;
+  ui.optionalOpen = false; ui.reasonOpen = false;
   if (v.request) { ui.request = v.request; }
   ui.analysis = v.analysis || analyzeRequest(ui.request || '');
   ui.recs = recommendCodes(ui.request || '');
@@ -172,7 +182,7 @@ export function renderStudio(root) {
   root.innerHTML = `<div class="view" data-view="studio">
     <div class="notice notice-top"><strong>이 화면은 규칙으로 프롬프트를 조립하고 점검만 합니다</strong> — AI가 답변을 생성하거나 결과를 보장하지 않습니다. 모든 처리는 이 기기 안에서만 합니다.</div>
 
-    <section class="card card-elev">
+    <section class="card card-elev studio-input-card" data-testid="studio-input-card">
       <div class="card-head">
         <div><h2 class="card-title">${icon('studio', 19)} 자연어 요청</h2><p class="card-sub">하고 싶은 일을 평서문으로 적으면 목적·유형을 분석해 구조화된 프롬프트로 조립합니다.</p></div>
       </div>
@@ -180,15 +190,24 @@ export function renderStudio(root) {
         <div class="field">
           <label class="field-label" for="studioRequest">요청 내용 <span class="opt">필수</span></label>
           <textarea id="studioRequest" class="textarea autogrow" rows="3" data-autogrow-max="220" placeholder="예: 30대 직장인을 위한 인스타그램 인물 화보 4컷 프롬프트를 설계하고 싶어">${xml(ui.request)}</textarea>
-          <div class="chip-scroll" style="gap:6px" aria-label="예시 요청">${EXAMPLES.map((e, i) => `<button type="button" class="chip" data-example="${i}">${esc(e)}</button>`).join('')}</div>
+          <div class="chip-scroll studio-examples" aria-label="예시 요청">${EXAMPLES.map((e, i) => `<button type="button" class="chip" data-example="${i}">${esc(e)}</button>`).join('')}</div>
         </div>
-        <div class="grid cols-2">
-          <div class="field"><label class="field-label" for="studioAudience">대상 · 사용자 <span class="opt">선택</span></label><input id="studioAudience" class="input" type="text" value="${xml(ui.audience)}" placeholder="예: 30대 직장인, 초보 운영자"></div>
-          <div class="field"><label class="field-label" for="studioContext">맥락 · 배경 자료 <span class="opt">선택</span></label><input id="studioContext" class="input" type="text" value="${xml(ui.context)}" placeholder="예: 동네 카페, 신제품 출시 전"></div>
-          <div class="field"><label class="field-label" for="studioConstraints">제약 조건 <span class="opt">선택 · 줄바꿈으로 구분</span></label><input id="studioConstraints" class="input" type="text" value="${xml(ui.constraints)}" placeholder="예: 500자 이내, 과장 표현 금지"></div>
-          <div class="field"><label class="field-label" for="studioFormat">출력 형식 <span class="opt">선택</span></label><input id="studioFormat" class="input" type="text" value="${xml(ui.format)}" placeholder="예: 표 / 체크리스트 / 4컷 목록"></div>
-        </div>
-        <div class="row row-wrap between">
+
+        <details class="studio-optional" data-testid="studio-optional" ${ui.optionalOpen ? 'open' : ''}>
+          <summary class="studio-optional-summary">
+            <span class="studio-optional-head"><span class="studio-optional-title">선택 입력</span><span class="studio-optional-sub">대상 · 맥락 · 제약 · 출력 형식</span></span>
+            <span class="studio-optional-state" data-testid="studio-optional-state">${esc(optionalStateText())}</span>
+            <span class="studio-optional-chev" aria-hidden="true">▾</span>
+          </summary>
+          <div class="studio-optional-body grid cols-2" id="studioOptionalFields">
+            <div class="field"><label class="field-label" for="studioAudience">대상 · 사용자 <span class="opt">선택</span></label><input id="studioAudience" class="input" type="text" value="${xml(ui.audience)}" placeholder="예: 30대 직장인, 초보 운영자"></div>
+            <div class="field"><label class="field-label" for="studioContext">맥락 · 배경 자료 <span class="opt">선택</span></label><input id="studioContext" class="input" type="text" value="${xml(ui.context)}" placeholder="예: 동네 카페, 신제품 출시 전"></div>
+            <div class="field"><label class="field-label" for="studioConstraints">제약 조건 <span class="opt">선택 · 줄바꿈으로 구분</span></label><input id="studioConstraints" class="input" type="text" value="${xml(ui.constraints)}" placeholder="예: 500자 이내, 과장 표현 금지"></div>
+            <div class="field"><label class="field-label" for="studioFormat">출력 형식 <span class="opt">선택</span></label><input id="studioFormat" class="input" type="text" value="${xml(ui.format)}" placeholder="예: 표 / 체크리스트 / 4컷 목록"></div>
+          </div>
+        </details>
+
+        <div class="studio-run-row">
           <div class="field">
             <span class="field-label" id="studioModeLbl">조립 모드</span>
             <div class="segmented" role="group" aria-labelledby="studioModeLbl">
@@ -196,7 +215,7 @@ export function renderStudio(root) {
               <button type="button" class="seg-btn ${ui.mode === 'expert' ? 'is-active' : ''}" data-mode="expert" aria-pressed="${ui.mode === 'expert'}">전문가형</button>
             </div>
           </div>
-          <div class="btn-row">
+          <div class="btn-row studio-run-actions">
             <button type="button" class="btn btn-ghost" data-act="reset">초기화</button>
             <button type="button" class="btn" data-act="assemble" data-testid="studio-assemble">${icon('spark', 17)} 분석 및 프롬프트 조립</button>
           </div>
@@ -205,27 +224,13 @@ export function renderStudio(root) {
       </div>
     </section>
 
-    <div id="studioAnalysis">${ui.analysis ? `
-      <section class="card">
-        <div class="card-head"><div><h2 class="card-title">${icon('search', 19)} 요청 분석</h2><p class="card-sub">키워드 규칙 기반 분류이며 의미 이해 모델이 아닙니다.</p></div></div>
-        <dl class="kv">
-          <dt>유형</dt><dd><span class="badge badge-accent">${esc(ui.analysis.type)}</span>${ui.analysis.secondaryType ? ` <span class="badge badge-neutral">+ ${esc(ui.analysis.secondaryType)}</span>` : ''}</dd>
-          <dt>목적</dt><dd>${esc(ui.analysis.purpose)}</dd>
-          <dt>추천 분야</dt><dd>${esc(ui.analysis.cat)}</dd>
-          <dt>감지 키워드</dt><dd>${ui.analysis.keywords.length ? ui.analysis.keywords.map((k) => `<span class="tag">${esc(k)}</span>`).join(' ') : '<span class="muted">감지된 키워드 없음 — 일반 작업으로 분류</span>'}</dd>
-        </dl>
-      </section>` : ''}
-    </div>
-
-    <section id="studioRecs">${ui.analysis ? renderRecs(s) : ''}</section>
-
-    ${ui.result ? `<section class="card card-elev">
+    ${ui.result ? `<section class="card card-elev studio-result-card" data-testid="studio-result-card">
       <div class="card-head"><div><h2 class="card-title">${icon('file', 19)} 조립된 프롬프트</h2><p class="card-sub">${ui.edited ? '직접 수정한 내용이 포함되어 있습니다.' : '아래 내용을 자유롭게 수정한 뒤 복사·저장하세요.'}</p></div>${ui.mode === 'expert' ? '<span class="badge badge-violet">전문가형</span>' : '<span class="badge badge-accent">기본형</span>'}</div>
       <textarea id="studioResult" class="prompt-box autogrow" rows="6" data-autogrow-max="520" spellcheck="false" aria-label="조립된 프롬프트">${xml(ui.result)}</textarea>
       <p class="hint prompt-meta mt-2" data-testid="studio-result-meta" aria-live="off">${esc(resultMeta(ui.result))}</p>
       <div class="btn-row prompt-actions mt-2" data-testid="studio-actions">
-        <button type="button" class="btn btn-primary" data-act="audit" data-testid="studio-audit">${icon('shield', 17)} 규칙 기반 검수</button>
-        <button type="button" class="btn btn-soft" data-act="copy" data-testid="studio-copy">${icon('copy', 17)} 복사</button>
+        <button type="button" class="btn btn-primary" data-act="copy" data-testid="studio-copy">${icon('copy', 17)} 복사</button>
+        <button type="button" class="btn btn-soft" data-act="audit" data-testid="studio-audit">${icon('shield', 17)} 규칙 기반 검수</button>
         <button type="button" class="btn btn-ghost" data-act="save" data-testid="studio-save">${icon('save', 17)} 프롬프트 저장</button>
         <button type="button" class="btn btn-ghost" data-act="toggle-blocks" data-testid="studio-block-toggle" aria-pressed="${ui.showBlocks}">${icon('edit', 17)} 항목별로 수정</button>
         <button type="button" class="btn btn-ghost" data-act="toggle-code" data-testid="studio-code-toggle" aria-pressed="${ui.showCode}">${icon('file', 17)} 코드블록 보기</button>
@@ -239,12 +244,27 @@ export function renderStudio(root) {
         <div class="block-edit-grid mt-2">${renderBlockEditors(ui.blocks.length ? ui.blocks : splitPromptBlocks(ui.result))}</div>
       </div>` : ''}
       <div class="mt-3" id="studioAudit">${ui.audit ? `<div class="card card-flat">${renderAuditHTML(ui.audit)}</div>` : ''}</div>
-      <div class="mt-3" id="studioReason" data-testid="studio-reason">${renderReasonHTML(s)}</div>
+      <div class="mt-3" id="studioReasonWrap">${renderReasonHTML(s)}</div>
     </section>` : ''}
+
+    <div class="studio-secondary" ${ui.analysis ? '' : 'hidden'}>
+      <div id="studioAnalysis">${ui.analysis ? `
+        <section class="card studio-meta-card" data-testid="studio-analysis-card">
+          <div class="card-head"><div><h2 class="card-title">${icon('search', 18)} 요청 분석</h2><p class="card-sub">키워드 규칙 기반 분류이며 의미 이해 모델이 아닙니다.</p></div></div>
+          <dl class="kv studio-kv">
+            <dt>유형</dt><dd><span class="badge badge-accent">${esc(ui.analysis.type)}</span>${ui.analysis.secondaryType ? ` <span class="badge badge-neutral">+ ${esc(ui.analysis.secondaryType)}</span>` : ''}</dd>
+            <dt>목적</dt><dd>${esc(ui.analysis.purpose)}</dd>
+            <dt>추천 분야</dt><dd>${esc(ui.analysis.cat)}</dd>
+            <dt>감지 키워드</dt><dd>${ui.analysis.keywords.length ? ui.analysis.keywords.map((k) => `<span class="tag">${esc(k)}</span>`).join(' ') : '<span class="muted">감지된 키워드 없음 — 일반 작업으로 분류</span>'}</dd>
+          </dl>
+        </section>` : ''}
+      </div>
+      <section id="studioRecs">${ui.analysis ? renderRecs(s) : ''}</section>
+    </div>
 
     <div id="studioDiff">${renderDiffPanel(s)}</div>
 
-    <section class="card">
+    <section class="card studio-versions-card">
       <div class="card-head"><div><h2 class="card-title">${icon('history', 19)} 저장된 스튜디오 버전</h2><p class="card-sub">저장할 때마다 새 버전이 됩니다. 불러오면 편집창으로 복원되고, 「현재와 비교」로 달라진 블록·줄을 확인할 수 있습니다.</p></div><span class="badge badge-neutral">${versions.length}건</span></div>
       ${versions.length ? `<div class="list">${versions.map((v) => `
         <div class="list-item studio-ver-item">
@@ -372,20 +392,24 @@ export function renderStudio(root) {
     const auditLine = ui.audit
       ? `준비도 ${ui.audit.score}/100 · 통과 ${ui.audit.summary.pass} · 보완 ${ui.audit.summary.warn} · 주의 ${ui.audit.summary.fail}${badItems.length ? ` — 보완 항목: ${badItems.map((it) => esc(it.name)).join(', ')}` : ' — 보완 항목 없음'}`
       : '아직 검수 전입니다. 「규칙 기반 검수」를 누르면 항목별 점검 결과가 이 요약에 표시됩니다.';
-    return `<section class="card card-flat studio-reason" aria-label="조립 근거">
-      <div class="card-head">
-        <div><h3 class="card-title">${icon('info', 18)} 왜 이렇게 조립했나요?</h3><p class="card-sub">적용된 로컬 규칙과 입력 처리 근거입니다. AI 판단이 아닙니다.</p></div>
-        <span class="badge badge-neutral">${ui.mode === 'expert' ? '전문가형' : '기본형'}</span>
-      </div>
-      <ul class="reason-list">
+    return `<details class="studio-reason" id="studioReason" data-testid="studio-reason" aria-label="조립 근거" ${ui.reasonOpen ? 'open' : ''}>
+      <summary class="studio-reason-summary">
+        <span class="studio-reason-sum-main">${icon('info', 17)}<span class="studio-reason-sum-title">왜 이렇게 조립했나요?</span></span>
+        <span class="studio-reason-sum-meta" data-testid="studio-reason-meta">${ui.audit ? `검수 요약 · 준비도 ${ui.audit.score}/100 · 통과 ${ui.audit.summary.pass} · 보완 ${ui.audit.summary.warn} · 주의 ${ui.audit.summary.fail}` : '적용된 로컬 규칙과 입력 처리 근거 · AI 판단 아님'}</span>
+        <span class="studio-reason-chev" aria-hidden="true">▾</span>
+      </summary>
+      <div class="studio-reason-body">
+        <p class="card-sub">적용된 로컬 규칙과 입력 처리 근거입니다. AI 판단이 아닙니다. <span class="badge badge-neutral">${ui.mode === 'expert' ? '전문가형' : '기본형'}</span></p>
+        <ul class="reason-list">
         <li><span class="reason-k">요청 분석</span><div class="reason-v">감지 키워드 ${a.keywords.length ? a.keywords.map((k) => `<span class="tag">${esc(k)}</span>`).join(' ') : '<span class="muted">없음(일반 작업)</span>'} → 유형 <strong>${esc(a.type)}</strong> · 목적 <strong>${esc(a.purpose)}</strong>${a.secondaryType ? ` (보조: ${esc(a.secondaryType)})` : ''}</div></li>
         <li><span class="reason-k">적용 규칙</span><div class="reason-v">${ui.mode === 'expert' ? '기본 5블록(역할·맥락·작업·제약·출력 형식) + [전문가 검증 절차] 4단계 + [자가 점검 체크리스트] 3항목' : '기본 5블록(역할·맥락·작업·제약·출력 형식)'}${ui.recs.length ? ` + [참조 코드 규칙] ${ui.recs.length}개` : ''} · 총 ${blockCount}개 블록</div></li>
         <li><span class="reason-k">제약 정규화</span><div class="reason-v">${cons.length ? `입력 제약 ${cons.length}개를 줄바꿈·세미콜론으로 나눠 불릿으로 넣었습니다: ${cons.map((c) => `'${esc(c)}'`).join(', ')}` : '별도 제약 미입력 → 기본 안내 1줄을 넣었습니다.'} + 항상 규칙 2줄(입력에 없는 사실 지어내지 않기 · 민감한 개인정보 제외)</div></li>
         <li><span class="reason-k">코드 추천</span><div class="reason-v">${recReason}</div></li>
         <li><span class="reason-k">검수 요약</span><div class="reason-v">${auditLine}</div></li>
         <li><span class="reason-k">결과</span><div class="reason-v">${ui.result.length}자 · ${blockCount}개 블록${ui.edited ? ' · 직접 수정 포함' : ''} · 로컬 규칙 기반 · AI 미연결</div></li>
-      </ul>
-    </section>`;
+        </ul>
+      </div>
+    </details>`;
   }
 
   function syncInputs() {
@@ -394,6 +418,8 @@ export function renderStudio(root) {
     ui.context = $('#studioContext').value;
     ui.constraints = $('#studioConstraints').value;
     ui.format = $('#studioFormat').value;
+    const st = $('[data-testid="studio-optional-state"]');
+    if (st) st.textContent = optionalStateText();
   }
 
   function assemble(note) {
@@ -404,7 +430,7 @@ export function renderStudio(root) {
     ui.result = buildStudioPrompt(ui, ui.analysis, ui.recs);
     ui.blocks = splitPromptBlocks(ui.result);
     ui.showBlocks = false; ui.showCode = false;
-    ui.diff = null;
+    ui.diff = null; ui.reasonOpen = false;
     ui.edited = false; ui.audit = null;
     // 코드 사용 이력 기록 (추천된 코드만)
     if (ui.recs.length) {
@@ -422,7 +448,7 @@ export function renderStudio(root) {
 
   function renderRecs(state) {
     if (state.codes.length === 0) {
-      return `<div class="notice notice-warn" data-testid="code-missing">
+      return `<div class="notice notice-muted" data-testid="code-missing">
         <strong>코드 미확보 · 코드 없이 규칙 조립</strong><br>
         등록된 비밀코드가 0건입니다(원본 607건 미확보 · 임의 생성 없음). 코드는 Secret Code Lab에서 직접 추가하거나 JSON/CSV로 가져올 수 있으며, 등록되면 요청에 맞는 코드를 최대 3개 자동 추천합니다.
       </div>`;
@@ -462,9 +488,15 @@ export function renderStudio(root) {
     else rerender();
   }));
   $('[data-act="reset"]')?.addEventListener('click', () => {
-    Object.assign(ui, { request: '', audience: '', context: '', constraints: '', format: '', result: '', edited: false, analysis: null, recs: [], audit: null, blocks: [], showBlocks: false, showCode: false, diff: null });
+    Object.assign(ui, { request: '', audience: '', context: '', constraints: '', format: '', result: '', edited: false, analysis: null, recs: [], audit: null, blocks: [], showBlocks: false, showCode: false, diff: null, optionalOpen: false, reasonOpen: false });
     rerender();
   });
+
+  // v2.4: 접이식 「선택 입력」·「조립 근거」의 열림 상태를 기억한다(리렌더 땐 그 상태로 다시 그린다).
+  const optDetails = $('[data-testid="studio-optional"]');
+  optDetails?.addEventListener('toggle', () => { ui.optionalOpen = optDetails.open; });
+  const reasonDetails = $('[data-testid="studio-reason"]');
+  reasonDetails?.addEventListener('toggle', () => { ui.reasonOpen = reasonDetails.open; });
 
   // 버전 비교(diff) 이벤트
   root.querySelectorAll('[data-diff-base]').forEach((b) => b.addEventListener('click', () => openDiff(b.dataset.diffBase, 'current')));

@@ -1153,3 +1153,131 @@ html[data-theme="dark"] .notice-top { background: var(--surface-2); color: var(-
 
 [data-view="image"] .card-sub,
 [data-view="experiment"] .card-sub { line-height: 1.55; }
+
+/* ───────────── v2.4: Prompt Studio · Prompt Library 「보기 쉽게」 — 정보 위계 · 점진적 공개 · 가독성 ───────────── */
+/* (레퍼런스: T151·T155·T158, G136·G137·G140·G141·G142, W126·W127·W130·W132·W135·W136) */
+
+/* 0) 공용: 중립 안내(앰버 경고를 낮춘 보조 공지) · 설명 줄 길이 제한(45~75자, W128·W129) */
+.notice-muted { background: var(--surface-2); color: var(--ink-2); border-color: var(--border); }
+.notice-muted strong { color: var(--ink); }
+.card-sub { max-width: 72ch; }
+
+/* 1) Prompt Studio — 입력(요청) → 결과 → 보조(분석·추천 코드·근거) */
+[data-view="studio"] .studio-input-card .card-sub { max-width: 66ch; }
+.studio-examples { gap: 8px; padding-bottom: 6px; margin-top: 2px; }
+
+/* 선택 입력 — 보조 정보라 기본 접힘. 접힌 줄에도 입력 현황을 한 줄로 보여 준다. */
+.studio-optional { border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); min-width: 0; }
+.studio-optional-summary {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  column-gap: 10px; row-gap: 2px; min-height: 48px; padding: 10px 13px;
+  cursor: pointer; list-style: none; border-radius: 14px; color: var(--ink-2);
+}
+.studio-optional-summary::-webkit-details-marker { display: none; }
+.studio-optional-summary:hover { background: var(--surface-3); border-radius: 14px; }
+.studio-optional-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.studio-optional-title { font-size: 0.86rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.studio-optional-sub { font-size: 0.76rem; color: var(--muted); }
+.studio-optional-state { grid-column: 1; font-size: 0.75rem; color: var(--muted); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.studio-optional-chev { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); font-size: 0.78rem; transition: transform 0.15s; }
+.studio-optional[open] .studio-optional-chev { transform: rotate(180deg); }
+.studio-optional[open] .studio-optional-summary { border-bottom: 1px solid var(--border); border-radius: 14px 14px 0 0; }
+.studio-optional-body { padding: 13px 13px 14px; gap: 12px; }
+
+/* 조립 모드 · 실행 줄 */
+.studio-run-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 14px; min-width: 0; }
+.studio-run-actions { margin-left: auto; }
+.studio-run-actions .btn[data-act="assemble"] { flex: 0 0 auto; }
+@media (max-width: 420px) {
+  .studio-run-row { align-items: stretch; }
+  .studio-run-actions { width: 100%; margin-left: 0; }
+  .studio-run-actions .btn[data-act="assemble"] { flex: 1 1 190px; }
+}
+
+/* 조립 결과 — 화면의 주인공. 액센트 테두리 + 채운 주 버튼 1개(복사) */
+.studio-result-card { border-color: color-mix(in srgb, var(--accent) 32%, var(--border)); }
+[data-view="studio"] .studio-result-card .card-sub { max-width: 62ch; }
+.studio-result-card .prompt-box { min-height: 240px; }
+.studio-result-card .prompt-actions { margin-top: 10px; }
+
+/* 조립 근거 — 보조 정보라 기본 접힘. 요약 줄에 검수 준비도가 바로 보인다. */
+.studio-reason { border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); min-width: 0; }
+.studio-reason-summary {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  column-gap: 10px; row-gap: 2px; min-height: 48px; padding: 10px 13px;
+  cursor: pointer; list-style: none; border-radius: 14px;
+}
+.studio-reason-summary::-webkit-details-marker { display: none; }
+.studio-reason-summary:hover { background: var(--surface-3); border-radius: 14px; }
+.studio-reason-sum-main { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-size: 0.9rem; font-weight: 800; color: var(--ink); line-height: 1.35; }
+.studio-reason-sum-main .ic { color: var(--accent); flex: 0 0 auto; }
+.studio-reason-sum-title { letter-spacing: -0.01em; }
+.studio-reason-sum-meta { grid-column: 1; font-size: 0.76rem; color: var(--muted); line-height: 1.45; }
+.studio-reason-chev { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); font-size: 0.78rem; transition: transform 0.15s; }
+.studio-reason[open] .studio-reason-chev { transform: rotate(180deg); }
+.studio-reason[open] .studio-reason-summary { border-bottom: 1px solid var(--border); border-radius: 14px 14px 0 0; }
+.studio-reason-body { padding: 12px 13px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.studio-reason-body .card-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.reason-list li { font-size: 0.84rem; line-height: 1.58; }
+
+/* 보조 구역(요청 분석 · 자동 추천 코드) — 결과 아래, 데스크톱 두 칸 */
+.studio-secondary { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; align-items: start; }
+@media (min-width: 1080px) { .studio-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.studio-secondary .card { box-shadow: none; }
+.studio-secondary .card-title { font-size: 0.96rem; }
+.studio-secondary .card-head { margin-bottom: 10px; }
+.studio-meta-card { padding: 14px; }
+.studio-kv { gap: 6px 12px; font-size: 0.84rem; line-height: 1.55; }
+
+/* 저장된 버전 — 목록 항목 여백 */
+.studio-versions-card .card-head { margin-bottom: 12px; }
+.studio-ver-item .li-actions { flex-wrap: wrap; }
+
+/* 2) Prompt Library — 툴바 · 카드 스캔성 · 상세 우선순위 */
+[data-view="library"] .lib-toolbar-card { padding: 14px; }
+[data-view="library"] .lib-toolbar { gap: 10px; }
+.lib-search-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.lib-search-row .lib-search { flex: 1 1 220px; min-width: 0; }
+.lib-toolbar-actions { flex: 0 0 auto; margin-left: auto; }
+@media (max-width: 560px) {
+  .lib-toolbar-actions { flex: 1 1 100%; margin-left: 0; }
+  .lib-toolbar-actions .btn { flex: 1 1 0; min-width: 0; }
+}
+.lib-cat-scroll { padding: 2px 12px 6px 2px; gap: 7px; }
+.lib-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.lib-filter-select { flex: 1 1 132px; width: auto; min-width: 0; }
+.lib-count-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.lib-count { font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+
+/* 목록 카드: 머리 줄(#번호 · 분야 · 난이도) → 제목 → 핵심 규칙 2줄 */
+[data-view="library"] .lib-card { padding: 14px 12px 14px 14px; gap: 8px; border-radius: 14px; align-items: flex-start; }
+[data-view="library"] .lib-card:hover { box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06); }
+html[data-theme="dark"] [data-view="library"] .lib-card:hover { box-shadow: none; }
+.lib-card-top { gap: 6px; row-gap: 4px; align-items: center; }
+.lib-card-num { font-size: 0.72rem; color: var(--muted-2); letter-spacing: 0.01em; }
+.lib-card-cat { background: var(--surface-2); border-color: var(--border); color: var(--ink-2); }
+.lib-card-level { margin-left: auto; }
+[data-view="library"] .lib-card-title { font-size: 0.97rem; font-weight: 800; line-height: 1.3; letter-spacing: -0.015em; margin-top: 6px; }
+[data-view="library"] .lib-card-desc { font-size: 0.8rem; line-height: 1.55; color: var(--muted); margin-top: 4px; }
+.lib-card .fav-btn { margin-top: -4px; margin-right: -4px; }
+
+/* 상세 패널: 머리 → 정보 표 → 스마트 입력/생성 → 결과(복사가 주 액션) */
+[data-view="library"] .lib-detail { padding: 16px; }
+@media (min-width: 640px) { [data-view="library"] .lib-detail { padding: 20px; } }
+.lib-detail-head { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
+.lib-detail-meta { gap: 6px; }
+.lib-detail-title-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 8px; min-width: 0; }
+.lib-detail-title-row .detail-title { flex: 1 1 200px; min-width: 0; font-size: 1.22rem; line-height: 1.3; letter-spacing: -0.025em; }
+.lib-detail-tools { flex: 0 0 auto; margin-left: auto; }
+.lib-kv { gap: 6px 12px; font-size: 0.84rem; line-height: 1.55; }
+.lib-kv dd { color: var(--ink-2); }
+.lib-kv-strong { font-weight: 700; color: var(--ink) !important; }
+.lib-build { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lib-build .section-label { margin-bottom: 2px; }
+.lib-mode-row { align-items: flex-end; gap: 10px; }
+.lib-result { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; min-width: 0; scroll-margin-top: 76px; }
+.lib-result-head { gap: 6px; }
+.lib-result-box { min-height: 240px; }
+.lib-result-hint { margin-top: 14px; padding: 12px 13px; border: 1px dashed var(--border-strong); border-radius: 12px; background: var(--surface-2); }
+/* 복사 직후 피드백은 즉시(전환 중간의 저대비 상태를 만들지 않는다) */
+.btn.is-copied, .btn-soft.is-copied { transition: none; }

@@ -12,6 +12,9 @@ const ui = {
 };
 let pendingFocusSearch = false;
 
+/* v2.4: 난이도 배지 색상 — 카드·상세에서 같은 규칙을 쓴다. */
+const levelBadgeCls = (lv) => (lv === '초급' ? 'badge-ok' : lv === '중급' ? 'badge-cyan' : 'badge-accent');
+
 /* v2.2 A안: 홈 빠른 실행 칩 「6.6 라이브러리 검색」 → 라이브러리로 이동해 검색창에 바로 포커스 */
 export function focusLibrarySearch() {
   pendingFocusSearch = true;
@@ -234,8 +237,8 @@ export function renderLibrary(root) {
       <div class="lib-card-main">
         <div class="lib-card-top">
           <span class="lib-card-num">${custom ? '<span class="badge badge-violet">나만의</span>' : `#${it.id}`}</span>
-          <span class="tag">${esc(it.cat)}</span>
-          <span class="badge ${it.level === '초급' ? 'badge-ok' : it.level === '중급' ? 'badge-cyan' : 'badge-accent'}">${esc(it.level)}</span>
+          <span class="tag lib-card-cat">${esc(it.cat)}</span>
+          <span class="badge lib-card-level ${levelBadgeCls(it.level)}">${esc(it.level)}</span>
         </div>
         <div class="lib-card-title">${hl(it.topic)}</div>
         <div class="lib-card-desc">${hl(it.rule || it.task || '')}</div>
@@ -248,55 +251,57 @@ export function renderLibrary(root) {
     const qs = selItem.questions && selItem.questions.length ? selItem.questions : DEFAULT_QUESTIONS;
     return `<div class="lib-detail card card-elev" data-testid="lib-detail">
       <button type="button" class="btn btn-ghost btn-sm back-btn" data-act="back">${icon('back', 16)} 목록으로</button>
-      <div class="detail-head">
-        <div class="grow">
-          <div class="row-wrap" style="gap:6px;margin-bottom:5px">
-            <span class="lib-card-num">${selItem.origin === 'custom' ? '나만의 프롬프트' : `NOAH 6.6 · #${selItem.id}`}</span>
-            <span class="tag">${esc(selItem.cat)}</span>
-            <span class="badge ${selItem.level === '초급' ? 'badge-ok' : selItem.level === '중급' ? 'badge-cyan' : 'badge-accent'}">${esc(selItem.level)}</span>
-          </div>
-          <h2 class="detail-title">${hl(selItem.topic)}</h2>
+      <div class="detail-head lib-detail-head">
+        <div class="lib-detail-meta row-wrap">
+          <span class="lib-card-num">${selItem.origin === 'custom' ? '나만의 프롬프트' : `NOAH 6.6 · #${selItem.id}`}</span>
+          <span class="tag lib-card-cat">${esc(selItem.cat)}</span>
+          <span class="badge ${levelBadgeCls(selItem.level)}">${esc(selItem.level)}</span>
         </div>
-        <div class="row">
-          <button type="button" class="fav-btn ${isFav ? 'is-on' : ''}" data-fav="${esc(selItem.id)}" aria-label="즐겨찾기" aria-pressed="${isFav}">${icon('star', 22)}</button>
-          ${selItem.origin === 'custom' ? `<button type="button" class="icon-btn" data-edit-own="${esc(selItem.id)}" aria-label="나만의 프롬프트 수정">${icon('edit', 19)}</button><button type="button" class="icon-btn" data-del-own="${esc(selItem.id)}" aria-label="나만의 프롬프트 삭제">${icon('trash', 19)}</button>` : ''}
+        <div class="lib-detail-title-row">
+          <h2 class="detail-title">${hl(selItem.topic)}</h2>
+          <div class="row lib-detail-tools">
+            <button type="button" class="fav-btn ${isFav ? 'is-on' : ''}" data-fav="${esc(selItem.id)}" aria-label="즐겨찾기" aria-pressed="${isFav}">${icon('star', 22)}</button>
+            ${selItem.origin === 'custom' ? `<button type="button" class="icon-btn" data-edit-own="${esc(selItem.id)}" aria-label="나만의 프롬프트 수정">${icon('edit', 19)}</button><button type="button" class="icon-btn" data-del-own="${esc(selItem.id)}" aria-label="나만의 프롬프트 삭제">${icon('trash', 19)}</button>` : ''}
+          </div>
         </div>
       </div>
-      <dl class="kv mt-3">
+      <dl class="kv lib-kv mt-3">
         <dt>필요 입력</dt><dd>${esc(selItem.fields || '별도 없음')}</dd>
-        <dt>핵심 규칙</dt><dd>${esc(selItem.rule || '-')}</dd>
+        <dt>핵심 규칙</dt><dd class="lib-kv-strong">${esc(selItem.rule || '-')}</dd>
         <dt>출력 형식</dt><dd>${esc(selItem.format || '-')}</dd>
         <dt>작업 지시</dt><dd style="white-space:pre-wrap">${esc(selItem.task || '-')}</dd>
         ${(selItem.check || []).length ? `<dt>점검 항목</dt><dd>${selItem.check.map((c) => `<div>· ${esc(c)}</div>`).join('')}</dd>` : ''}
       </dl>
       <hr class="hr mt-3">
-      <div class="section-label mt-3">스마트 입력 질문</div>
-      <div class="question-list">
-        ${qs.map((qq, i) => `<div class="field q-item"><label class="field-label" for="libQ${i}">${esc(qq.label)}</label><textarea class="textarea textarea-sm" id="libQ${i}" data-q="${i}" rows="2" placeholder="${esc(qq.label)} 입력">${esc(ui.answers[i] || '')}</textarea></div>`).join('')}
-        <div class="field"><label class="field-label" for="libExtra">추가 요청 · 제약 <span class="opt">선택</span></label><textarea class="textarea textarea-sm" id="libExtra" rows="2" placeholder="예: 500자 이내, 존댓말, 특정 예시 포함">${esc(ui.extra)}</textarea></div>
-      </div>
-      <div class="row row-wrap between mt-3">
-        <div class="field">
-          <span class="field-label" id="libModeLbl">조립 모드</span>
-          <div class="segmented" role="group" aria-labelledby="libModeLbl">
-            <button type="button" class="seg-btn ${ui.mode === 'basic' ? 'is-active' : ''}" data-libmode="basic" aria-pressed="${ui.mode === 'basic'}">기본형</button>
-            <button type="button" class="seg-btn ${ui.mode === 'expert' ? 'is-active' : ''}" data-libmode="expert" aria-pressed="${ui.mode === 'expert'}">전문가형</button>
+      <section class="lib-build" aria-label="스마트 입력과 프롬프트 생성">
+        <div class="section-label">스마트 입력 질문</div>
+        <div class="question-list">
+          ${qs.map((qq, i) => `<div class="field q-item"><label class="field-label" for="libQ${i}">${esc(qq.label)}</label><textarea class="textarea textarea-sm" id="libQ${i}" data-q="${i}" rows="2" placeholder="${esc(qq.label)} 입력">${esc(ui.answers[i] || '')}</textarea></div>`).join('')}
+          <div class="field"><label class="field-label" for="libExtra">추가 요청 · 제약 <span class="opt">선택</span></label><textarea class="textarea textarea-sm" id="libExtra" rows="2" placeholder="예: 500자 이내, 존댓말, 특정 예시 포함">${esc(ui.extra)}</textarea></div>
+        </div>
+        <div class="row row-wrap between lib-mode-row">
+          <div class="field">
+            <span class="field-label" id="libModeLbl">조립 모드</span>
+            <div class="segmented" role="group" aria-labelledby="libModeLbl">
+              <button type="button" class="seg-btn ${ui.mode === 'basic' ? 'is-active' : ''}" data-libmode="basic" aria-pressed="${ui.mode === 'basic'}">기본형</button>
+              <button type="button" class="seg-btn ${ui.mode === 'expert' ? 'is-active' : ''}" data-libmode="expert" aria-pressed="${ui.mode === 'expert'}">전문가형</button>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn ${ui.edited ? 'btn-soft' : ''}" data-act="lib-generate" data-testid="lib-generate">${icon('spark', 17)} 프롬프트 생성</button>
           </div>
         </div>
-        <div class="btn-row">
-          <button type="button" class="btn" data-act="lib-generate" data-testid="lib-generate">${icon('spark', 17)} 프롬프트 생성</button>
-        </div>
-      </div>
-      ${ui.edited ? `<div class="stack mt-3">
-        <div class="row between row-wrap"><span class="field-label">생성 · 편집 결과 <span class="opt">직접 편집할 수 있습니다</span></span><span class="badge badge-neutral" id="libCharCount">${ui.edited.length}자</span></div>
-        <textarea class="prompt-box" id="libEdited" rows="12" spellcheck="false" aria-label="생성된 프롬프트 (직접 편집)" data-testid="lib-edited">${esc(ui.edited)}</textarea>
-        <div class="btn-row">
+      </section>
+      ${ui.edited ? `<section class="lib-result" aria-label="생성된 프롬프트">
+        <div class="row between row-wrap lib-result-head"><span class="field-label">생성 · 편집 결과 <span class="opt">직접 편집할 수 있습니다</span></span><span class="badge badge-neutral" id="libCharCount">${ui.edited.length}자</span></div>
+        <textarea class="prompt-box lib-result-box" id="libEdited" rows="10" spellcheck="false" aria-label="생성된 프롬프트 (직접 편집)" data-testid="lib-edited">${esc(ui.edited)}</textarea>
+        <div class="btn-row lib-result-actions">
+          <button type="button" class="btn btn-primary" data-act="lib-copy" data-testid="lib-copy">${icon('copy', 17)} 복사</button>
           <button type="button" class="btn btn-soft" data-act="lib-audit" data-testid="lib-audit">${icon('shield', 17)} 자동 검수</button>
-          <button type="button" class="btn btn-ghost" data-act="lib-copy" data-testid="lib-copy">${icon('copy', 17)} 복사</button>
           <button type="button" class="btn btn-ghost" data-act="lib-share">${icon('share', 17)} 공유</button>
           <button type="button" class="btn btn-ghost" data-act="lib-txt" data-testid="lib-txt">${icon('download', 17)} TXT 저장</button>
         </div>
-      </div>` : '<p class="hint mt-3">질문에 답한 뒤 「프롬프트 생성」을 누르면 결과가 여기에 나타납니다. 생성 없이 직접 작성해도 됩니다.</p>'}
+      </section>` : '<p class="hint lib-result-hint">질문에 답한 뒤 「프롬프트 생성」을 누르면 결과가 여기에 나타납니다. 생성 없이 직접 작성해도 됩니다.</p>'}
       <div class="mt-3" id="libAudit">${ui.audit ? `<div class="card card-flat">${renderAuditHTML(ui.audit)}</div>` : ''}</div>
     </div>`;
   })() : `<div class="lib-detail lib-detail-empty"><div class="empty"><span class="empty-icon">${icon('book', 24)}</span><div class="empty-title">프롬프트를 선택하세요</div><div class="empty-desc">왼쪽 목록에서 주제를 고르면 스마트 입력 질문과 조립 도구가 여기에 표시됩니다.</div></div></div>`;
@@ -304,26 +309,26 @@ export function renderLibrary(root) {
   root.innerHTML = `<div class="view" data-view="library">
     <div class="notice notice-top"><strong>6.6 원본 150개를 한 글자도 바꾸지 않고 보존했습니다</strong> — 생성·검수는 로컬 규칙으로만 동작합니다. AI 모델에 연결하지 않습니다.</div>
 
-    <section class="card">
+    <section class="card lib-toolbar-card">
       <div class="lib-toolbar">
-        <div class="row row-wrap between">
-          <div class="lib-search grow" style="min-width:200px"><span>${icon('search', 18)}</span><input class="input" id="libSearch" type="search" placeholder="주제·규칙·작업 지시·출력 형식 검색 (150개 + 나만의 프롬프트)" value="${esc(ui.q)}" aria-label="프롬프트 검색" data-testid="lib-search"></div>
-          <div class="btn-row">
+        <div class="lib-search-row">
+          <div class="lib-search grow"><span>${icon('search', 18)}</span><input class="input" id="libSearch" type="search" placeholder="주제·규칙·작업 지시·출력 형식 검색 (150개 + 나만의 프롬프트)" value="${esc(ui.q)}" aria-label="프롬프트 검색" data-testid="lib-search"></div>
+          <div class="btn-row lib-toolbar-actions">
             <button type="button" class="btn btn-ghost btn-sm" data-act="guide" data-testid="lib-guide">${icon('book', 16)} 사용 설명서</button>
-            <button type="button" class="btn btn-sm" data-act="add-own" data-testid="lib-add-own">${icon('plus', 16)} 나만의 프롬프트</button>
+            <button type="button" class="btn btn-soft btn-sm" data-act="add-own" data-testid="lib-add-own">${icon('plus', 16)} 나만의 프롬프트</button>
           </div>
         </div>
-        <div class="row row-wrap">
-          <select class="select" id="libCat" aria-label="분야 필터" style="width:auto;min-width:150px"><option value="전체" ${ui.cat === '전체' ? 'selected' : ''}>분야: 전체 (${items.length})</option>${cats.slice(1).map((c) => `<option value="${esc(c)}" ${ui.cat === c ? 'selected' : ''}>${esc(c)} (${countsByCat[c] || 0})</option>`).join('')}</select>
-          <select class="select" id="libLevel" aria-label="난이도 필터" style="width:auto;min-width:120px"><option value="전체" ${ui.level === '전체' ? 'selected' : ''}>난이도: 전체</option>${LIB_LEVELS.map((l) => `<option value="${esc(l)}" ${ui.level === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-          <button type="button" class="chip ${ui.favOnly ? 'is-active' : ''}" id="libFavOnly" aria-pressed="${ui.favOnly}">${icon('star', 15)} 즐겨찾기만</button>
-          <button type="button" class="chip ${ui.recentOnly ? 'is-active' : ''}" id="libRecentOnly" aria-pressed="${ui.recentOnly}" data-testid="lib-recent-only">${icon('clock', 15)} 최근 본 <span class="chip-count">${recentList.length}</span></button>
-          <span class="muted" style="font-size:.8rem" data-testid="lib-count">표시 ${filtered.length} / ${items.length} · 원본 6.6 ${LIBRARY66.length} · 나만의 ${s.customPrompts.length}</span>
-        </div>
-        <div class="chip-scroll" aria-label="분야 빠른 필터">
+        <div class="chip-scroll lib-cat-scroll" aria-label="분야 빠른 필터">
           <button type="button" class="chip ${ui.cat === '전체' ? 'is-active' : ''}" data-cat="전체">전체 <span class="chip-count">${items.length}</span></button>
           ${LIB_CATEGORIES.map((c) => `<button type="button" class="chip ${ui.cat === c ? 'is-active' : ''}" data-cat="${esc(c)}">${esc(c)} <span class="chip-count">${countsByCat[c] || 0}</span></button>`).join('')}
         </div>
+        <div class="lib-filter-row">
+          <select class="select lib-filter-select" id="libCat" aria-label="분야 필터"><option value="전체" ${ui.cat === '전체' ? 'selected' : ''}>분야: 전체 (${items.length})</option>${cats.slice(1).map((c) => `<option value="${esc(c)}" ${ui.cat === c ? 'selected' : ''}>${esc(c)} (${countsByCat[c] || 0})</option>`).join('')}</select>
+          <select class="select lib-filter-select" id="libLevel" aria-label="난이도 필터"><option value="전체" ${ui.level === '전체' ? 'selected' : ''}>난이도: 전체</option>${LIB_LEVELS.map((l) => `<option value="${esc(l)}" ${ui.level === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+          <button type="button" class="chip ${ui.favOnly ? 'is-active' : ''}" id="libFavOnly" aria-pressed="${ui.favOnly}">${icon('star', 15)} 즐겨찾기만</button>
+          <button type="button" class="chip ${ui.recentOnly ? 'is-active' : ''}" id="libRecentOnly" aria-pressed="${ui.recentOnly}" data-testid="lib-recent-only">${icon('clock', 15)} 최근 본 <span class="chip-count">${recentList.length}</span></button>
+        </div>
+        <div class="lib-count-row"><span class="muted lib-count" data-testid="lib-count">표시 ${filtered.length} / ${items.length} · 원본 6.6 ${LIBRARY66.length} · 나만의 ${s.customPrompts.length}</span></div>
       </div>
     </section>
 
@@ -392,9 +397,12 @@ export function renderLibrary(root) {
       toast(ui.mode === 'expert' ? '전문가형으로 다시 조립했습니다.' : '기본형으로 다시 조립했습니다.', 'info');
     }));
     $('[data-act="lib-generate"]')?.addEventListener('click', () => {
+      const first = !ui.edited;
       ui.edited = buildLibraryPrompt(selItem, ui.answers, ui.extra, ui.mode);
       ui.audit = null; saveDraft(); rerender();
       toast(selItem.origin === '6.6' ? `#${selItem.id} 「${selItem.topic}」 프롬프트를 조립했습니다.` : `「${selItem.topic}」 프롬프트를 조립했습니다.`, 'success');
+      // v2.4: 결과가 처음 나타나면 결과 구역(편집창 + 복사 줄)이 화면에 들어오게 한다.
+      if (first) requestAnimationFrame(() => root.querySelector('.lib-result')?.scrollIntoView({ block: 'start' }));
     });
     const editedEl = $('#libEdited');
     editedEl?.addEventListener('input', () => {
