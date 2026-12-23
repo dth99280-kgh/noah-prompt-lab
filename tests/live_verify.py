@@ -7,7 +7,7 @@
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
   2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 1.9.0
   3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (v1.9 Secret Code Lab CSV 내보내기 · 토스트 hover 일시정지 · v1.8 Experiment 항목별 반복 통계 · 삭제 되돌리기 토스트)
-  4) 대표 스크린샷 4장 저장 (noah-prompt-lab-v19-live-desktop-codes-csv.png · mobile390-codes-csv.png · desktop-toast-pause.png · mobile390-exp-stats.png)
+  4) 대표 스크린샷 4장 저장 (noah-prompt-lab-v19-live-desktop-codes-csv.png · desktop-toast-pause.png · mobile390-codes-csv.png · mobile390-undo-toast.png)
 """
 import argparse
 import hashlib
@@ -265,7 +265,7 @@ def main():
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-runs-card\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'instant' }); }")
         page.wait_for_timeout(400)
         check_a11y(page, report, "experiment-runs", 1280)
-        # v1.8: 항목별 반복 통계(평균 (SD · n)) 확인 + 대표 스크린샷 1
+        # v1.8: 항목별 반복 통계(평균 (SD · n)) 확인
         exp_stats = page.evaluate("""() => { const el = document.querySelector('[data-testid="exp-criterion-stats"]'); const t = el ? el.innerText : ''; const cell = document.querySelector('[data-crit-stat="A:identity"]'); return { present: !!el, cell: cell ? cell.innerText : '', hasPlusMinus: t.includes('±'), sub: t.includes('표본 표준편차(n−1)') }; }""")
         report["exp_stats_v18"] = exp_stats
         if not (exp_stats["present"] and "SD" in exp_stats["cell"] and "n=2" in exp_stats["cell"] and not exp_stats["hasPlusMinus"] and exp_stats["sub"]):
@@ -273,11 +273,9 @@ def main():
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-criterion-stats\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80, behavior: 'instant' }); }")
         page.wait_for_timeout(300)
         check_a11y(page, report, "experiment-stats", 1280)
-        shot = shots / "noah-prompt-lab-v18-live-desktop-exp-stats.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.locator("[data-act='close']").first.click()
         page.wait_for_timeout(200)
-        # v1.8: 실험 삭제 → 「되돌리기」 토스트 → 대표 스크린샷 2 → 되돌리기로 원복
+        # v1.8: 실험 삭제 → 「되돌리기」 토스트 → 되돌리기로 원복
         exp_before = len(page.evaluate("() => window.NOAH_LAB.getState().experiments"))
         page.locator(".list-item", has_text="보조").locator("[data-del]").first.click()
         page.wait_for_selector('.modal [data-act="ok"]', timeout=5000)
@@ -288,8 +286,6 @@ def main():
         report["undo_v18_desktop"] = undo_geo
         if not (undo_geo["label"] == "되돌리기" and undo_geo["after"] == exp_before - 1 and undo_geo["h"] >= 44 and undo_geo["left"] >= 0 and undo_geo["right"] <= undo_geo["bw"] and undo_geo["scroll"] <= 1):
             report["errors"].append(f"삭제 되돌리기 토스트 이상(desktop): {undo_geo}")
-        shot = shots / "noah-prompt-lab-v18-live-desktop-undo-toast.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.click('[data-testid="toast-undo-delete"]')
         page.wait_for_timeout(350)
         if len(page.evaluate("() => window.NOAH_LAB.getState().experiments")) != exp_before:
