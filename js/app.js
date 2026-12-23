@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.6 — 앱 셸 · 해시 라우터 · 테마/글자 크기 · 키보드 단축키 · PWA 등록
+// NOAH AI PROMPT LAB v1.7 — 앱 셸 · 해시 라우터 · 테마/글자 크기 · 키보드 단축키 · PWA 등록
 import { ROUTES } from './constants.js';
 import { getState, subscribe, update, getLoadProblem } from './store.js';
 import { applyAppearance, FONT_LABELS } from './appearance.js';
@@ -56,7 +56,7 @@ function sidebarHTML() {
     <nav aria-label="주 메뉴">${nav}</nav>
     <div class="side-foot">
       <span class="ai-badge">${icon('alert', 15)} 로컬 규칙 기반 · AI 미연결</span>
-      <div class="side-foot-meta">v1.6.0 · schema v1<br>데이터는 이 브라우저에만 저장 · ? 도움말</div>
+      <div class="side-foot-meta">v1.7.0 · schema v1<br>데이터는 이 브라우저에만 저장 · ? 도움말</div>
     </div>`;
 }
 
@@ -99,7 +99,7 @@ function renderRoute() {
   const subEl = document.getElementById('pageSub');
   if (titleEl) titleEl.textContent = route.title;
   if (subEl) subEl.textContent = route.sub;
-  document.title = `${route.title} · NOAH AI PROMPT LAB v1.6`;
+  document.title = `${route.title} · NOAH AI PROMPT LAB v1.7`;
 
   document.querySelectorAll('[data-route]').forEach((a) => {
     const on = a.dataset.route === route.id;
@@ -221,7 +221,7 @@ function boot() {
 
   // 테스트·진단용 읽기 전용 핸들 (상태를 직접 수정하지 않음)
   window.NOAH_LAB = {
-    version: '1.6.0',
+    version: '1.7.0',
     routes: ROUTES.map((r) => r.id),
     getState: () => getState(),
     openHelp: openHelpModal,

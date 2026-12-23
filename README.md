@@ -1,4 +1,4 @@
-# 🧪 NOAH AI PROMPT LAB v1.6
+# 🧪 NOAH AI PROMPT LAB v1.7
 
 무료 · 오프라인 · 로컬 우선 **프롬프트 연구 도구** (무빌드 정적 웹앱 / PWA).
 HTML + CSS + Vanilla ES Modules + localStorage(+IndexedDB 이미지 보관) + Service Worker로 만들었으며, 빌드 도구(Node.js 등) 없이 GitHub Pages에서 그대로 동작합니다.
@@ -15,10 +15,10 @@ HTML + CSS + Vanilla ES Modules + localStorage(+IndexedDB 이미지 보관) + Se
 | 메뉴 | 주요 기능 |
 |---|---|
 | **Dashboard** | 원본 150개 무결성 표시(난이도 문구는 nowrap 토막으로 정리), 시크릿 코드 0건(원본 607건 미확보) 배지, 검증 등급 분포, 이미지 설계·실험·리서치 수, 마지막 백업 시각 알림과 백업 버튼, 빠른 이동, 최근 활동 |
-| **Prompt Studio** | 자연어 요청 → 목적·유형 분석(키워드 규칙) → 등록 코드 중 최대 3개 자동 추천(일치 점수·겹친 단어 근거 표시, 0건이면 「코드 미확보 · 코드 없이 규칙 조립」 안내) → 역할·맥락·작업·제약·출력 형식 조립(기본형/전문가형) → **「왜 이렇게 조립했나요?」 근거 패널**(요청 분석·적용 규칙·제약 정규화·코드 추천 근거·검수 요약) → **항목별(블록) 수정**(`[역할]`·`[맥락]` 등 블록 하나만 고치면 나머지 블록 유지, 전체 즉시 재조립) · **복사용 코드블록 보기** → 규칙 기반 검수(길이·역할·맥락·작업·제약·출력형식·검증·스마트입력·구체성·중복·모순·개인정보·주장·자리표시자) → 복사(폴백·수동 복사 모달) · 저장 · 직접 수정 · 버전 불러오기/삭제 → **버전 비교(diff)**: 저장 버전 간 또는 「현재와 비교」, 블록 이름·줄 단위 LCS 비교로 변경/추가/삭제 블록·줄 강조(빈 줄·줄 끝 공백 차이는 무시, 바뀐 블록만 보기 토글) → **v1.6**: 결과·요청 textarea **자동 높이**(상한 520px/220px에서 내부 스크롤) · 결과 **글자 수·줄 수 요약** · 모바일(〈960px)에서 결과 동작 줄이 하단 내비게이션 위에 **sticky 고정** · 복사 성공 시 누른 버튼이 1.6초 **「복사됨」**으로 전환 |
+| **Prompt Studio** | 자연어 요청 → 목적·유형 분석(키워드 규칙) → 등록 코드 중 최대 3개 자동 추천(일치 점수·겹친 단어 근거 표시, 0건이면 「코드 미확보 · 코드 없이 규칙 조립」 안내) → 역할·맥락·작업·제약·출력 형식 조립(기본형/전문가형) → **「왜 이렇게 조립했나요?」 근거 패널**(요청 분석·적용 규칙·제약 정규화·코드 추천 근거·검수 요약) → **항목별(블록) 수정**(`[역할]`·`[맥락]` 등 블록 하나만 고치면 나머지 블록 유지, 전체 즉시 재조립) · **복사용 코드블록 보기** → 규칙 기반 검수(길이·역할·맥락·작업·제약·출력형식·검증·스마트입력·구체성·중복·모순·개인정보·주장·자리표시자) → 복사(폴백·수동 복사 모달) · 저장 · 직접 수정 · 버전 불러오기/삭제 → **버전 비교(diff)**: 저장 버전 간 또는 「현재와 비교」, 블록 이름·줄 단위 LCS 비교로 변경/추가/삭제 블록·줄 강조(빈 줄·줄 끝 공백 차이는 무시, 바뀐 블록만 보기 토글) → **v1.6**: 결과·요청 textarea **자동 높이**(상한 520px/220px에서 내부 스크롤) · 결과 **글자 수·줄 수 요약** · 모바일(〈960px)에서 결과 동작 줄이 하단 내비게이션 위에 **sticky 고정** · 복사 성공 시 누른 버튼이 1.6초 **「복사됨」**으로 전환 · **v1.7**: 모바일에서 결과 **글자 수·줄 수 요약이 고정 동작 막대 바로 위에 sticky**로 따라오고, **토스트는 요약·동작 막대 위로 올라가** 겹치지 않음(320px대 동작 버튼 2열 격자) |
 | **Secret Code Lab** | 빈 상태(「원본 607건 미확보 · 임의 생성 없음」), 코드 수동 추가/수정/삭제, **빈 JSON·CSV 템플릿 다운로드**(칸 이름만 있고 예시 코드 0건), **JSON·CSV 가져오기**(미리보기 → 중복·충돌 후보·형식 오류 탐지 → 충돌 후보는 「비교·해소」 모달에서 기존 코드와 가져올 항목을 나란히 비교하고 **새 코드로 유지 / 기존 코드에 병합 / 건너뛰기** 선택 → 승인 후 반영), **가져오기 결과 요약 카드**(추가·병합·건너뜀, 직전 상태는 History 스냅숏으로 복원 가능), **코드 상세 모달**(정의·별칭·검증 등급·출처·전체 사용 이력 타임라인), 검색·분류·검증 등급 4단계(검증 완료/정의 확인/의미 추정/검증 대기)·별칭(aliases)·출처·충돌 감지·사용 이력 |
 | **Prompt Library** | 6.6 원본 **150개 무손실** + 분야 15종 필터 + 난이도·검색(**검색어 하이라이트** `<mark>`) + **최근 본 항목**(최신 8개, 기기 로컬, 「최근 본」 칩) + 즐겨찾기(「즐겨찾기만」 칩) + 스마트 입력 질문(`questions`) + 기본형/전문가형 생성 + 직접 편집 + 자동 검수 + 복사/공유/TXT 저장 + 사용 설명서 모달 + 나만의 프롬프트 추가·수정·삭제 |
-| **Image Engine** | **10개 핵심 기술 태그**(Reverse Prompting, Identity Lock, Structured Prompting, Constraint Prompting, Visual Anchoring, Negative Prompting, Iterative Refinement, Signature Branding, Character Consistency, Prompt Optimization), **17단계 정밀 설계**(목적별 자동 추천·선택 단계만 활성, 전부 필수 아님 · **v1.6 진행 요약**: 「내용 입력 M / 활성 N」·진행 막대·단계별 `완료`/`비어 있음` 배지·「비어 있는 첫 단계로」 이동·입력 중 실시간 갱신·생성 시 빈 활성 단계 수 안내), **재현·제어 파라미터 전용 필드**(시드·모델·버전·화면 비율·해상도·스타일 참조 `--sref`·캐릭터 참조 `--cref`·캐릭터 가중치 `--cw`)와 **레퍼런스 시트 4칸 메모**(인물·의상·배경·스타일), 레퍼런스 이미지 로컬 등록(1280px JPEG 압축 → IndexedDB, 실패 시 인라인 폴백), **관찰 사실 vs 추정 정보 분리 입력**, 오류 유형 기록, 조합 프롬프트 생성·복사·버전 관리 |
+| **Image Engine** | **10개 핵심 기술 태그**(Reverse Prompting, Identity Lock, Structured Prompting, Constraint Prompting, Visual Anchoring, Negative Prompting, Iterative Refinement, Signature Branding, Character Consistency, Prompt Optimization), **17단계 정밀 설계**(목적별 자동 추천·선택 단계만 활성, 전부 필수 아님 · **v1.6 진행 요약**: 「내용 입력 M / 활성 N」·진행 막대·단계별 `완료`/`비어 있음` 배지·「비어 있는 첫 단계로」 이동·입력 중 실시간 갱신·생성 시 빈 활성 단계 수 안내 · **v1.7 단계별 좋은 예/나쁜 예**: 활성 17단계 각각에 짧은 `좋은 예`·`나쁜 예` 한 줄 힌트), **재현·제어 파라미터 전용 필드**(시드·모델·버전·화면 비율·해상도·스타일 참조 `--sref`·캐릭터 참조 `--cref`·캐릭터 가중치 `--cw`)와 **레퍼런스 시트 4칸 메모**(인물·의상·배경·스타일), 레퍼런스 이미지 로컬 등록(1280px JPEG 압축 → IndexedDB, 실패 시 인라인 폴백), **관찰 사실 vs 추정 정보 분리 입력**, 오류 유형 기록, 조합 프롬프트 생성·복사·버전 관리 |
 | **Experiment Lab** | A(간결 일반형) / B(외부 상세 원본형) / C(NOAH 최적화형) 비교 실험, 7개 항목 **100점 배점**(인물 정체성 25 · 명령 준수율 20 · 자연스러움/해부학 15 · 시각적 완성도 15 · 디테일 10 · 반복 일관성 10 · 효율성 5), 합계·평균·표준편차 실시간 자동 계산, **인라인 SVG 7축 레이더 차트 + 총점 막대**(입력 즉시 갱신), **항목별 최고/최저 변형 배지**, **반복 실행(run) 기록·집계**(변형별 실행 수·평균 합계·최소·최대·범위), **실험 목록 검색·필터·정렬·표로 비교**, **항목별 점수 근거 메모**, **Markdown 결과 내보내기**, 반복 결과·실패 원인 기록. **초기 가상 실험·점수 0건** |
 | **Research Center** | 외부 자료(프롬프트·이미지·PDF·강의·문서) 등록·수정·삭제, 출처/수집일/핵심 기술/중복 여부/검증 수준/가치/비용/판정(도입·부분 도입·보류·불필요), 판정·유형·검색과 함께 쓰는 **기술 태그 필터 칩**, **항목 상세 모달**(전체 필드·메모·등록/수정 시각), **빈 Markdown·JSON 템플릿 다운로드**(칸 이름만·예시 자료 0건) + **Markdown/JSON 가져오기 미리보기**(가져올 항목·중복 건너뜀·형식 오류 → 반영, History 스냅숏) |
 | **History** | 프롬프트·코드·이미지 설계·실험·리서치·설정 변경 이력 조회, 유형/검색 필터, 최근 30건 **스냅숏 복원 미리보기**(복원하면 생김·사라짐·바뀜을 컬렉션별로 먼저 표시) → 복원(복원 직전 상태도 스냅숏으로 자동 저장), 복원 직후 **「복원 되돌리기」 Undo 토스트**(약 10초), 이력 비우기 |
@@ -89,7 +89,7 @@ LD_LIBRARY_PATH=/workspace/pwlibs/usr/lib/x86_64-linux-gnu:/workspace/.libs/usr/
 python3 tests/test_prompt_lab.py
 ```
 
-`tests/test_prompt_lab.py`는 로컬 서버를 띄워 Playwright Chromium으로 17개 테스트를 실행합니다.
+`tests/test_prompt_lab.py`는 로컬 서버를 띄워 Playwright Chromium으로 18개 테스트를 실행합니다.
 
 1. `test_01_data_lossless_150` — 원본 6.6 `DATA` 150개와 추출 데이터 필드별 100% 일치, 15분야·60/45/45 확인
 2. `test_02_navigation_all_menus` — 데스크톱 사이드바 / 모바일 하단 내비게이션으로 9개 메뉴 이동
@@ -114,6 +114,8 @@ python3 tests/test_prompt_lab.py
 16. `test_16_v15_experiment_runs_compare_and_help_shortcuts` — v1.5 신규 기능: 순수 함수 `aggregateRuns`·`criterionExtremes`·`totalOf`·`isTypingContext`·`routeForDigit`, Experiment Lab 항목별 최고/최저 배지(실시간 갱신)·반복 실행(run) 기록·집계 표(실행 수·평균·최소·최대·범위)·실행 삭제·저장/재열기·v1.4 데이터(`runs` 없음) 호환·Markdown 내보내기(반복 실행 집계·항목별 최고/최저), 실험 목록 검색·필터(전체/점수 있음/반복 2회 이상/점수 없음)·정렬(최근 수정/평균 합계/제목)·표로 비교, 도움말 모달(빠른 시작 9개 메뉴 지도·단축키 그룹·JSON 백업 버튼), `?`·`Ctrl+/`·`/`·`g→1~9`·`Esc` 단축키와 입력 칸 가로채기 방지, 390/320 모바일 도움말 모달·실험 반복 집계·비교 표 넘침 0·대비·터치 검사
 17. `test_17_v16_autogrow_sticky_copy_and_image_step_progress` — v1.6 신규 기능: 순수 함수 `resultMeta`(글자 수·줄 수)·`stepProgress`(활성/입력/빈 단계·%·빈 단계 id)·`fitTextarea`/`initAutoGrow`/`bindAutoGrow`, Prompt Studio 자동 높이 textarea(#studioResult·#studioRequest 상한 520/220px·짧은 내용은 축소·내부 스크롤 전환)·결과 요약 즉시 갱신·복사 성공 시 버튼 「복사됨」 1.6초 전환 및 원복(빈 내용은 전환 없음)·데스크톱 동작 줄 static, 모바일 390·320에서 동작 줄 sticky(하단 내비게이션 위) 위치·넘침 0·대비 4.5:1·터치 44px, Image Engine 17단계 진행 요약(활성 11 / 내용 입력 0→1→…→11·100%)·단계별 `완료`/`비어 있음` 배지·입력 중 포커스 유지한 실시간 갱신·공백 입력 되돌림·「비어 있는 첫 단계로」 포커스 이동·토글 시 재계산·빈 활성 단계가 있을 때 생성 토스트에 미입력 수 안내·`imgPrompt` 자동 높이·복사됨 피드백·모바일 390/320(라이트/다크) 넘침 0·대비·터치 검사
 
+18. `test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples` — v1.7 신규 기능: `IMAGE_STEPS` 17단계 모두 `good`·`bad` 한 줄(60자 이내·서로 다름·기존 hint/placeholder 유지·`buildImagePrompt` 출력에 안내문이 섞이지 않음), `toastLift`/`bindToastLift` 헬퍼, 데스크톱(1280)에서 메타 static·토스트 24px·`--toast-lift` 0 유지, Image 활성 단계에만 예시 표시(11단계)·꺼진 단계 켜면 예시 표시, 모바일 390·320(라이트/다크)에서 동작 막대가 하단 내비게이션 위에 고정된 상태로 실제 포인터 복사 → 글자 수 요약 sticky(`metaBottom ≤ barTop`)·토스트가 요약 위(`toastBottom ≤ metaTop − 4`)·`--toast-lift > 0`·`--dock-h == 막대 높이`·`scroll-padding-bottom` 확보, 스크롤로 막대가 내려와도 토스트·막대·요약 겹침 0, 넘침 0·대비 4.5:1·터치 44px 검사
+
 라이브 배포 검증(HTTP 200 · 로컬과 SHA-256 일치 · Service Worker 캐시 · 넘침 · 콘솔 오류 · 스크린샷):
 
 ```bash
@@ -125,7 +127,7 @@ python3 tests/live_verify.py --url https://dth99280-kgh.github.io/noah-prompt-la
 ```
 index.html                 앱 셸
 manifest.webmanifest       PWA 매니페스트
-sw.js                      Service Worker (v1.6.0 셸 캐시 30개, navigation network-first)
+sw.js                      Service Worker (v1.7.0 셸 캐시 30개, navigation network-first)
 css/styles.css             디자인 시스템 · 반응형 · 다크/라이트 · 글자 크기
 icons/                     icon.svg · icon-192.png · icon-512.png
 js/
@@ -146,7 +148,7 @@ js/
   views/                   dashboard · studio · codes · library · image · experiment · research · history · settings
 scripts/extract_66.py      6.6 HTML → data-library66 추출 스크립트
 scripts/make_icons.py      PNG 아이콘 생성 스크립트
-tests/test_prompt_lab.py   로컬 자동 검증 17종 (Playwright)
+tests/test_prompt_lab.py   로컬 자동 검증 18종 (Playwright)
 tests/live_verify.py       라이브 검증 + 대표 스크린샷
 ```
 
@@ -261,6 +263,23 @@ localStorage 키 `noah_prompt_lab_v1`에 아래 상태를 JSON으로 저장합�
 - **버전**: 앱 `1.6.0`, `sw.js` 캐시 `noah-prompt-lab-v1.6.0-r1` (셸 30개, `schemaVersion: 1` 유지·새 상태 필드 없음 → 기존 백업과 완전 호환). 신규 테스트 `test_17_v16_autogrow_sticky_copy_and_image_step_progress` 추가(총 17개).
 - 채택하지 않은 것: Image Engine 단계 hint 좋은 예/나쁜 예 추가, Experiment Lab 통계 검정, 전체 코드 CSV 내보내기, 삭제 Undo 토스트, 빈 상태 샘플 데이터(가상 데이터 금지 원칙) — 사유는 레퍼런스 노트 4절 참고.
 
+## 7-7. v1.7 변경 사항 (2026-12-23)
+
+레퍼런스 수집 노트: `/workspace/research/noah-prompt-lab-v1.7-refs.md` (Threads·GitHub·공개 문서, 수집일 2026-12-23; Threads 내용은 「수집됨 / 검증 대기」, 인스타그램은 로그인 셸만 반환(HTTP 200·481,454/481,435바이트·캡션 0건)해 새 자료 없음).
+
+- **v1.6 모바일 UI 결함 정리 — 고정 동작 막대·요약 위로 토스트** (`js/ui.js`·`css/styles.css`)
+  - **원인**: v1.6의 토스트(`bottom: calc(78px + safe-area)`)가 Studio 하단 고정 동작 막대(`bottom: calc(66px + safe-area)`)의 위쪽 약 150px을 그대로 덮어 `코드블록 보기` 버튼과 결과 요약(`N자 · M줄`)이 가려졌습니다.
+  - **해결**: `toastLift(root)`가 모바일(〈960px)에서 `.prompt-actions`와 `.prompt-meta`의 실제 좌표를 재서 `#toast-root`의 CSS 변수 `--toast-lift`를 설정합니다. 토스트·스택이 차지하는 영역과 막대가 겹치면 그 위로 올라갑니다(토스트가 붙은 직후·다음 프레임·`ResizeObserver`·스크롤/리사이즈마다 다시 측정 → 버튼 라벨 「복사됨」으로 막대 높이가 바뀌는 순간까지 반영). 데스크톱은 기존 `bottom: 24px` 그대로, `--toast-lift: 0`.
+  - **결과 요약을 sticky로**: 모바일에서 `[data-testid="studio-result-meta"]`가 고정 동작 막대 바로 위(`bottom: calc(72px + safe-area + var(--dock-h))`)에 함께 붙어 긴 프롬프트를 편집하는 동안에도 글자 수·줄 수가 항상 보입니다.
+  - **스크롤 여백**: `html { scroll-padding-bottom: calc(114px + safe-area + var(--dock-h)) }`, `.prompt-meta { scroll-margin-bottom: 같은 값 }`으로 포커스·`scrollIntoView`가 막대에 가리지 않습니다.
+  - **320px대 2열 격자**: `.prompt-actions` 버튼이 320px에서 5줄(약 270px)까지 늘어나던 것을 `@media (max-width: 640px)` 2열 격자(마지막 홀수 버튼은 전체 폭)로 정리해 3줄(약 160px)로 줄였습니다. 글자 크기 `xl`에서도 줄바꿈만 되고 넘침 0·터치 44px 유지.
+- **Image Engine — 17단계 좋은 예/나쁜 예 한 줄 힌트** (`js/constants.js`·`js/views/image.js`)
+  - `IMAGE_STEPS` 각 단계에 `good`·`bad`를 추가했습니다(예: 조명 — 좋은 예 `왼쪽 창가 자연광, 부드러운 그림자, 림라이트 없음` / 나쁜 예 `밝고 예쁜 조명`). 기존 `hint`·`placeholder`는 그대로이며 `buildImagePrompt()` 출력에는 들어가지 않습니다(기존 테스트·백업 호환).
+  - 활성 단계 본문의 안내문 아래에 `좋은 예`(초록 배지)·`나쁜 예`(주황 배지) 2줄(`[data-testid="step-examples-<id>"]`)이 표시됩니다. 가상 데이터가 아닌 작성 안내문이며, 꺼진 단계에는 표시되지 않습니다.
+- **UX/UI 마무리**: 단계 제목 `word-break: keep-all`(320px에서 `피사체·주인공`이 어색하게 끊기던 줄바꿈 정리), 390·320·1280 라이트/다크에서 정보 위계·줄바꿈·여백·대비·터치 재점검.
+- **버전**: 앱 `1.7.0`, `sw.js` 캐시 `noah-prompt-lab-v1.7.0-r1` (셸 30개, `schemaVersion: 1` 유지·새 상태 필드 없음 → 기존 백업과 완전 호환). 신규 테스트 `test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples` 추가(총 18개).
+- 채택하지 않은 것: 삭제 Undo 토스트(컬렉션별 완전 복원 구현 범위가 넓어 v1.8 후보), 전체 코드 CSV 내보내기, Experiment Lab 통계 검정, 빈 상태 샘플 데이터(가상 데이터 금지 원칙) — 사유는 레퍼런스 노트 4절 참고.
+
 ## 8. 접근성 · 반응형
 
 - 모바일(기본): 상단 바 + **하단 내비게이션**(가로 스크롤 9개 메뉴), 카드형 레이아웃
@@ -268,3 +287,4 @@ localStorage 키 `noah_prompt_lab_v1`에 아래 상태를 JSON으로 저장합�
 - 라이트/다크 테마, 글자 크기 4단계, 본문 대비 4.5:1 이상, 터치 타깃 44px 이상, 키보드 포커스 링, 스킵 링크, `prefers-reduced-motion` 대응
 - 키보드 단축키(v1.5): `?` / `Ctrl·⌘+/` 도움말 · `/` 현재 화면 검색창 · `g` 다음 `1~9` 메뉴 이동 · `Esc` 모달 닫기. 입력 칸 안에서는 동작하지 않음
 - 모바일 긴 프롬프트 편집(v1.6): 자동 높이 textarea(상한 520/220/200px) · Studio 결과 동작 줄 sticky(하단 내비게이션 위) · 복사 성공 시 버튼 「복사됨」 1.6초 전환 · Image 17단계 진행 막대(`role=progressbar`, `aria-valuenow`)와 완료/비어 있음 배지
+- 모바일 토스트·요약(v1.7): 토스트가 글자 수 요약·고정 동작 막대 위로 올라감(`--toast-lift`) · 요약 sticky · `scroll-padding-bottom` 확보 · 320px대 2열 동작 버튼 · Image 단계별 좋은 예/나쁜 예

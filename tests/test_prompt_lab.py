@@ -1406,7 +1406,7 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
 def test_13_v12_studio_diff_and_image_params_sheet(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.6.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.7.0"
 
     # ── 순수 함수: 빈 줄·줄 끝 공백만 다른 경우는 변경 없음, 블록/줄 diff 규칙 ──
     pure = page.evaluate("""async () => {
@@ -1688,7 +1688,7 @@ def test_13_v12_studio_diff_and_image_params_sheet(browser):
 def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.6.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.7.0"
 
     # ── 순수 함수: 빈 템플릿(가짜 데이터 0) · 병합 규칙 · 검색 강조 ──
     pure = page.evaluate("""async () => {
@@ -2031,8 +2031,8 @@ def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
 def test_15_v14_history_preview_undo_and_research_tags_io(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.6.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.6.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.7.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.7.0"
     s.goto("research")
 
     # ── 자료 2건 등록 (기술 태그·판정 다르게) ──
@@ -2312,8 +2312,8 @@ def test_15_v14_history_preview_undo_and_research_tags_io(browser):
 def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.6.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.6.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.7.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.7.0"
 
     # ── 순수 함수: aggregateRuns · criterionExtremes · totalOf · shortcuts ──
     pure = page.evaluate("""async () => {
@@ -2700,8 +2700,8 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
 def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.6.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.6.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.7.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.7.0"
 
     # ── 순수 함수: resultMeta · stepProgress · ui 자동 높이 헬퍼 ──
     pure = page.evaluate("""async () => {
@@ -2896,6 +2896,128 @@ def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
             assert not fails, f"{w}-{theme} image contrast {fails[:5]}"
             assert not bad, f"{w}-{theme} image touch {bad[:5]}"
         m.close()
+
+
+@test
+def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
+    s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
+    page = s.page
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.7.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.7.0"
+
+    # ── 순수: IMAGE_STEPS 17단계 모두 good/bad 한 줄 · ui 헬퍼 export · 조합 프롬프트에 안내문이 섞이지 않음 ──
+    pure = page.evaluate("""async () => {
+      const c = await import('./js/constants.js');
+      const ui = await import('./js/ui.js');
+      const im = await import('./js/views/image.js');
+      const steps = c.IMAGE_STEPS;
+      const stepsObj = {};
+      for (const st of steps) stepsObj[st.id] = { enabled: true, value: '테스트 내용' };
+      const prompt = im.buildImagePrompt({ title: '점검', purposeId: '', requestNote: '', tags: [], steps: stepsObj, params: {}, sheet: {}, references: [], errorTypes: [], errorNote: '', prompt: '', versions: [] });
+      return {
+        n: steps.length,
+        missing: steps.filter(st => !st.good || !st.bad || !String(st.good).trim() || !String(st.bad).trim()).map(st => st.id),
+        same: steps.filter(st => st.good === st.bad).map(st => st.id),
+        maxLen: Math.max(...steps.flatMap(st => [Array.from(st.good).length, Array.from(st.bad).length])),
+        hintOk: steps.every(st => !!st.hint && !!st.placeholder && st.placeholder.startsWith('예:')),
+        leaked: steps.filter(st => prompt.includes(st.good) || prompt.includes(st.bad)).map(st => st.id),
+        helpers: [typeof ui.toastLift, typeof ui.bindToastLift],
+      };
+    }""")
+    assert pure["n"] == 17 and not pure["missing"] and not pure["same"], pure
+    assert pure["maxLen"] <= 60 and pure["hintOk"], pure
+    assert not pure["leaked"], pure["leaked"]
+    assert pure["helpers"] == ["function", "function"], pure["helpers"]
+
+    # ── 데스크톱(1280): 기존 레이아웃 유지 — 메타 static · 토스트 24px · lift 0 · Image 단계 예시 표시 ──
+    s.goto("studio")
+    page.fill("#studioRequest", "인스타그램 인물 화보 4컷 프롬프트 설계 " + "창가 자연광 카페 " * 6)
+    page.click('[data-testid="studio-assemble"]')
+    page.wait_for_selector("#studioResult")
+    page.wait_for_timeout(300)
+    page.click('[data-testid="studio-copy"]')
+    page.wait_for_selector('[data-testid="studio-copy"].is-copied')
+    dsk = page.evaluate("""() => { const meta = document.querySelector('[data-testid="studio-result-meta"]'); const root = document.getElementById('toast-root'); return { metaPos: getComputedStyle(meta).position, toastBottom: getComputedStyle(root).bottom, lift: getComputedStyle(root).getPropertyValue('--toast-lift').trim(), dock: getComputedStyle(document.documentElement).getPropertyValue('--dock-h').trim(), barPos: getComputedStyle(document.querySelector('[data-testid="studio-actions"]')).position }; }""")
+    assert dsk["metaPos"] == "static" and dsk["barPos"] == "static", dsk
+    assert dsk["toastBottom"] == "24px" and dsk["lift"] == "0px" and dsk["dock"] == "0px", dsk
+    s.goto("image")
+    if page.locator('[data-testid="image-new"]').count():
+        page.click('[data-testid="image-new"]')
+        page.wait_for_timeout(150)
+    page.fill("#imgTitle", "v1.7 단계 예시 점검")
+    page.fill("#imgRequest", "창가 자연광 카페 인물 화보")
+    page.click('[data-act="analyze"]')
+    page.wait_for_timeout(300)
+    img = page.evaluate("""async () => { const c = await import('./js/constants.js'); const active = c.IMAGE_STEPS.filter(st => document.querySelector(`[data-step-card="${st.id}"]`).classList.contains('is-on')); const ex = document.querySelector('[data-testid="step-examples-purpose"]'); return { active: active.map(st => st.id), shown: Array.from(document.querySelectorAll('[data-testid^="step-examples-"]')).map(el => el.dataset.testid.replace('step-examples-', '')), purposeText: ex ? ex.innerText : '', good: c.IMAGE_STEPS[0].good, bad: c.IMAGE_STEPS[0].bad, wardrobeCount: document.querySelectorAll('[data-testid="step-examples-wardrobe"]').length }; }""")
+    assert img["shown"] == img["active"] and len(img["active"]) == 11, img
+    assert "좋은 예" in img["purposeText"] and img["good"] in img["purposeText"] and "나쁜 예" in img["purposeText"] and img["bad"] in img["purposeText"], img
+    assert img["wardrobeCount"] == 0, img
+    # 꺼진 단계를 켜면 예시가 나타난다
+    page.click('[data-testid="step-toggle-wardrobe"]')
+    page.wait_for_timeout(200)
+    assert page.locator('[data-testid="step-examples-wardrobe"]').count() == 1
+    assert page.locator('[data-testid="step-examples-wardrobe"] .step-ex-good').inner_text().startswith("좋은 예")
+    assert page.locator('[data-testid="step-examples-wardrobe"] .step-ex-bad').inner_text().startswith("나쁜 예")
+    s.close()
+
+    # ── 모바일 390·320 (라이트/다크): 토스트가 글자 수 요약·고정 동작 막대 위로 · 겹침 0 · 넘침 0 · 대비 · 터치 ──
+    for (w, h, themes) in [(390, 844, ["light", "dark"]), (320, 568, ["light", "dark"])]:
+        for theme in themes:
+            m = Session(browser, viewport={"width": w, "height": h}, permissions=["clipboard-read", "clipboard-write"])
+            mp = m.page
+            m.goto("settings")
+            mp.click(f'[data-testid="theme-{theme}"]')
+            mp.wait_for_timeout(120)
+            m.goto("studio")
+            mp.fill("#studioRequest", "인스타그램 인물 화보 4컷 프롬프트 설계 " + "창가 자연광 카페 " * 6)
+            mp.click('[data-testid="studio-assemble"]')
+            mp.wait_for_selector("#studioResult")
+            mp.wait_for_timeout(800)
+            mp.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.getElementById('studioResult'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 160); }")
+            mp.wait_for_timeout(300)
+            dock = mp.evaluate("""() => { const bar = document.querySelector('[data-testid="studio-actions"]').getBoundingClientRect(); const nav = document.querySelector('.bottomnav').getBoundingClientRect(); const meta = document.querySelector('[data-testid="studio-result-meta"]').getBoundingClientRect(); return { barTop: Math.round(bar.top), barBottom: Math.round(bar.bottom), barH: Math.round(bar.height), navTop: Math.round(nav.top), metaTop: Math.round(meta.top), metaBottom: Math.round(meta.bottom), metaPos: getComputedStyle(document.querySelector('[data-testid="studio-result-meta"]')).position, spb: parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0 }; }""")
+            assert dock["metaPos"] == "sticky", (w, theme, dock)
+            assert abs(dock["barBottom"] - dock["navTop"]) <= 3, (w, theme, dock)
+            assert dock["barH"] >= 44 and dock["barTop"] >= 0, (w, theme, dock)
+            assert dock["metaTop"] >= 0 and dock["metaBottom"] <= dock["barTop"] + 1, (w, theme, dock)
+            assert dock["spb"] >= dock["barH"] + 78, (w, theme, dock)
+            # 실제 포인터로 복사 버튼을 누른다(버튼 라벨이 “복사됨”으로 바뀌며 막대 높이가 변하는 순간까지 반영되는지)
+            bb = mp.evaluate("() => { const r = document.querySelector('[data-testid=\"studio-copy\"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }")
+            mp.mouse.click(bb["x"], bb["y"])
+            mp.wait_for_selector('[data-testid="studio-copy"].is-copied')
+            mp.wait_for_timeout(250)
+            lap = mp.evaluate("""() => { const t = document.querySelector('#toast-root .toast:last-child').getBoundingClientRect(); const bar = document.querySelector('[data-testid="studio-actions"]').getBoundingClientRect(); const meta = document.querySelector('[data-testid="studio-result-meta"]').getBoundingClientRect(); const root = document.getElementById('toast-root'); return { lift: parseFloat(getComputedStyle(root).getPropertyValue('--toast-lift')) || 0, dock: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-h')) || 0, toastTop: Math.round(t.top), toastBottom: Math.round(t.bottom), toastText: document.querySelector('#toast-root .toast:last-child .toast-msg').textContent, metaTop: Math.round(meta.top), metaBottom: Math.round(meta.bottom), barTop: Math.round(bar.top), barH: Math.round(bar.height) }; }""")
+            assert "클립보드에 복사했습니다" in lap["toastText"], (w, theme, lap)
+            assert lap["lift"] > 0 and abs(lap["dock"] - lap["barH"]) <= 1, (w, theme, lap)
+            assert lap["toastTop"] >= 0 and lap["toastBottom"] <= lap["metaTop"] - 4, (w, theme, lap)
+            assert lap["metaBottom"] <= lap["barTop"] + 1 and lap["barTop"] > 0, (w, theme, lap)
+            ov = mp.evaluate(OVERFLOW_JS); fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], f"{w}-{theme} studio v1.7 overflow {ov}"
+            assert not fails, f"{w}-{theme} studio v1.7 contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} studio v1.7 touch {bad[:5]}"
+            # 아래로 더 스크롤해 막대가 고정 해제되면 lift가 0으로 돌아오고 겹치지 않는다
+            mp.evaluate("() => window.scrollBy(0, 420)")
+            mp.wait_for_timeout(250)
+            free = mp.evaluate("""() => { const t = document.querySelector('#toast-root .toast:last-child').getBoundingClientRect(); const bar = document.querySelector('[data-testid="studio-actions"]').getBoundingClientRect(); const meta = document.querySelector('[data-testid="studio-result-meta"]').getBoundingClientRect(); return { lift: parseFloat(getComputedStyle(document.getElementById('toast-root')).getPropertyValue('--toast-lift')) || 0, toastTop: Math.round(t.top), toastBottom: Math.round(t.bottom), barTop: Math.round(bar.top), barBottom: Math.round(bar.bottom), metaTop: Math.round(meta.top), metaBottom: Math.round(meta.bottom) }; }""")
+            assert free["toastBottom"] <= free["barTop"] - 4 or free["toastTop"] >= free["barBottom"], (w, theme, free)
+            assert free["toastBottom"] <= free["metaTop"] - 4 or free["toastTop"] >= free["metaBottom"], (w, theme, free)
+            mp.wait_for_timeout(1800)
+            # Image Engine 단계 예시 — 모바일에서도 넘침 0 · 대비 · 터치 통과
+            m.goto("image")
+            if mp.locator('[data-testid="image-new"]').count():
+                mp.click('[data-testid="image-new"]')
+                mp.wait_for_timeout(150)
+            mp.fill("#imgTitle", "모바일 단계 예시 점검")
+            mp.click('[data-act="analyze"]')
+            mp.wait_for_timeout(300)
+            assert mp.locator('[data-testid="step-examples-purpose"]').is_visible()
+            mp.evaluate("() => { const el = document.querySelector('[data-testid=\"step-examples-purpose\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: 'instant' }); }")
+            mp.wait_for_timeout(200)
+            ov = mp.evaluate(OVERFLOW_JS); fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], f"{w}-{theme} image v1.7 overflow {ov}"
+            assert not fails, f"{w}-{theme} image v1.7 contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} image v1.7 touch {bad[:5]}"
+            m.close()
 
 
 # ════════════════ 실행기 ════════════════

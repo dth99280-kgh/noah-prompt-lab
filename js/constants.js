@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.5 — 정적 상수 정의
+// NOAH AI PROMPT LAB v1.7 — 정적 상수 정의
 
 export const ROUTES = [
   { id: 'dashboard', label: '대시보드', short: '홈', title: '대시보드', sub: '자산 현황과 빠른 이동', icon: 'dashboard', group: '작업' },
@@ -85,24 +85,25 @@ export const IMAGE_TAGS = [
   { id: 'prompt_optimization', en: 'Prompt Optimization', ko: '프롬프트 최적화', desc: '중복을 줄이고 우선순위를 정리해 짧고 선명하게 만듭니다.' },
 ];
 
+// v1.7: 각 단계에 짧은 ‘좋은 예 / 나쁜 예’ 한 줄 추가(작성 안내문 · 가상 데이터 아님).
 export const IMAGE_STEPS = [
-  { id: 'purpose', no: 1, title: '목적·용도', en: 'Purpose', hint: '이 이미지가 어디에, 무엇을 위해 쓰이는지 적습니다.', placeholder: '예: 인스타그램 프로필용 자연스러운 인물 화보, 4:5 세로' },
-  { id: 'subject', no: 2, title: '피사체·주인공', en: 'Subject', hint: '누가/무엇이 주인공인지 구체적으로 정의합니다.', placeholder: '예: 20대 후반 여성, 어깨 길이 흑발, 베이지 니트' },
-  { id: 'identity', no: 3, title: '인물 정체성 고정', en: 'Identity Anchor', hint: '얼굴형·눈·헤어·체형 등 반복해도 변하지 않아야 할 특징.', placeholder: '예: 둥근 얼굴형, 짙은 눈썹, 매트한 피부 표현 — 다른 시리즈에서도 동일하게 유지' },
-  { id: 'observation', no: 4, title: '레퍼런스 관찰 사실', en: 'Observation Facts', hint: '레퍼런스에서 직접 확인되는 요소만 적습니다. (추정과 분리)', placeholder: '예: 창가 자연광, 왼쪽에서 들어오는 빛, 흰 셔츠, 배경은 흐린 카페' },
-  { id: 'inference', no: 5, title: '추정·해석 (검증 필요)', en: 'Inference', hint: '관찰로부터 해석한 내용입니다. 확정 사실과 섞지 않습니다.', placeholder: '예: "필름 카메라로 촬영한 듯한" — 실제 촬영 정보는 미확인' },
-  { id: 'composition', no: 6, title: '구도·프레이밍', en: 'Composition', hint: '샷 크기, 시선 방향, 여백, 배치.', placeholder: '예: 가슴 위 미디엄 샷, 얼굴은 상단 1/3, 오른쪽 여백 확보' },
-  { id: 'camera', no: 7, title: '카메라·렌즈', en: 'Camera & Lens', hint: '화각·심도·거리감 등 촬영 느낌 (추정이면 추정으로 표시).', placeholder: '예: 85mm 인물 렌즈 느낌, 얕은 심도, 눈에 초점' },
-  { id: 'lighting', no: 8, title: '조명', en: 'Lighting', hint: '광원의 방향·종류·강도.', placeholder: '예: 부드러운 창가 자연광, 그림자는 부드럽게, 림라이트 없음' },
-  { id: 'color', no: 9, title: '색감·팔레트', en: 'Color Palette', hint: '주요 색과 채도·톤.', placeholder: '예: 웜 뉴트럴 팔레트(베이지·아이보리·브라운), 낮은 채도' },
-  { id: 'texture', no: 10, title: '질감·재질', en: 'Texture & Material', hint: '피부·의상·사물의 표면 질감.', placeholder: '예: 자연스러운 피부결, 부드러운 니트 짜임, 무광 세라믹' },
-  { id: 'wardrobe', no: 11, title: '의상·스타일링', en: 'Wardrobe', hint: '의상·소품·스타일링 규칙.', placeholder: '예: 오버핏 베이지 니트, 작은 은색 반지, 화려한 액세서리 없음' },
-  { id: 'environment', no: 12, title: '배경·환경', en: 'Environment', hint: '장소와 배경 요소, 혼잡도.', placeholder: '예: 오후의 조용한 카페 창가, 배경은 흐리게 처리, 사람 없음' },
-  { id: 'style', no: 13, title: '스타일·레퍼런스', en: 'Style Reference', hint: '화풍·매체·시각 언어.', placeholder: '예: 필름 사진 느낌의 자연스러운 실사, 과장된 보정 없음' },
-  { id: 'anchor', no: 14, title: '시각적 앵커', en: 'Visual Anchors', hint: '반복 생성에서 유지할 기준점(소품·색·구도).', placeholder: '예: 왼쪽 창가 빛, 흰 컵, 상단 1/3 눈높이를 모든 컷에서 유지' },
-  { id: 'negative', no: 15, title: '네거티브 제약', en: 'Negative Constraints', hint: '명시적으로 배제할 요소.', placeholder: '예: 워터마크, 로고, 텍스트, 손가락 왜곡, 과도한 피부 보정, 플라스틱 피부' },
-  { id: 'output', no: 16, title: '출력 규격·비율', en: 'Output Spec', hint: '비율·해상도·형식·컷 수.', placeholder: '예: 4:5 세로, 1컷, 고해상도' },
-  { id: 'consistency', no: 17, title: '반복 일관성·검증 체크', en: 'Consistency Check', hint: '같은 프롬프트로 반복 생성할 때 확인할 항목.', placeholder: '예: 얼굴형·헤어·니트 색이 모든 컷에서 동일한지, 배경 붕괴가 없는지 확인' },
+  { id: 'purpose', no: 1, title: '목적·용도', en: 'Purpose', hint: '이 이미지가 어디에, 무엇을 위해 쓰이는지 적습니다.', placeholder: '예: 인스타그램 프로필용 자연스러운 인물 화보, 4:5 세로', good: '인스타그램 프로필용 인물 화보, 4:5 세로', bad: '예쁜 사진' },
+  { id: 'subject', no: 2, title: '피사체·주인공', en: 'Subject', hint: '누가/무엇이 주인공인지 구체적으로 정의합니다.', placeholder: '예: 20대 후반 여성, 어깨 길이 흑발, 베이지 니트', good: '어깨 길이 흑발의 20대 후반 여성, 베이지 니트, 정면', bad: '여자 한 명' },
+  { id: 'identity', no: 3, title: '인물 정체성 고정', en: 'Identity Anchor', hint: '얼굴형·눈·헤어·체형 등 반복해도 변하지 않아야 할 특징.', placeholder: '예: 둥근 얼굴형, 짙은 눈썹, 매트한 피부 표현 — 다른 시리즈에서도 동일하게 유지', good: '둥근 얼굴형 · 짙은 눈썹 · 왼쪽 볼의 점을 모든 컷에서 유지', bad: '예쁜 얼굴' },
+  { id: 'observation', no: 4, title: '레퍼런스 관찰 사실', en: 'Observation Facts', hint: '레퍼런스에서 직접 확인되는 요소만 적습니다. (추정과 분리)', placeholder: '예: 창가 자연광, 왼쪽에서 들어오는 빛, 흰 셔츠, 배경은 흐린 카페', good: '왼쪽 창가 빛, 흰 셔츠, 흐린 카페 배경', bad: '카페에서 찍은 듯한 예쁜 분위기' },
+  { id: 'inference', no: 5, title: '추정·해석 (검증 필요)', en: 'Inference', hint: '관찰로부터 해석한 내용입니다. 확정 사실과 섞지 않습니다.', placeholder: '예: "필름 카메라로 촬영한 듯한" — 실제 촬영 정보는 미확인', good: '"필름 카메라 느낌" — 실제 촬영 정보는 미확인', bad: '필름 카메라로 찍었다고 단정' },
+  { id: 'composition', no: 6, title: '구도·프레이밍', en: 'Composition', hint: '샷 크기, 시선 방향, 여백, 배치.', placeholder: '예: 가슴 위 미디엄 샷, 얼굴은 상단 1/3, 오른쪽 여백 확보', good: '가슴 위 미디엄 샷, 얼굴은 상단 1/3, 오른쪽 여백', bad: '보기 좋은 구도' },
+  { id: 'camera', no: 7, title: '카메라·렌즈', en: 'Camera & Lens', hint: '화각·심도·거리감 등 촬영 느낌 (추정이면 추정으로 표시).', placeholder: '예: 85mm 인물 렌즈 느낌, 얕은 심도, 눈에 초점', good: '85mm 인물 렌즈 느낌, 얕은 심도, 눈에 초점', bad: '좋은 카메라로 촬영' },
+  { id: 'lighting', no: 8, title: '조명', en: 'Lighting', hint: '광원의 방향·종류·강도.', placeholder: '예: 부드러운 창가 자연광, 그림자는 부드럽게, 림라이트 없음', good: '왼쪽 창가 자연광, 부드러운 그림자, 림라이트 없음', bad: '밝고 예쁜 조명' },
+  { id: 'color', no: 9, title: '색감·팔레트', en: 'Color Palette', hint: '주요 색과 채도·톤.', placeholder: '예: 웜 뉴트럴 팔레트(베이지·아이보리·브라운), 낮은 채도', good: '베이지 · 아이보리 · 브라운, 낮은 채도', bad: '예쁜 색감' },
+  { id: 'texture', no: 10, title: '질감·재질', en: 'Texture & Material', hint: '피부·의상·사물의 표면 질감.', placeholder: '예: 자연스러운 피부결, 부드러운 니트 짜임, 무광 세라믹', good: '자연스러운 피부결, 부드러운 니트 짜임, 무광 세라믹', bad: '고화질 질감' },
+  { id: 'wardrobe', no: 11, title: '의상·스타일링', en: 'Wardrobe', hint: '의상·소품·스타일링 규칙.', placeholder: '예: 오버핏 베이지 니트, 작은 은색 반지, 화려한 액세서리 없음', good: '오버핏 베이지 니트, 작은 은색 반지 하나', bad: '편안한 옷' },
+  { id: 'environment', no: 12, title: '배경·환경', en: 'Environment', hint: '장소와 배경 요소, 혼잡도.', placeholder: '예: 오후의 조용한 카페 창가, 배경은 흐리게 처리, 사람 없음', good: '오후의 조용한 카페 창가, 배경 흐리게, 사람 없음', bad: '카페 배경' },
+  { id: 'style', no: 13, title: '스타일·레퍼런스', en: 'Style Reference', hint: '화풍·매체·시각 언어.', placeholder: '예: 필름 사진 느낌의 자연스러운 실사, 과장된 보정 없음', good: '필름 사진 느낌의 자연스러운 실사, 보정 최소', bad: '실사 + 애니풍 섞기 (충돌)' },
+  { id: 'anchor', no: 14, title: '시각적 앵커', en: 'Visual Anchors', hint: '반복 생성에서 유지할 기준점(소품·색·구도).', placeholder: '예: 왼쪽 창가 빛, 흰 컵, 상단 1/3 눈높이를 모든 컷에서 유지', good: '왼쪽 창가 빛 · 흰 컵 · 눈높이를 모든 컷에서 유지', bad: '매번 비슷하게' },
+  { id: 'negative', no: 15, title: '네거티브 제약', en: 'Negative Constraints', hint: '명시적으로 배제할 요소.', placeholder: '예: 워터마크, 로고, 텍스트, 손가락 왜곡, 과도한 피부 보정, 플라스틱 피부', good: '워터마크, 로고, 글자, 손가락 왜곡, 과한 피부 보정 제외', bad: '깔끔하게' },
+  { id: 'output', no: 16, title: '출력 규격·비율', en: 'Output Spec', hint: '비율·해상도·형식·컷 수.', placeholder: '예: 4:5 세로, 1컷, 고해상도', good: '4:5 세로, 1컷, 1200×1500', bad: '적당한 크기' },
+  { id: 'consistency', no: 17, title: '반복 일관성·검증 체크', en: 'Consistency Check', hint: '같은 프롬프트로 반복 생성할 때 확인할 항목.', placeholder: '예: 얼굴형·헤어·니트 색이 모든 컷에서 동일한지, 배경 붕괴가 없는지 확인', good: '컷마다 얼굴형 · 헤어 · 니트 색이 같은지, 배경이 무너지지 않았는지 확인', bad: '알아서 잘 나오는지 보기' },
 ];
 
 export const IMAGE_PURPOSES = [

@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.6 — 공통 UI 헬퍼
+// NOAH AI PROMPT LAB v1.7 — 공통 UI 헬퍼
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -100,10 +100,73 @@ export function icon(name, size = 20, cls = '') {
 }
 
 /* ───────────── 토스트 ───────────── */
+// v1.7: 모바일 고정 동작 막대(.prompt-actions)가 보이면 그 위로 토스트를 올린다.
+//         막대·토스트의 실제 좌표를 재서 CSS 변수(--toast-lift · --dock-h)만 갱신한다.
+let dockRO = null;
+let dockROEl = null;
+function observeDock(bar) {
+  if (typeof ResizeObserver !== 'function') return;
+  if (!dockRO) dockRO = new ResizeObserver(() => { toastLift(); });
+  if (bar && bar !== dockROEl) {
+    if (dockROEl) dockRO.unobserve(dockROEl);
+    dockROEl = bar; dockRO.observe(bar);
+  } else if (!bar && dockROEl) {
+    dockRO.unobserve(dockROEl); dockROEl = null;
+  }
+}
+
+export function toastLift(root = document.getElementById('toast-root')) {
+  if (!root) return 0;
+  const mobile = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 959px)').matches;
+  const bar = mobile ? document.querySelector('.prompt-actions') : null;
+  let lift = 0;
+  const doc = document.documentElement;
+  observeDock(bar);
+  if (bar) {
+    const vh = window.innerHeight || doc.clientHeight || 0;
+    const zoneTop = vh - 78; // 하단 내비게이션 + 여백 위, 토스트가 기본으로 앉는 선 (CSS와 같은 값)
+    // 토스트가 실제로 차지하는 높이(여러 개 쌓이면 그만큼)를 재서, 고정 막대가 그 영역에 걸치면 막대 위로 올린다.
+    // (막대가 하단에 고정됐을 때뿐 아니라 스크롤로 자연 위치에 내려와 토스트와 겹칠 때도 해당)
+    const br = bar.getBoundingClientRect();
+    const stackH = root.getBoundingClientRect().height || 0;
+    const zoneTopOfStack = zoneTop - stackH;
+    let top = Infinity;
+    if (br.height > 0 && br.top < zoneTop && br.bottom > zoneTopOfStack - 8) {
+      top = Math.min(top, br.top);
+      const meta = document.querySelector('.prompt-meta');
+      if (meta) {
+        const mr = meta.getBoundingClientRect();
+        if (mr.height > 0 && mr.top < br.top && mr.bottom >= br.top - 24) top = Math.min(top, mr.top);
+      }
+    }
+    if (Number.isFinite(top)) lift = Math.max(0, Math.ceil(zoneTop - top + 8));
+    doc.style.setProperty('--dock-h', `${Math.round(br.height || 0)}px`);
+  } else {
+    doc.style.setProperty('--dock-h', '0px');
+  }
+  root.style.setProperty('--toast-lift', `${lift}px`);
+  return lift;
+}
+
+// 문서에 한 번만 붙는 위임 리스너 — 스크롤·리사이즈 중에도 막대 위치를 다시 잰다.
+export function bindToastLift() {
+  if (bindToastLift._bound) return;
+  bindToastLift._bound = true;
+  let raf = 0;
+  const schedule = () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; toastLift(); });
+  };
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule, { passive: true });
+}
+
 // action(선택): { label, onClick, testid } — 되돌리기 같은 동작 버튼이 달린 토스트(포커스는 뺏지 않음)
 export function toast(message, kind = 'info', ms = 2800, action = null) {
   const root = document.getElementById('toast-root');
   if (!root) return null;
+  bindToastLift();
+  toastLift(root);
   const el = document.createElement('div');
   el.className = `toast toast-${kind}${action ? ' toast-has-action' : ''}`;
   el.setAttribute('role', 'status');
@@ -139,6 +202,9 @@ export function toast(message, kind = 'info', ms = 2800, action = null) {
   }
   root.appendChild(el);
   while (root.children.length > 3) root.firstElementChild.remove();
+  // 토스트가 붙은 뒤(레이아웃 확정 후) 한 번 더 잰다 — 버튼 라벨이 “복사됨”으로 바뀌며 막대 높이가 달라질 때까지 반영.
+  toastLift(root);
+  requestAnimationFrame(() => toastLift(root));
   timer = setTimeout(dismiss, ms);
   return { el, dismiss };
 }

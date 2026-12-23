@@ -311,7 +311,12 @@ export function renderImage(root) {
             ${on ? `<span class="badge ${filled ? 'badge-ok' : 'badge-warn'} step-status" data-testid="step-status-${st.id}">${filled ? '완료' : '비어 있음'}</span>` : ''}
             <span class="step-switch" aria-hidden="true"></span>
           </button>
-          ${on ? `<div class="step-body"><p class="hint">${esc(st.hint)}</p><textarea class="textarea textarea-sm step-input-sm autogrow" data-autogrow-max="200" data-step-input="${st.id}" rows="2" placeholder="${esc(st.placeholder)}" aria-label="${esc(st.title)}">${esc(d.steps[st.id].value)}</textarea></div>` : ''}
+          ${on ? `<div class="step-body"><p class="hint">${esc(st.hint)}</p>
+            <div class="step-examples" data-testid="step-examples-${st.id}">
+              <p class="step-ex step-ex-good"><span class="step-ex-label">좋은 예</span><span>${esc(st.good)}</span></p>
+              <p class="step-ex step-ex-bad"><span class="step-ex-label">나쁜 예</span><span>${esc(st.bad)}</span></p>
+            </div>
+            <textarea class="textarea textarea-sm step-input-sm autogrow" data-autogrow-max="200" data-step-input="${st.id}" rows="2" placeholder="${esc(st.placeholder)}" aria-label="${esc(st.title)}">${esc(d.steps[st.id].value)}</textarea></div>` : ''}
         </div>`; }).join('')}
       </div>
     </section>

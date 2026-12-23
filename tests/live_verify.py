@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""NOAH AI PROMPT LAB v1.6 — GitHub Pages 라이브 검증 + 대표 스크린샷
+"""NOAH AI PROMPT LAB v1.7 — GitHub Pages 라이브 검증 + 대표 스크린샷
 사용:
   LD_LIBRARY_PATH=... python3 tests/live_verify.py [--url https://dth99280-kgh.github.io/noah-prompt-lab/]
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
 검사 항목:
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
-  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 1.6.0
-  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (v1.6 Studio 자동 높이·하단 고정 동작 막대·복사됨 피드백 · Image 17단계 진행/완료 표시 포함)
-  4) 대표 스크린샷 4장 저장 (noah-prompt-lab-v16-live-desktop-studio.png · desktop-image-steps.png · studio-390.png · image-steps-390.png)
+  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 1.7.0
+  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (v1.7 고정 막대·요약 위로 올라간 토스트 · Image 단계별 좋은 예/나쁜 예 포함)
+  4) 대표 스크린샷 4장 저장 (noah-prompt-lab-v17-live-desktop-studio.png · desktop-image-steps.png · studio-390.png · image-steps-390.png)
 """
 import argparse
 import hashlib
@@ -38,7 +38,7 @@ C_SCORES = [24, 18, 13, 13, 8, 9, 4]   # 89
 
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/1.6", "Cache-Control": "no-cache"})
+    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/1.7", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.status, dict(r.headers), r.read()
 
@@ -194,8 +194,8 @@ def main():
             report["errors"].append(f"라이브러리 150개 아님: {lib_len}")
         ver = page.evaluate("() => window.NOAH_LAB && window.NOAH_LAB.version")
         report["version"] = ver
-        if ver != "1.6.0":
-            report["errors"].append(f"앱 버전이 1.6.0이 아님: {ver}")
+        if ver != "1.7.0":
+            report["errors"].append(f"앱 버전이 1.7.0이 아님: {ver}")
         routes = ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]
         for r in routes:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
@@ -218,8 +218,8 @@ def main():
             report["sw"] = sw
             if not sw.get("active") or not sw.get("cached"):
                 report["errors"].append(f"Service Worker 캐시 확인 실패: {sw}")
-            if not any("v1.6.0" in k for k in sw.get("caches", [])):
-                report["errors"].append(f"SW 캐시 이름이 v1.6.0이 아님: {sw.get('caches')}")
+            if not any("v1.7.0" in k for k in sw.get("caches", [])):
+                report["errors"].append(f"SW 캐시 이름이 v1.7.0이 아님: {sw.get('caches')}")
         except Exception as e:
             report["sw"] = {"error": str(e)}
             report["errors"].append(f"Service Worker 확인 실패: {e}")
@@ -305,19 +305,21 @@ def main():
         page.evaluate("() => { const el = document.getElementById('studioResult'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'instant' }); }")
         page.wait_for_timeout(250)
         check_a11y(page, report, "studio-v16", 1280)
-        shot = shots / "noah-prompt-lab-v16-live-desktop-studio.png"
+        shot = shots / "noah-prompt-lab-v17-live-desktop-studio.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.wait_for_timeout(1750)
 
         setup_image_page(page)
-        img_state = page.evaluate("""() => ({ cnt: document.querySelector('[data-testid="img-step-count"]').textContent, prog: document.querySelector('[data-testid="img-step-progress-text"]').textContent, empty: document.querySelector('[data-testid="img-step-empty"]').textContent, purpose: document.querySelector('[data-testid="step-status-purpose"]').textContent, jump: !document.querySelector('[data-testid="img-jump-empty"]').hidden, ag: document.querySelector('[data-step-input="purpose"]').classList.contains('autogrow') })""")
+        img_state = page.evaluate("""() => ({ cnt: document.querySelector('[data-testid="img-step-count"]').textContent, prog: document.querySelector('[data-testid="img-step-progress-text"]').textContent, empty: document.querySelector('[data-testid="img-step-empty"]').textContent, purpose: document.querySelector('[data-testid="step-status-purpose"]').textContent, jump: !document.querySelector('[data-testid="img-jump-empty"]').hidden, ag: document.querySelector('[data-step-input="purpose"]').classList.contains('autogrow'), exCount: document.querySelectorAll('[data-testid^="step-examples-"]').length, exText: (document.querySelector('[data-testid="step-examples-purpose"]') || {}).innerText || '' })""")
+        if img_state["exCount"] != 11 or "좋은 예" not in img_state["exText"] or "나쁜 예" not in img_state["exText"]:
+            report["errors"].append(f"Image v1.7 좋은 예/나쁜 예 표시 이상: {img_state}")
         report["image_v16"] = img_state
         if img_state["cnt"] != "활성 11 / 17" or img_state["prog"] != "내용 입력 1 / 11" or img_state["purpose"] != "완료" or not img_state["jump"] or not img_state["ag"]:
             report["errors"].append(f"Image v1.6 단계 진행 표시 이상: {img_state}")
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"img-step-progress\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'instant' }); }")
         page.wait_for_timeout(300)
         check_a11y(page, report, "image-v16", 1280)
-        shot = shots / "noah-prompt-lab-v16-live-desktop-image-steps.png"
+        shot = shots / "noah-prompt-lab-v17-live-desktop-image-steps.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         if errs:
             report["errors"].extend([f"desktop {e}" for e in errs])
@@ -368,10 +370,19 @@ def main():
         report["sticky_390"] = bar
         if not (bar["h"] >= 44 and bar["bottom"] <= bar["ih"] + 1 and bar["bottom"] <= bar["navTop"] + 2 and bar["top"] >= 0):
             report["errors"].append(f"390 Studio 하단 고정 막대 위치 이상: {bar}")
-        page.click('[data-testid="studio-copy"]')
+        # v1.7: 고정 막대가 하단에 붙은 상태에서 실제 포인터로 복사 → 토스트가 글자 수 요약·동작 막대 위에 뜬다
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.getElementById('studioResult'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 160); }")
+        page.wait_for_timeout(300)
+        bb = page.evaluate("() => { const r = document.querySelector('[data-testid=\"studio-copy\"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }")
+        page.mouse.click(bb["x"], bb["y"])
         page.wait_for_selector('[data-testid="studio-copy"].is-copied')
+        page.wait_for_timeout(250)
+        v17 = page.evaluate("""() => { const t = document.querySelector('#toast-root .toast:last-child').getBoundingClientRect(); const bar = document.querySelector('[data-testid="studio-actions"]').getBoundingClientRect(); const meta = document.querySelector('[data-testid="studio-result-meta"]').getBoundingClientRect(); const root = document.getElementById('toast-root'); return { lift: parseFloat(getComputedStyle(root).getPropertyValue('--toast-lift')) || 0, toastTop: Math.round(t.top), toastBottom: Math.round(t.bottom), barTop: Math.round(bar.top), barBottom: Math.round(bar.bottom), metaTop: Math.round(meta.top), metaBottom: Math.round(meta.bottom), metaPos: getComputedStyle(document.querySelector('[data-testid="studio-result-meta"]')).position, vh: innerHeight }; }""")
+        report["studio_v17_390"] = v17
+        if not (v17["lift"] > 0 and v17["metaPos"] == "sticky" and v17["toastTop"] >= 0 and v17["toastBottom"] <= v17["metaTop"] - 4 and v17["metaBottom"] <= v17["barTop"] + 1 and v17["barBottom"] <= v17["vh"] - 60):
+            report["errors"].append(f"390 Studio v1.7 토스트·요약·막대 배치 이상: {v17}")
         check_a11y(page, report, "studio-v16", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v16-live-studio-390.png"
+        shot = shots / "noah-prompt-lab-v17-live-studio-390.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.wait_for_timeout(1750)
 
@@ -382,7 +393,7 @@ def main():
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"img-step-progress\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: 'instant' }); }")
         page.wait_for_timeout(300)
         check_a11y(page, report, "image-v16", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v16-live-image-steps-390.png"
+        shot = shots / "noah-prompt-lab-v17-live-image-steps-390.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # 나머지 메뉴 넘침 점검 (390)
         for r in ["dashboard", "studio", "codes", "library", "image", "experiment", "history", "settings"]:

@@ -434,7 +434,7 @@ body.modal-open { overflow: hidden; }
   .modal { border-radius: 20px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4); }
 }
 
-#toast-root { position: fixed; left: 0; right: 0; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 150; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 14px; pointer-events: none; }
+#toast-root { position: fixed; left: 0; right: 0; bottom: calc(78px + env(safe-area-inset-bottom) + var(--toast-lift, 0px)); z-index: 150; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 14px; pointer-events: none; }
 @media (min-width: 960px) { #toast-root { bottom: 24px; align-items: flex-end; } }
 .toast { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 11px 15px; border-radius: 12px; background: #101829; color: #f1f5ff; font-size: 0.85rem; font-weight: 650; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); border: 1px solid #33415f; animation: toast-in 0.18s ease-out; }
 .toast-success { background: #0f3b2a; color: #d8fbe8; border-color: #1f7a52; }
@@ -535,7 +535,7 @@ html[data-theme="dark"] .fav-btn.is-on { color: #fbbf24; }
 .step-no { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 0.74rem; font-weight: 800; background: var(--surface-3); color: var(--muted); flex: 0 0 auto; }
 .step-card.is-on .step-no { background: var(--accent-bg); color: var(--on-accent); }
 .step-title-wrap { flex: 1; min-width: 0; }
-.step-title { font-size: 0.88rem; font-weight: 800; overflow-wrap: anywhere; }
+.step-title { font-size: 0.88rem; font-weight: 800; overflow-wrap: anywhere; word-break: keep-all; }
 .step-en { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
 .step-body { padding: 0 11px 12px 46px; display: flex; flex-direction: column; gap: 8px; }
 .step-switch { position: relative; width: 44px; height: 26px; flex: 0 0 auto; border-radius: 999px; background: var(--border-strong); transition: background 0.15s; }
@@ -795,3 +795,49 @@ html[data-theme="dark"] .prompt-actions { box-shadow: 0 -6px 18px rgba(0, 0, 0, 
 .step-card.is-filled { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
 .step-card.is-filled .step-no { background: var(--ok-soft); color: var(--ok); }
 .step-progress .btn { align-self: flex-start; }
+
+/* ───────────── v1.7: 고정 동작 막대 위 토스트 · 단계 좋은 예/나쁜 예 ───────────── */
+@media (max-width: 959px) {
+  html { scroll-padding-bottom: calc(114px + env(safe-area-inset-bottom) + var(--dock-h, 0px)); }
+  /* 결과 글자 수·줄 수 요약은 고정 동작 막대 바로 위에 함께 붙어 항상 보이게 한다 */
+  .prompt-meta {
+    position: sticky;
+    bottom: calc(72px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
+    z-index: 24;
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1px 8px;
+    scroll-margin-bottom: calc(114px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
+  }
+}
+/* 320px대: 동작 막대 버튼을 2열 격자로 정리해 5줄→3줄로 줄인다(터치 44px 유지) */
+@media (max-width: 640px) {
+  .prompt-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 7px;
+  }
+  .prompt-actions .btn {
+    min-width: 0;
+    padding: 7px 6px;
+    font-size: 0.82rem;
+    gap: 5px;
+    white-space: normal;
+    line-height: 1.2;
+    text-align: center;
+    word-break: keep-all;
+  }
+  .prompt-actions .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+.step-examples { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); border: 1px dashed var(--border-strong); min-width: 0; }
+.step-ex { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 7px; margin: 0; font-size: 0.78rem; line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+.step-ex-label { display: inline-flex; align-items: center; min-height: 20px; padding: 0 7px; border-radius: 999px; font-size: 0.68rem; font-weight: 800; white-space: nowrap; }
+.step-ex-good .step-ex-label { background: var(--ok-soft); color: var(--ok); }
+.step-ex-bad .step-ex-label { background: var(--warn-soft); color: var(--warn); }
+.step-ex-good > span:last-child { color: var(--ink); }
+.step-ex-bad > span:last-child { color: var(--ink-2); }
