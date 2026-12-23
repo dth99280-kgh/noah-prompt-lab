@@ -1,4 +1,4 @@
-# 🧪 NOAH AI PROMPT LAB v1.5
+# 🧪 NOAH AI PROMPT LAB v1.6
 
 무료 · 오프라인 · 로컬 우선 **프롬프트 연구 도구** (무빌드 정적 웹앱 / PWA).
 HTML + CSS + Vanilla ES Modules + localStorage(+IndexedDB 이미지 보관) + Service Worker로 만들었으며, 빌드 도구(Node.js 등) 없이 GitHub Pages에서 그대로 동작합니다.
@@ -15,10 +15,10 @@ HTML + CSS + Vanilla ES Modules + localStorage(+IndexedDB 이미지 보관) + Se
 | 메뉴 | 주요 기능 |
 |---|---|
 | **Dashboard** | 원본 150개 무결성 표시(난이도 문구는 nowrap 토막으로 정리), 시크릿 코드 0건(원본 607건 미확보) 배지, 검증 등급 분포, 이미지 설계·실험·리서치 수, 마지막 백업 시각 알림과 백업 버튼, 빠른 이동, 최근 활동 |
-| **Prompt Studio** | 자연어 요청 → 목적·유형 분석(키워드 규칙) → 등록 코드 중 최대 3개 자동 추천(일치 점수·겹친 단어 근거 표시, 0건이면 「코드 미확보 · 코드 없이 규칙 조립」 안내) → 역할·맥락·작업·제약·출력 형식 조립(기본형/전문가형) → **「왜 이렇게 조립했나요?」 근거 패널**(요청 분석·적용 규칙·제약 정규화·코드 추천 근거·검수 요약) → **항목별(블록) 수정**(`[역할]`·`[맥락]` 등 블록 하나만 고치면 나머지 블록 유지, 전체 즉시 재조립) · **복사용 코드블록 보기** → 규칙 기반 검수(길이·역할·맥락·작업·제약·출력형식·검증·스마트입력·구체성·중복·모순·개인정보·주장·자리표시자) → 복사(폴백·수동 복사 모달) · 저장 · 직접 수정 · 버전 불러오기/삭제 → **버전 비교(diff)**: 저장 버전 간 또는 「현재와 비교」, 블록 이름·줄 단위 LCS 비교로 변경/추가/삭제 블록·줄 강조(빈 줄·줄 끝 공백 차이는 무시, 바뀐 블록만 보기 토글) |
+| **Prompt Studio** | 자연어 요청 → 목적·유형 분석(키워드 규칙) → 등록 코드 중 최대 3개 자동 추천(일치 점수·겹친 단어 근거 표시, 0건이면 「코드 미확보 · 코드 없이 규칙 조립」 안내) → 역할·맥락·작업·제약·출력 형식 조립(기본형/전문가형) → **「왜 이렇게 조립했나요?」 근거 패널**(요청 분석·적용 규칙·제약 정규화·코드 추천 근거·검수 요약) → **항목별(블록) 수정**(`[역할]`·`[맥락]` 등 블록 하나만 고치면 나머지 블록 유지, 전체 즉시 재조립) · **복사용 코드블록 보기** → 규칙 기반 검수(길이·역할·맥락·작업·제약·출력형식·검증·스마트입력·구체성·중복·모순·개인정보·주장·자리표시자) → 복사(폴백·수동 복사 모달) · 저장 · 직접 수정 · 버전 불러오기/삭제 → **버전 비교(diff)**: 저장 버전 간 또는 「현재와 비교」, 블록 이름·줄 단위 LCS 비교로 변경/추가/삭제 블록·줄 강조(빈 줄·줄 끝 공백 차이는 무시, 바뀐 블록만 보기 토글) → **v1.6**: 결과·요청 textarea **자동 높이**(상한 520px/220px에서 내부 스크롤) · 결과 **글자 수·줄 수 요약** · 모바일(〈960px)에서 결과 동작 줄이 하단 내비게이션 위에 **sticky 고정** · 복사 성공 시 누른 버튼이 1.6초 **「복사됨」**으로 전환 |
 | **Secret Code Lab** | 빈 상태(「원본 607건 미확보 · 임의 생성 없음」), 코드 수동 추가/수정/삭제, **빈 JSON·CSV 템플릿 다운로드**(칸 이름만 있고 예시 코드 0건), **JSON·CSV 가져오기**(미리보기 → 중복·충돌 후보·형식 오류 탐지 → 충돌 후보는 「비교·해소」 모달에서 기존 코드와 가져올 항목을 나란히 비교하고 **새 코드로 유지 / 기존 코드에 병합 / 건너뛰기** 선택 → 승인 후 반영), **가져오기 결과 요약 카드**(추가·병합·건너뜀, 직전 상태는 History 스냅숏으로 복원 가능), **코드 상세 모달**(정의·별칭·검증 등급·출처·전체 사용 이력 타임라인), 검색·분류·검증 등급 4단계(검증 완료/정의 확인/의미 추정/검증 대기)·별칭(aliases)·출처·충돌 감지·사용 이력 |
 | **Prompt Library** | 6.6 원본 **150개 무손실** + 분야 15종 필터 + 난이도·검색(**검색어 하이라이트** `<mark>`) + **최근 본 항목**(최신 8개, 기기 로컬, 「최근 본」 칩) + 즐겨찾기(「즐겨찾기만」 칩) + 스마트 입력 질문(`questions`) + 기본형/전문가형 생성 + 직접 편집 + 자동 검수 + 복사/공유/TXT 저장 + 사용 설명서 모달 + 나만의 프롬프트 추가·수정·삭제 |
-| **Image Engine** | **10개 핵심 기술 태그**(Reverse Prompting, Identity Lock, Structured Prompting, Constraint Prompting, Visual Anchoring, Negative Prompting, Iterative Refinement, Signature Branding, Character Consistency, Prompt Optimization), **17단계 정밀 설계**(목적별 자동 추천·선택 단계만 활성, 전부 필수 아님), **재현·제어 파라미터 전용 필드**(시드·모델·버전·화면 비율·해상도·스타일 참조 `--sref`·캐릭터 참조 `--cref`·캐릭터 가중치 `--cw`)와 **레퍼런스 시트 4칸 메모**(인물·의상·배경·스타일), 레퍼런스 이미지 로컬 등록(1280px JPEG 압축 → IndexedDB, 실패 시 인라인 폴백), **관찰 사실 vs 추정 정보 분리 입력**, 오류 유형 기록, 조합 프롬프트 생성·복사·버전 관리 |
+| **Image Engine** | **10개 핵심 기술 태그**(Reverse Prompting, Identity Lock, Structured Prompting, Constraint Prompting, Visual Anchoring, Negative Prompting, Iterative Refinement, Signature Branding, Character Consistency, Prompt Optimization), **17단계 정밀 설계**(목적별 자동 추천·선택 단계만 활성, 전부 필수 아님 · **v1.6 진행 요약**: 「내용 입력 M / 활성 N」·진행 막대·단계별 `완료`/`비어 있음` 배지·「비어 있는 첫 단계로」 이동·입력 중 실시간 갱신·생성 시 빈 활성 단계 수 안내), **재현·제어 파라미터 전용 필드**(시드·모델·버전·화면 비율·해상도·스타일 참조 `--sref`·캐릭터 참조 `--cref`·캐릭터 가중치 `--cw`)와 **레퍼런스 시트 4칸 메모**(인물·의상·배경·스타일), 레퍼런스 이미지 로컬 등록(1280px JPEG 압축 → IndexedDB, 실패 시 인라인 폴백), **관찰 사실 vs 추정 정보 분리 입력**, 오류 유형 기록, 조합 프롬프트 생성·복사·버전 관리 |
 | **Experiment Lab** | A(간결 일반형) / B(외부 상세 원본형) / C(NOAH 최적화형) 비교 실험, 7개 항목 **100점 배점**(인물 정체성 25 · 명령 준수율 20 · 자연스러움/해부학 15 · 시각적 완성도 15 · 디테일 10 · 반복 일관성 10 · 효율성 5), 합계·평균·표준편차 실시간 자동 계산, **인라인 SVG 7축 레이더 차트 + 총점 막대**(입력 즉시 갱신), **항목별 최고/최저 변형 배지**, **반복 실행(run) 기록·집계**(변형별 실행 수·평균 합계·최소·최대·범위), **실험 목록 검색·필터·정렬·표로 비교**, **항목별 점수 근거 메모**, **Markdown 결과 내보내기**, 반복 결과·실패 원인 기록. **초기 가상 실험·점수 0건** |
 | **Research Center** | 외부 자료(프롬프트·이미지·PDF·강의·문서) 등록·수정·삭제, 출처/수집일/핵심 기술/중복 여부/검증 수준/가치/비용/판정(도입·부분 도입·보류·불필요), 판정·유형·검색과 함께 쓰는 **기술 태그 필터 칩**, **항목 상세 모달**(전체 필드·메모·등록/수정 시각), **빈 Markdown·JSON 템플릿 다운로드**(칸 이름만·예시 자료 0건) + **Markdown/JSON 가져오기 미리보기**(가져올 항목·중복 건너뜀·형식 오류 → 반영, History 스냅숏) |
 | **History** | 프롬프트·코드·이미지 설계·실험·리서치·설정 변경 이력 조회, 유형/검색 필터, 최근 30건 **스냅숏 복원 미리보기**(복원하면 생김·사라짐·바뀜을 컬렉션별로 먼저 표시) → 복원(복원 직전 상태도 스냅숏으로 자동 저장), 복원 직후 **「복원 되돌리기」 Undo 토스트**(약 10초), 이력 비우기 |
@@ -89,7 +89,7 @@ LD_LIBRARY_PATH=/workspace/pwlibs/usr/lib/x86_64-linux-gnu:/workspace/.libs/usr/
 python3 tests/test_prompt_lab.py
 ```
 
-`tests/test_prompt_lab.py`는 로컬 서버를 띄워 Playwright Chromium으로 16개 테스트를 실행합니다.
+`tests/test_prompt_lab.py`는 로컬 서버를 띄워 Playwright Chromium으로 17개 테스트를 실행합니다.
 
 1. `test_01_data_lossless_150` — 원본 6.6 `DATA` 150개와 추출 데이터 필드별 100% 일치, 15분야·60/45/45 확인
 2. `test_02_navigation_all_menus` — 데스크톱 사이드바 / 모바일 하단 내비게이션으로 9개 메뉴 이동
@@ -112,6 +112,7 @@ python3 tests/test_prompt_lab.py
 15. `test_15_v14_history_preview_undo_and_research_tags_io` — v1.4 신규 기능: History 복원 미리보기(추가·사라짐·바뀜 요약·취소 시 무변화)·복원 직전 스냅숏 자동 저장·복원 직후 「되돌리기」 토스트(Undo의 Undo)·순수 비교 함수 `summarizeSnapshot`, Research Center 기술 태그 필터 칩(판정·유형과 조합)·항목 상세 모달·빈 Markdown/JSON 템플릿 다운로드(값 비어 있음·예시 자료 0건)·Markdown/JSON 가져오기 미리보기(중복·오류 건너뜀·기본값 보정)·순수 파서 `parseResearchImport`, 390/320 모바일 넘침 0·대비·터치 검사
 
 16. `test_16_v15_experiment_runs_compare_and_help_shortcuts` — v1.5 신규 기능: 순수 함수 `aggregateRuns`·`criterionExtremes`·`totalOf`·`isTypingContext`·`routeForDigit`, Experiment Lab 항목별 최고/최저 배지(실시간 갱신)·반복 실행(run) 기록·집계 표(실행 수·평균·최소·최대·범위)·실행 삭제·저장/재열기·v1.4 데이터(`runs` 없음) 호환·Markdown 내보내기(반복 실행 집계·항목별 최고/최저), 실험 목록 검색·필터(전체/점수 있음/반복 2회 이상/점수 없음)·정렬(최근 수정/평균 합계/제목)·표로 비교, 도움말 모달(빠른 시작 9개 메뉴 지도·단축키 그룹·JSON 백업 버튼), `?`·`Ctrl+/`·`/`·`g→1~9`·`Esc` 단축키와 입력 칸 가로채기 방지, 390/320 모바일 도움말 모달·실험 반복 집계·비교 표 넘침 0·대비·터치 검사
+17. `test_17_v16_autogrow_sticky_copy_and_image_step_progress` — v1.6 신규 기능: 순수 함수 `resultMeta`(글자 수·줄 수)·`stepProgress`(활성/입력/빈 단계·%·빈 단계 id)·`fitTextarea`/`initAutoGrow`/`bindAutoGrow`, Prompt Studio 자동 높이 textarea(#studioResult·#studioRequest 상한 520/220px·짧은 내용은 축소·내부 스크롤 전환)·결과 요약 즉시 갱신·복사 성공 시 버튼 「복사됨」 1.6초 전환 및 원복(빈 내용은 전환 없음)·데스크톱 동작 줄 static, 모바일 390·320에서 동작 줄 sticky(하단 내비게이션 위) 위치·넘침 0·대비 4.5:1·터치 44px, Image Engine 17단계 진행 요약(활성 11 / 내용 입력 0→1→…→11·100%)·단계별 `완료`/`비어 있음` 배지·입력 중 포커스 유지한 실시간 갱신·공백 입력 되돌림·「비어 있는 첫 단계로」 포커스 이동·토글 시 재계산·빈 활성 단계가 있을 때 생성 토스트에 미입력 수 안내·`imgPrompt` 자동 높이·복사됨 피드백·모바일 390/320(라이트/다크) 넘침 0·대비·터치 검사
 
 라이브 배포 검증(HTTP 200 · 로컬과 SHA-256 일치 · Service Worker 캐시 · 넘침 · 콘솔 오류 · 스크린샷):
 
@@ -124,7 +125,7 @@ python3 tests/live_verify.py --url https://dth99280-kgh.github.io/noah-prompt-la
 ```
 index.html                 앱 셸
 manifest.webmanifest       PWA 매니페스트
-sw.js                      Service Worker (v1.5.0 셸 캐시 30개, navigation network-first)
+sw.js                      Service Worker (v1.6.0 셸 캐시 30개, navigation network-first)
 css/styles.css             디자인 시스템 · 반응형 · 다크/라이트 · 글자 크기
 icons/                     icon.svg · icon-192.png · icon-512.png
 js/
@@ -145,7 +146,7 @@ js/
   views/                   dashboard · studio · codes · library · image · experiment · research · history · settings
 scripts/extract_66.py      6.6 HTML → data-library66 추출 스크립트
 scripts/make_icons.py      PNG 아이콘 생성 스크립트
-tests/test_prompt_lab.py   로컬 자동 검증 16종 (Playwright)
+tests/test_prompt_lab.py   로컬 자동 검증 17종 (Playwright)
 tests/live_verify.py       라이브 검증 + 대표 스크린샷
 ```
 
@@ -242,9 +243,28 @@ localStorage 키 `noah_prompt_lab_v1`에 아래 상태를 JSON으로 저장합�
 - **버전**: 앱 `1.5.0`, `sw.js` 캐시 `noah-prompt-lab-v1.5.0-r1` (셸 30개 = 기존 28 + `shortcuts.js`·`help.js`, `schemaVersion: 1` 유지·기존 백업과 완전 호환).
 - 채택하지 않은 것: 모바일 긴 프롬프트 편집·복사 UX 개선(자동 크기 textarea·하단 sticky 동작 줄·오버레이 편집기), Image Engine 17단계 안내 개편, Experiment Lab 통계 검정(신뢰구간·유의성), 전체 코드 CSV 내보내기 — 사유는 레퍼런스 노트 4절 참고.
 
+## 7-6. v1.6 변경 사항 (2026-12-23)
+
+레퍼런스 수집 노트: `/workspace/research/noah-prompt-lab-v1.6-refs.md` (Threads·GitHub·공개 문서, 수집일 2026-12-23; Threads 내용은 「수집됨 / 검증 대기」, 인스타그램은 로그인 셸만 반환(HTTP 200·481,454바이트·캡션 0건)해 새 자료 없음).
+
+- **모바일 긴 프롬프트 편집·복사 UX** (`js/ui.js`·`js/views/studio.js`·`js/app.js`·`css/styles.css`)
+  - **자동 높이 textarea**: `fitTextarea(el, maxPx)`·`initAutoGrow(root)`·`bindAutoGrow()`(문서당 리스너 1개 + 디바운스 resize 1개)를 추가해, Prompt Studio 「조립된 프롬프트」(`#studioResult`, 상한 520px)·「요청 내용」(`#studioRequest`, 상한 220px)·항목별 블록(220px), Image Engine 「조합 프롬프트」(`#imgPrompt`, 520px)·단계 입력칸(200px)이 내용에 따라 늘고 상한을 넘으면 안쪽에서 스크롤됩니다. 짧은 내용은 줄어들고(최소 높이 유지) 스크롤이 사라집니다.
+  - **하단 고정 동작 막대**: 960px 미만에서 Studio 결과 동작 줄(`.prompt-actions`, 검수·복사·저장·항목별로 수정·코드블록 보기)이 하단 내비게이션 바로 위(`bottom: calc(66px + env(safe-area-inset-bottom))`)에 sticky로 머물러 긴 결과를 편집·스크롤하는 동안에도 항상 손 닿는 위치에 있습니다. 데스크톱(≥960px)에서는 기존 버튼 줄과 동일(`position: static`).
+  - **복사 성공 피드백 강화**: `copyText(text, btn)`가 성공하면 누른 버튼 자체가 1.6초 동안 체크 아이콘 + 「복사됨」으로 바뀌고(`is-copied`, `data-copied="1"`) 원래 라벨로 돌아옵니다. 토스트 문구는 기존 그대로이며, 복사할 내용이 없거나 수동 복사 창으로 떨어지면 버튼은 바뀌지 않습니다.
+  - **결과 요약**: 결과 아래에 `N자 · M줄`(`[data-testid="studio-result-meta"]`)을 표시하고 입력·블록 수정 때 즉시 갱신합니다.
+  - 기존 레이아웃·기능·클래스·테스트 선택자는 그대로이며, CSS 변화는 `@media (max-width: 959px)` 안에서만 일어납니다.
+- **Image Engine — 17단계 진행·완료 표시 + 빈 단계 안내** (`js/views/image.js`)
+  - 순수 함수 `stepProgress(draft)` → `{ enabled, filled, empty, emptyIds, pct }`(활성 단계 수, 내용이 입력된 활성 단계 수, 빈 활성 단계 수, 반올림 %, 빈 단계 id 목록; 활성 단계 0이면 0%).
+  - 17단계 카드에 **진행 요약**(`내용 입력 M / 활성 N`, `비어 있음 K개` 또는 `모든 활성 단계 입력됨`, `role="progressbar"` 진행 막대)과 **「비어 있는 첫 단계로 (K개)」** 버튼을 추가했습니다. 기존 「활성 N / 17」 배지 문구는 그대로 둡니다.
+  - 각 활성 단계 머리에 **`완료`**(초록) / **`비어 있음`**(주황) 배지, 완료 카드에 `is-filled` 강조를 붙였습니다. 타이핑하면 화면을 다시 그리지 않고(포커스 유지) 배지·막대·요약·버튼을 즉시 갱신하고, 공백만 입력하면 다시 `비어 있음`으로 돌아갑니다.
+  - 조합 프롬프트 생성 시 빈 활성 단계가 있으면 성공 토스트에 `(비어 있는 활성 단계 K개는 '(내용 미입력)'으로 표시)`를 덧붙입니다. `buildImagePrompt()` 출력 형식은 바꾸지 않았습니다.
+- **버전**: 앱 `1.6.0`, `sw.js` 캐시 `noah-prompt-lab-v1.6.0-r1` (셸 30개, `schemaVersion: 1` 유지·새 상태 필드 없음 → 기존 백업과 완전 호환). 신규 테스트 `test_17_v16_autogrow_sticky_copy_and_image_step_progress` 추가(총 17개).
+- 채택하지 않은 것: Image Engine 단계 hint 좋은 예/나쁜 예 추가, Experiment Lab 통계 검정, 전체 코드 CSV 내보내기, 삭제 Undo 토스트, 빈 상태 샘플 데이터(가상 데이터 금지 원칙) — 사유는 레퍼런스 노트 4절 참고.
+
 ## 8. 접근성 · 반응형
 
 - 모바일(기본): 상단 바 + **하단 내비게이션**(가로 스크롤 9개 메뉴), 카드형 레이아웃
 - 데스크톱(≥960px): **고정 사이드바**(그룹형 9개 메뉴 · 개수 배지 · AI 미연결 배지)
 - 라이트/다크 테마, 글자 크기 4단계, 본문 대비 4.5:1 이상, 터치 타깃 44px 이상, 키보드 포커스 링, 스킵 링크, `prefers-reduced-motion` 대응
 - 키보드 단축키(v1.5): `?` / `Ctrl·⌘+/` 도움말 · `/` 현재 화면 검색창 · `g` 다음 `1~9` 메뉴 이동 · `Esc` 모달 닫기. 입력 칸 안에서는 동작하지 않음
+- 모바일 긴 프롬프트 편집(v1.6): 자동 높이 textarea(상한 520/220/200px) · Studio 결과 동작 줄 sticky(하단 내비게이션 위) · 복사 성공 시 버튼 「복사됨」 1.6초 전환 · Image 17단계 진행 막대(`role=progressbar`, `aria-valuenow`)와 완료/비어 있음 배지

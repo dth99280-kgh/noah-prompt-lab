@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.5 — 공통 UI 헬퍼
+// NOAH AI PROMPT LAB v1.6 — 공통 UI 헬퍼
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -214,7 +214,53 @@ function manualCopyModal(text) {
   });
 }
 
-export async function copyText(text) {
+/* ───────────── 자동 높이 textarea (v1.6) ───────────── */
+// 내용 높이만큼 늘리되 상한(data-autogrow-max, 기본 480px)에서 멈추고 그 뒤에는 안쪽 스크롤.
+export function fitTextarea(el, maxPx) {
+  if (!el) return;
+  const cap = Number(maxPx || (el.dataset && el.dataset.autogrowMax) || 480);
+  el.style.height = 'auto';
+  const full = el.scrollHeight;
+  const h = Math.min(full, cap);
+  el.style.height = `${Math.max(h, 44)}px`;
+  el.style.overflowY = full > cap + 1 ? 'auto' : 'hidden';
+}
+
+export function initAutoGrow(root = document) {
+  root.querySelectorAll('textarea.autogrow').forEach((el) => fitTextarea(el));
+}
+
+// 문서에 한 번만 붙는 위임 리스너 — rerender로 DOM이 다시 그려져도 리스너가 쌓이지 않는다.
+export function bindAutoGrow() {
+  if (bindAutoGrow._bound) return;
+  bindAutoGrow._bound = true;
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t && t.matches && t.matches('textarea.autogrow')) fitTextarea(t);
+  });
+  let timer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => initAutoGrow(document), 120);
+  }, { passive: true });
+}
+
+function markCopied(btn) {
+  if (!btn || btn.nodeType !== 1 || btn.dataset.copied === '1') return;
+  const orig = btn.innerHTML;
+  const size = btn.classList.contains('btn-sm') ? 15 : 17;
+  btn.dataset.copied = '1';
+  btn.classList.add('is-copied');
+  btn.innerHTML = `${icon('check', size)}<span>복사됨</span>`;
+  setTimeout(() => {
+    if (!btn.isConnected) return;
+    btn.innerHTML = orig;
+    btn.classList.remove('is-copied');
+    delete btn.dataset.copied;
+  }, 1600);
+}
+
+export async function copyText(text, btn = null) {
   if (!text || !String(text).trim()) { toast('복사할 내용이 없습니다.', 'warn'); return false; }
   let ok = false;
   if (navigator.clipboard && window.isSecureContext) {
@@ -230,7 +276,7 @@ export async function copyText(text) {
       ta.remove();
     } catch (e) { ok = false; }
   }
-  if (ok) { toast('클립보드에 복사했습니다.', 'success'); return true; }
+  if (ok) { toast('클립보드에 복사했습니다.', 'success'); markCopied(btn); return true; }
   manualCopyModal(text);
   toast('자동 복사가 막혀 수동 복사 창을 열었습니다.', 'warn');
   return false;

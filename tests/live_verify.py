@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""NOAH AI PROMPT LAB v1.5 — GitHub Pages 라이브 검증 + 대표 스크린샷
+"""NOAH AI PROMPT LAB v1.6 — GitHub Pages 라이브 검증 + 대표 스크린샷
 사용:
   LD_LIBRARY_PATH=... python3 tests/live_verify.py [--url https://dth99280-kgh.github.io/noah-prompt-lab/]
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
 검사 항목:
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
-  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 1.5.0
-  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (v1.5 Experiment 반복 실행 집계·비교 표·도움말 모달 포함)
-  4) 대표 스크린샷 4장 저장 (데스크톱 Experiment 반복 실행 집계·도움말 단축키, 모바일 390 Experiment 반복 집계·도움말)
+  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 1.6.0
+  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (v1.6 Studio 자동 높이·하단 고정 동작 막대·복사됨 피드백 · Image 17단계 진행/완료 표시 포함)
+  4) 대표 스크린샷 4장 저장 (noah-prompt-lab-v16-live-desktop-studio.png · desktop-image-steps.png · studio-390.png · image-steps-390.png)
 """
 import argparse
 import hashlib
@@ -38,7 +38,7 @@ C_SCORES = [24, 18, 13, 13, 8, 9, 4]   # 89
 
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/1.5", "Cache-Control": "no-cache"})
+    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/1.6", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.status, dict(r.headers), r.read()
 
@@ -98,6 +98,34 @@ def open_first_experiment(page, title_part="기준"):
     page.locator(".list-item", has_text=title_part).locator("[data-open]").first.click()
     page.wait_for_selector('[data-testid="exp-editor"]')
     page.wait_for_timeout(200)
+
+
+def setup_studio(page):
+    """v1.6 Prompt Studio: 긴 요청으로 조립 → 자동 높이 결과 확인용."""
+    page.evaluate("location.hash='#/studio'")
+    page.wait_for_selector('#main [data-view="studio"]')
+    page.wait_for_timeout(200)
+    page.fill("#studioRequest", "인스타그램 인물 화보 4컷 프롬프트 설계 " + "창가 자연광 카페 " * 6)
+    page.click('[data-testid="studio-assemble"]')
+    page.wait_for_selector("#studioResult")
+    page.wait_for_timeout(300)
+
+
+def setup_image_page(page):
+    """v1.6 Image Engine: 새 설계 → 인물 화보 프리셋 → 첫 단계 입력(나머지는 비어 있음)."""
+    page.evaluate("location.hash='#/image'")
+    page.wait_for_selector('#main [data-view="image"]')
+    page.wait_for_timeout(200)
+    if page.locator('[data-testid="image-new"]').count():
+        page.click('[data-testid="image-new"]')
+        page.wait_for_timeout(200)
+    page.fill("#imgTitle", "라이브 v1.6 단계 진행")
+    page.fill("#imgRequest", "창가 자연광 카페 인물 화보")
+    page.click('[data-act="analyze"]')
+    page.wait_for_timeout(300)
+    page.fill('[data-step-input="purpose"]', "인스타그램 프로필용 인물 화보 4:5")
+    page.wait_for_timeout(200)
+
 
 
 def check_a11y(page, report, tag, w, check_overflow=False):
@@ -166,8 +194,8 @@ def main():
             report["errors"].append(f"라이브러리 150개 아님: {lib_len}")
         ver = page.evaluate("() => window.NOAH_LAB && window.NOAH_LAB.version")
         report["version"] = ver
-        if ver != "1.5.0":
-            report["errors"].append(f"앱 버전이 1.5.0이 아님: {ver}")
+        if ver != "1.6.0":
+            report["errors"].append(f"앱 버전이 1.6.0이 아님: {ver}")
         routes = ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]
         for r in routes:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
@@ -190,8 +218,8 @@ def main():
             report["sw"] = sw
             if not sw.get("active") or not sw.get("cached"):
                 report["errors"].append(f"Service Worker 캐시 확인 실패: {sw}")
-            if not any("v1.5.0" in k for k in sw.get("caches", [])):
-                report["errors"].append(f"SW 캐시 이름이 v1.5.0이 아님: {sw.get('caches')}")
+            if not any("v1.6.0" in k for k in sw.get("caches", [])):
+                report["errors"].append(f"SW 캐시 이름이 v1.6.0이 아님: {sw.get('caches')}")
         except Exception as e:
             report["sw"] = {"error": str(e)}
             report["errors"].append(f"Service Worker 확인 실패: {e}")
@@ -222,8 +250,6 @@ def main():
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-runs-card\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'instant' }); }")
         page.wait_for_timeout(400)
         check_a11y(page, report, "experiment-runs", 1280)
-        shot = shots / "noah-prompt-lab-v15-live-desktop-experiment-runs.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.locator("[data-act='close']").first.click()
         page.wait_for_timeout(200)
 
@@ -241,10 +267,6 @@ def main():
         if page.locator('[data-testid="help-quickstart"] .help-route').count() != 9:
             report["errors"].append("도움말 빠른 시작 메뉴 지도 9개 아님")
         check_a11y(page, report, "help-modal", 1280)
-        page.evaluate("() => { const b = document.querySelector('.modal-body'); const s = b.querySelector('[data-testid=\"help-shortcuts\"]'); b.scrollTop = s.offsetTop - 10; }")
-        page.wait_for_timeout(200)
-        shot = shots / "noah-prompt-lab-v15-live-desktop-help-shortcuts.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.keyboard.press("Escape")
         page.wait_for_timeout(200)
         if page.locator('[data-testid="help-modal"]').count() != 0:
@@ -268,6 +290,35 @@ def main():
         page.keyboard.press("7")
         page.wait_for_selector('#main [data-view="research"]', timeout=8000)
         report["shortcuts_ok"] = True
+
+        # v1.6: Prompt Studio 자동 높이·복사됨 피드백 + Image Engine 17단계 진행·완료 표시
+        setup_studio(page)
+        st_ok = page.evaluate("""() => { const el = document.getElementById('studioResult'); const b = document.querySelector('[data-testid="studio-actions"]'); const cs = getComputedStyle(el); return { autogrow: el.classList.contains('autogrow'), max: el.dataset.autogrowMax, oy: cs.overflowY, h: Math.round(el.getBoundingClientRect().height), sh: el.scrollHeight, pos: getComputedStyle(b).position, meta: document.querySelector('[data-testid="studio-result-meta"]').textContent, reqAuto: document.getElementById('studioRequest').classList.contains('autogrow') }; }""")
+        if not (st_ok["autogrow"] and st_ok["reqAuto"] and st_ok["max"] == "520" and st_ok["pos"] == "static" and "자 ·" in st_ok["meta"]):
+            report["errors"].append(f"Studio v1.6 상태 이상: {st_ok}")
+        report["studio_v16"] = st_ok
+        page.click('[data-testid="studio-copy"]')
+        page.wait_for_selector('[data-testid="studio-copy"].is-copied')
+        copied = page.locator('[data-testid="studio-copy"]').inner_text()
+        if "복사됨" not in copied:
+            report["errors"].append(f"복사됨 버튼 피드백 이상: {copied}")
+        page.evaluate("() => { const el = document.getElementById('studioResult'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'instant' }); }")
+        page.wait_for_timeout(250)
+        check_a11y(page, report, "studio-v16", 1280)
+        shot = shots / "noah-prompt-lab-v16-live-desktop-studio.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.wait_for_timeout(1750)
+
+        setup_image_page(page)
+        img_state = page.evaluate("""() => ({ cnt: document.querySelector('[data-testid="img-step-count"]').textContent, prog: document.querySelector('[data-testid="img-step-progress-text"]').textContent, empty: document.querySelector('[data-testid="img-step-empty"]').textContent, purpose: document.querySelector('[data-testid="step-status-purpose"]').textContent, jump: !document.querySelector('[data-testid="img-jump-empty"]').hidden, ag: document.querySelector('[data-step-input="purpose"]').classList.contains('autogrow') })""")
+        report["image_v16"] = img_state
+        if img_state["cnt"] != "활성 11 / 17" or img_state["prog"] != "내용 입력 1 / 11" or img_state["purpose"] != "완료" or not img_state["jump"] or not img_state["ag"]:
+            report["errors"].append(f"Image v1.6 단계 진행 표시 이상: {img_state}")
+        page.evaluate("() => { const el = document.querySelector('[data-testid=\"img-step-progress\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'instant' }); }")
+        page.wait_for_timeout(300)
+        check_a11y(page, report, "image-v16", 1280)
+        shot = shots / "noah-prompt-lab-v16-live-desktop-image-steps.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         if errs:
             report["errors"].extend([f"desktop {e}" for e in errs])
         ctx.close()
@@ -290,8 +341,6 @@ def main():
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-runs-card\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'instant' }); }")
         page.wait_for_timeout(400)
         check_a11y(page, report, "experiment-runs", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v15-live-experiment-runs-390.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.locator("[data-act='close']").first.click()
         page.wait_for_timeout(200)
         # 도움말 모달 (390)
@@ -305,10 +354,36 @@ def main():
         mov = page.evaluate("() => { const m = document.querySelector('.modal'); const b = m.querySelector('.modal-body'); return { sw: m.scrollWidth, cw: m.clientWidth, bsw: b.scrollWidth, bcw: b.clientWidth }; }")
         if mov["sw"] > mov["cw"] + 1 or mov["bsw"] > mov["bcw"] + 1:
             report["overflow"].append({"route": "help-modal", "w": 390, **mov})
-        shot = shots / "noah-prompt-lab-v15-live-help-390.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.keyboard.press("Escape")
         page.wait_for_timeout(200)
+        # v1.6 (390): Studio 하단 고정 동작 막대 + 복사됨 + Image 17단계 진행/완료 표시
+        setup_studio(page)
+        wait_toast_gone(page)
+        pos = page.evaluate("() => { const el = document.querySelector('[data-testid=\"studio-actions\"]'); return { p: getComputedStyle(el).position, bottom: getComputedStyle(el).bottom }; }")
+        if pos["p"] != "sticky":
+            report["errors"].append(f"390 Studio 동작 막대가 sticky가 아님: {pos}")
+        page.evaluate("() => { const el = document.getElementById('studioResult'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: 'instant' }); }")
+        page.wait_for_timeout(300)
+        bar = page.evaluate("() => { const el = document.querySelector('[data-testid=\"studio-actions\"]'); const r = el.getBoundingClientRect(); const nav = document.querySelector('.bottomnav').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), ih: window.innerHeight, navTop: Math.round(nav.top), h: Math.round(r.height) }; }")
+        report["sticky_390"] = bar
+        if not (bar["h"] >= 44 and bar["bottom"] <= bar["ih"] + 1 and bar["bottom"] <= bar["navTop"] + 2 and bar["top"] >= 0):
+            report["errors"].append(f"390 Studio 하단 고정 막대 위치 이상: {bar}")
+        page.click('[data-testid="studio-copy"]')
+        page.wait_for_selector('[data-testid="studio-copy"].is-copied')
+        check_a11y(page, report, "studio-v16", 390, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v16-live-studio-390.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.wait_for_timeout(1750)
+
+        setup_image_page(page)
+        mp_img = page.evaluate("""() => ({ cnt: document.querySelector('[data-testid="img-step-count"]').textContent, prog: document.querySelector('[data-testid="img-step-progress-text"]').textContent })""")
+        if mp_img["cnt"] != "활성 11 / 17" or mp_img["prog"] != "내용 입력 1 / 11":
+            report["errors"].append(f"390 Image 단계 진행 표시 이상: {mp_img}")
+        page.evaluate("() => { const el = document.querySelector('[data-testid=\"img-step-progress\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: 'instant' }); }")
+        page.wait_for_timeout(300)
+        check_a11y(page, report, "image-v16", 390, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v16-live-image-steps-390.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # 나머지 메뉴 넘침 점검 (390)
         for r in ["dashboard", "studio", "codes", "library", "image", "experiment", "history", "settings"]:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)

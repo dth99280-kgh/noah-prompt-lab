@@ -764,3 +764,34 @@ html[data-theme="dark"] .fav-btn.is-on { color: #fbbf24; }
 .help-digits { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
 .help-digit { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; color: var(--ink-2); font-weight: 650; }
 @media (max-width: 520px) { .run-label { display: none; } }
+
+/* ───────────── v1.6: 모바일 긴 프롬프트 편집·복사 UX · Image 17단계 진행·완료 표시 ───────────── */
+textarea.autogrow { resize: none; overflow-y: hidden; }
+.prompt-meta { font-variant-numeric: tabular-nums; }
+.btn.is-copied, .btn-soft.is-copied { background: var(--ok-soft); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.btn.is-copied:hover { background: var(--ok-soft); color: var(--ok); }
+@media (max-width: 959px) {
+  .prompt-actions {
+    position: sticky;
+    bottom: calc(66px + env(safe-area-inset-bottom));
+    z-index: 25;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px;
+    box-shadow: 0 -6px 18px rgba(13, 24, 48, 0.12);
+  }
+  .prompt-actions .btn { flex: 1 1 auto; }
+}
+html[data-theme="dark"] .prompt-actions { box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.42); }
+
+.step-progress { display: flex; flex-direction: column; gap: 6px; padding: 10px 11px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); margin-bottom: 10px; min-width: 0; }
+.step-progress-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.step-progress-count { font-size: 0.84rem; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.step-progress-state { font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+.step-progress-track { display: block; height: 8px; border-radius: 999px; background: var(--surface-3); border: 1px solid var(--border); overflow: hidden; }
+.step-progress-fill { display: block; height: 100%; border-radius: 999px; background: var(--accent-bg); transition: width 0.15s; }
+.step-status { flex: 0 0 auto; font-size: 0.66rem; padding: 2px 6px; }
+.step-card.is-filled { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+.step-card.is-filled .step-no { background: var(--ok-soft); color: var(--ok); }
+.step-progress .btn { align-self: flex-start; }

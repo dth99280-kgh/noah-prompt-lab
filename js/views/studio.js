@@ -1,7 +1,7 @@
 // Prompt Studio — 자연어 요청 → 목적·유형 분석 → 코드 추천 → 기본형/전문가형 조립 → 규칙 검수 → 저장·버전 → 버전 비교(diff)
 import { STUDIO_TYPES, VERIFICATION_LEVELS } from '../constants.js';
 import { getState, mutate, update } from '../store.js';
-import { icon, esc, toast, copyText, uid, nowISO, fmtDateTime } from '../ui.js';
+import { icon, esc, toast, copyText, uid, nowISO, fmtDateTime, initAutoGrow } from '../ui.js';
 import { auditPrompt, renderAuditHTML } from '../audit.js';
 import { confirmModal } from '../ui.js';
 import { rerender } from '../router.js';
@@ -58,6 +58,13 @@ export function recommendCodes(request) {
 }
 
 /* 블록 나누기·합치기(splitPromptBlocks/joinPromptBlocks)는 버전 비교와 함께 쓰도록 js/diff.js로 옮겼습니다. */
+// v1.6: 결과 글자 수·줄 수 요약(입력 중 상태 메시지)
+export function resultMeta(text) {
+  const t = String(text || '');
+  const lines = t ? t.split('\n').length : 0;
+  return `${t.length}자 · ${lines}줄`;
+}
+
 function renderBlockEditors(blocks) {
   if (!blocks.length) return '<p class="hint">나눌 수 있는 블록이 없습니다. 위 편집창에서 직접 수정하세요.</p>';
   return blocks.map((b, i) => {
@@ -65,7 +72,7 @@ function renderBlockEditors(blocks) {
     const label = b.header ? `[${b.title}]` : '머리말 (블록 표기 없음)';
     return `<div class="block-edit-card">
       <label class="field-label" for="studioBlock-${i}">${esc(label)}</label>
-      <textarea class="textarea textarea-sm mono" id="studioBlock-${i}" rows="${rows}" data-block-idx="${i}" spellcheck="false">${esc(b.body)}</textarea>
+      <textarea class="textarea textarea-sm mono autogrow" id="studioBlock-${i}" rows="${rows}" data-autogrow-max="220" data-block-idx="${i}" spellcheck="false">${esc(b.body)}</textarea>
     </div>`;
   }).join('');
 }
@@ -140,7 +147,7 @@ export function renderStudio(root) {
       <div class="stack">
         <div class="field">
           <label class="field-label" for="studioRequest">요청 내용 <span class="opt">필수</span></label>
-          <textarea id="studioRequest" class="textarea" rows="3" placeholder="예: 30대 직장인을 위한 인스타그램 인물 화보 4컷 프롬프트를 설계하고 싶어">${xml(ui.request)}</textarea>
+          <textarea id="studioRequest" class="textarea autogrow" rows="3" data-autogrow-max="220" placeholder="예: 30대 직장인을 위한 인스타그램 인물 화보 4컷 프롬프트를 설계하고 싶어">${xml(ui.request)}</textarea>
           <div class="chip-scroll" style="gap:6px" aria-label="예시 요청">${EXAMPLES.map((e, i) => `<button type="button" class="chip" data-example="${i}">${esc(e)}</button>`).join('')}</div>
         </div>
         <div class="grid cols-2">
@@ -182,8 +189,9 @@ export function renderStudio(root) {
 
     ${ui.result ? `<section class="card card-elev">
       <div class="card-head"><div><h2 class="card-title">${icon('file', 19)} 조립된 프롬프트</h2><p class="card-sub">${ui.edited ? '직접 수정한 내용이 포함되어 있습니다.' : '아래 내용을 자유롭게 수정한 뒤 복사·저장하세요.'}</p></div>${ui.mode === 'expert' ? '<span class="badge badge-violet">전문가형</span>' : '<span class="badge badge-accent">기본형</span>'}</div>
-      <textarea id="studioResult" class="prompt-box" rows="15" spellcheck="false" aria-label="조립된 프롬프트">${xml(ui.result)}</textarea>
-      <div class="btn-row mt-3">
+      <textarea id="studioResult" class="prompt-box autogrow" rows="6" data-autogrow-max="520" spellcheck="false" aria-label="조립된 프롬프트">${xml(ui.result)}</textarea>
+      <p class="hint prompt-meta mt-2" data-testid="studio-result-meta" aria-live="off">${esc(resultMeta(ui.result))}</p>
+      <div class="btn-row prompt-actions mt-2" data-testid="studio-actions">
         <button type="button" class="btn btn-primary" data-act="audit" data-testid="studio-audit">${icon('shield', 17)} 규칙 기반 검수</button>
         <button type="button" class="btn btn-soft" data-act="copy" data-testid="studio-copy">${icon('copy', 17)} 복사</button>
         <button type="button" class="btn btn-ghost" data-act="save" data-testid="studio-save">${icon('save', 17)} 프롬프트 저장</button>
@@ -452,6 +460,8 @@ export function renderStudio(root) {
   function refreshCodeViews() {
     const codeEl = root.querySelector('[data-testid="studio-codeblock"]');
     if (codeEl) codeEl.textContent = ui.result;
+    const metaEl = root.querySelector('[data-testid="studio-result-meta"]');
+    if (metaEl) metaEl.textContent = resultMeta(ui.result);
   }
   function bindBlockInputs() {
     root.querySelectorAll('[data-block-idx]').forEach((ta) => ta.addEventListener('input', () => {
@@ -471,7 +481,7 @@ export function renderStudio(root) {
     ui.result = resEl.value; ui.edited = true;
     ui.blocks = splitPromptBlocks(ui.result);
     const grid = root.querySelector('[data-testid="studio-block-editor"] .block-edit-grid');
-    if (grid) { grid.innerHTML = renderBlockEditors(ui.blocks); bindBlockInputs(); }
+    if (grid) { grid.innerHTML = renderBlockEditors(ui.blocks); bindBlockInputs(); initAutoGrow(grid); }
     refreshCodeViews();
   });
   $('[data-act="toggle-blocks"]')?.addEventListener('click', () => {
@@ -484,7 +494,7 @@ export function renderStudio(root) {
     ui.showCode = !ui.showCode;
     rerender();
   });
-  root.querySelectorAll('[data-act="copy"]').forEach((b) => b.addEventListener('click', () => copyText(ui.result)));
+  root.querySelectorAll('[data-act="copy"]').forEach((b) => b.addEventListener('click', () => copyText(ui.result, b)));
   $('[data-act="audit"]')?.addEventListener('click', () => {
     if (!ui.result.trim()) { toast('검수할 프롬프트가 없습니다.', 'warn'); return; }
     const filled = [ui.audience, ui.context, ui.constraints, ui.format].filter((x) => String(x).trim()).length;

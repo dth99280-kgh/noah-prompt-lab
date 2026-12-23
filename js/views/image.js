@@ -168,6 +168,20 @@ export function buildImagePrompt(draft) {
   return L.join('\n');
 }
 
+/* v1.6: 17단계 진행 요약 — 활성 단계 수·내용 입력 단계 수·빈 활성 단계 목록(로컬 입력값만 사용) */
+export function stepProgress(draft) {
+  const steps = (draft && draft.steps) || {};
+  const active = IMAGE_STEPS.filter((s) => steps[s.id] && steps[s.id].enabled);
+  const emptyIds = [];
+  let filled = 0;
+  for (const s of active) {
+    if (String((steps[s.id] && steps[s.id].value) || '').trim()) filled += 1;
+    else emptyIds.push(s.id);
+  }
+  const enabled = active.length;
+  return { enabled, filled, empty: emptyIds.length, emptyIds, pct: enabled ? Math.round((filled / enabled) * 100) : 0 };
+}
+
 function compressImage(file, maxDim = 1280, quality = 0.78) {
   return new Promise((resolve, reject) => {
     const fr = new FileReader();
@@ -223,6 +237,7 @@ export function renderImage(root) {
   }
   const d = ui.draft;
   const enabledCount = IMAGE_STEPS.filter((x) => d.steps[x.id].enabled).length;
+  const prog = stepProgress(d);
   const projects = s.imageProjects;
 
   const projectsHTML = projects.length ? `<div class="list">${projects.map((p) => `<div class="list-item ${p.id === ui.projectId ? 'card-accent' : ''}">
@@ -279,14 +294,24 @@ export function renderImage(root) {
 
     <section class="card">
       <div class="card-head"><div><h2 class="card-title">${icon('layers', 19)} 17단계 정밀 설계 <span class="badge badge-neutral" data-testid="img-step-count">활성 ${enabledCount} / 17</span></h2><p class="card-sub">전부 필수가 아닙니다. 필요한 단계만 켜고 내용을 적으세요. 목적 프리셋을 고르면 권장 단계가 자동으로 켜집니다.</p></div></div>
+      <div class="step-progress" data-testid="img-step-progress">
+        <div class="step-progress-head">
+          <span class="step-progress-count" data-testid="img-step-progress-text">내용 입력 ${prog.filled} / ${enabledCount}</span>
+          <span class="step-progress-state" data-testid="img-step-empty">${prog.empty ? `비어 있음 ${prog.empty}개` : (enabledCount ? '모든 활성 단계 입력됨' : '활성 단계 없음')}</span>
+        </div>
+        <div class="step-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${prog.pct}" aria-label="활성 단계 내용 입력 진행률" data-testid="img-step-progressbar"><span class="step-progress-fill" style="width:${prog.pct}%"></span></div>
+        <p class="hint">${enabledCount === 0 ? '아직 활성화된 단계가 없습니다. 목적 프리셋을 고르거나 단계를 켜 보세요.' : (prog.empty ? "내용이 비어 있는 활성 단계는 조합 프롬프트에 '(내용 미입력)'으로 표시됩니다." : '활성 단계 모두 내용이 입력되었습니다.')}</p>
+        <button type="button" class="btn btn-sm btn-ghost" data-act="jump-empty" data-testid="img-jump-empty"${prog.empty ? '' : ' hidden'}>${icon('alert', 15)} <span class="jump-label">비어 있는 첫 단계로${prog.empty ? ` (${prog.empty}개)` : ''}</span></button>
+      </div>
       <div class="stack-sm">
-        ${IMAGE_STEPS.map((st) => { const on = d.steps[st.id].enabled; return `<div class="step-card ${on ? 'is-on' : ''}" data-step-card="${st.id}">
+        ${IMAGE_STEPS.map((st) => { const on = d.steps[st.id].enabled; const filled = on && Boolean(String(d.steps[st.id].value || '').trim()); return `<div class="step-card ${on ? 'is-on' : ''}${filled ? ' is-filled' : ''}" data-step-card="${st.id}">
           <button type="button" class="step-head" data-step-toggle="${st.id}" aria-pressed="${on}" data-testid="step-toggle-${st.id}">
             <span class="step-no">${st.no}</span>
             <span class="step-title-wrap"><span class="step-title">${esc(st.title)}</span> <span class="step-en">${esc(st.en)}</span></span>
+            ${on ? `<span class="badge ${filled ? 'badge-ok' : 'badge-warn'} step-status" data-testid="step-status-${st.id}">${filled ? '완료' : '비어 있음'}</span>` : ''}
             <span class="step-switch" aria-hidden="true"></span>
           </button>
-          ${on ? `<div class="step-body"><p class="hint">${esc(st.hint)}</p><textarea class="textarea textarea-sm step-input-sm" data-step-input="${st.id}" rows="2" placeholder="${esc(st.placeholder)}" aria-label="${esc(st.title)}">${esc(d.steps[st.id].value)}</textarea></div>` : ''}
+          ${on ? `<div class="step-body"><p class="hint">${esc(st.hint)}</p><textarea class="textarea textarea-sm step-input-sm autogrow" data-autogrow-max="200" data-step-input="${st.id}" rows="2" placeholder="${esc(st.placeholder)}" aria-label="${esc(st.title)}">${esc(d.steps[st.id].value)}</textarea></div>` : ''}
         </div>`; }).join('')}
       </div>
     </section>
@@ -355,7 +380,7 @@ export function renderImage(root) {
         <button type="button" class="btn btn-soft" data-act="copy" data-testid="img-copy">${icon('copy', 17)} 복사</button>
         <button type="button" class="btn btn-ghost" data-act="version" data-testid="img-version">${icon('save', 17)} 새 버전 저장</button>
       </div>
-      ${d.prompt ? `<textarea class="prompt-box mt-3" id="imgPrompt" rows="14" spellcheck="false" aria-label="조합 프롬프트" data-testid="img-prompt">${esc(d.prompt)}</textarea>` : '<p class="hint mt-3">아직 생성된 프롬프트가 없습니다. 「조합 프롬프트 생성」을 누르세요.</p>'}
+      ${d.prompt ? `<textarea class="prompt-box autogrow mt-3" id="imgPrompt" rows="6" data-autogrow-max="520" spellcheck="false" aria-label="조합 프롬프트" data-testid="img-prompt">${esc(d.prompt)}</textarea>` : '<p class="hint mt-3">아직 생성된 프롬프트가 없습니다. 「조합 프롬프트 생성」을 누르세요.</p>'}
       ${d.versions.length ? `<div class="section-label mt-3">버전 기록 ${d.versions.length}개</div>
         <div class="list mt-2">${d.versions.map((v) => `<div class="list-item">
           <div class="list-item-main"><div class="list-item-title">v${v.versionNo} <span class="badge badge-neutral">태그 ${(v.tags || []).length} · 단계 ${IMAGE_STEPS.filter((x) => v.steps && v.steps[x.id] && v.steps[x.id].enabled).length}/17</span></div><div class="list-item-sub">${esc(fmtDateTime(v.createdAt))} · ${esc(String(v.prompt || '').slice(0, 70)).replace(/\n/g, ' ')}…</div></div>
@@ -457,7 +482,51 @@ export function renderImage(root) {
     ui.draft.steps[id].enabled = !ui.draft.steps[id].enabled;
     rerender();
   }));
-  root.querySelectorAll('[data-step-input]').forEach((ta) => ta.addEventListener('input', () => { ui.draft.steps[ta.dataset.stepInput].value = ta.value; }));
+  // v1.6: 단계 입력값이 바뀌면 다시 그리지 않고 진행 요약·배지·막대만 즉시 갱신(포커스 유지)
+  function updateStepProgressUI() {
+    const p = stepProgress(ui.draft);
+    const box = root.querySelector('[data-testid="img-step-progress"]');
+    if (!box) return;
+    const txt = box.querySelector('[data-testid="img-step-progress-text"]');
+    if (txt) txt.textContent = `내용 입력 ${p.filled} / ${p.enabled}`;
+    const state = box.querySelector('[data-testid="img-step-empty"]');
+    if (state) state.textContent = p.empty ? `비어 있음 ${p.empty}개` : (p.enabled ? '모든 활성 단계 입력됨' : '활성 단계 없음');
+    const bar = box.querySelector('[data-testid="img-step-progressbar"]');
+    if (bar) {
+      bar.setAttribute('aria-valuenow', String(p.pct));
+      const fillEl = bar.querySelector('.step-progress-fill');
+      if (fillEl) fillEl.style.width = `${p.pct}%`;
+    }
+    const jb = box.querySelector('[data-testid="img-jump-empty"]');
+    if (jb) {
+      jb.hidden = p.empty === 0;
+      const lbl = jb.querySelector('.jump-label');
+      if (lbl) lbl.textContent = `비어 있는 첫 단계로${p.empty ? ` (${p.empty}개)` : ''}`;
+    }
+    for (const st of IMAGE_STEPS) {
+      const cell = ui.draft.steps[st.id];
+      if (!cell || !cell.enabled) continue;
+      const filled = Boolean(String(cell.value || '').trim());
+      const badge = root.querySelector(`[data-testid="step-status-${st.id}"]`);
+      if (badge) { badge.className = `badge ${filled ? 'badge-ok' : 'badge-warn'} step-status`; badge.textContent = filled ? '완료' : '비어 있음'; }
+      root.querySelector(`[data-step-card="${st.id}"]`)?.classList.toggle('is-filled', filled);
+    }
+  }
+  root.querySelectorAll('[data-step-input]').forEach((ta) => ta.addEventListener('input', () => {
+    ui.draft.steps[ta.dataset.stepInput].value = ta.value;
+    updateStepProgressUI();
+  }));
+  $('[data-act="jump-empty"]')?.addEventListener('click', () => {
+    const p = stepProgress(ui.draft);
+    if (!p.emptyIds.length) { toast('비어 있는 활성 단계가 없습니다.', 'info'); return; }
+    const first = p.emptyIds[0];
+    const ta = root.querySelector(`[data-step-input="${first}"]`);
+    if (ta) {
+      ta.scrollIntoView({ block: 'center' });
+      ta.focus();
+      toast(`비어 있는 첫 단계: ${IMAGE_STEPS.find((x) => x.id === first).title}`, 'info', 1800);
+    }
+  });
 
   // 레퍼런스 파일
   $('#refFile')?.addEventListener('change', async (e) => {
@@ -504,10 +573,11 @@ export function renderImage(root) {
     if (!ui.draft.title.trim()) { toast('프로젝트 제목을 입력하세요.', 'warn'); return; }
     if (ui.draft.tags.length === 0 && enabledCount === 0) { toast('태그를 하나 이상 선택하거나 단계를 활성화하세요.', 'warn'); return; }
     ui.draft.prompt = buildImagePrompt(ui.draft);
+    const p = stepProgress(ui.draft);
     rerender();
-    toast('조합 프롬프트를 생성했습니다 · 로컬 규칙 기반', 'success');
+    toast(p.empty ? `조합 프롬프트를 생성했습니다 · 로컬 규칙 기반 (비어 있는 활성 단계 ${p.empty}개는 '(내용 미입력)'으로 표시)` : '조합 프롬프트를 생성했습니다 · 로컬 규칙 기반', 'success');
   });
-  $('[data-act="copy"]')?.addEventListener('click', () => copyText(ui.draft.prompt));
+  $('[data-act="copy"]')?.addEventListener('click', (e) => copyText(ui.draft.prompt, e.currentTarget));
   $('[data-act="save"]')?.addEventListener('click', () => { if (saveProject(false)) rerender(); });
   $('[data-act="version"]')?.addEventListener('click', () => {
     if (!ui.draft.prompt.trim()) { toast('먼저 조합 프롬프트를 생성하세요.', 'warn'); return; }
