@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.0 — 공통 UI 헬퍼
+// NOAH AI PROMPT LAB v1.4 — 공통 UI 헬퍼
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -99,18 +99,47 @@ export function icon(name, size = 20, cls = '') {
 }
 
 /* ───────────── 토스트 ───────────── */
-export function toast(message, kind = 'info', ms = 2800) {
+// action(선택): { label, onClick, testid } — 되돌리기 같은 동작 버튼이 달린 토스트(포커스는 뺏지 않음)
+export function toast(message, kind = 'info', ms = 2800, action = null) {
   const root = document.getElementById('toast-root');
-  if (!root) return;
+  if (!root) return null;
   const el = document.createElement('div');
-  el.className = `toast toast-${kind}`;
+  el.className = `toast toast-${kind}${action ? ' toast-has-action' : ''}`;
   el.setAttribute('role', 'status');
   const ico = kind === 'success' ? 'check' : kind === 'warn' || kind === 'danger' ? 'alert' : 'info';
-  el.innerHTML = `${icon(ico, 18)}<span></span>`;
-  el.querySelector('span').textContent = message;
+  el.innerHTML = `${icon(ico, 18)}<span class="toast-msg"></span>`;
+  el.querySelector('.toast-msg').textContent = message;
+  let timer = null;
+  let gone = false;
+  function dismiss() {
+    if (gone) return; gone = true;
+    clearTimeout(timer);
+    el.classList.add('toast-out');
+    setTimeout(() => el.remove(), 220);
+  }
+  if (action) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = action.label || '되돌리기';
+    if (action.testid) btn.dataset.testid = action.testid;
+    btn.addEventListener('click', () => {
+      dismiss();
+      try { Promise.resolve(action.onClick && action.onClick()).catch(() => {}); } catch (e) { /* ignore */ }
+    });
+    el.appendChild(btn);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'toast-close';
+    close.setAttribute('aria-label', '알림 닫기');
+    close.innerHTML = icon('x', 16);
+    close.addEventListener('click', dismiss);
+    el.appendChild(close);
+  }
   root.appendChild(el);
   while (root.children.length > 3) root.firstElementChild.remove();
-  setTimeout(() => { el.classList.add('toast-out'); setTimeout(() => el.remove(), 220); }, ms);
+  timer = setTimeout(dismiss, ms);
+  return { el, dismiss };
 }
 
 /* ───────────── 모달 ───────────── */
@@ -155,12 +184,12 @@ export function openModal({ title, subtitle = '', body, size = 'md', onMount = n
   return api;
 }
 
-export function confirmModal({ title, message, confirmLabel = '확인', cancelLabel = '취소', danger = false, details = '' }) {
+export function confirmModal({ title, message, confirmLabel = '확인', cancelLabel = '취소', danger = false, details = '', detailsClass = '' }) {
   return new Promise((resolve) => {
     const api = openModal({
       title,
       size: 'sm',
-      body: `<p class="modal-msg">${esc(message)}</p>${details ? `<div class="notice notice-${danger ? 'warn' : 'info'}">${details}</div>` : ''}
+      body: `<p class="modal-msg">${esc(message)}</p>${details ? `<div class="notice ${detailsClass || `notice-${danger ? 'warn' : 'info'}`}">${details}</div>` : ''}
         <div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="cancel">${esc(cancelLabel)}</button><button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-act="ok">${esc(confirmLabel)}</button></div>`,
     });
     api.el._resolve = (v) => resolve(v === true);

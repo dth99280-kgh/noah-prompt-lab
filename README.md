@@ -1,4 +1,4 @@
-# 🧪 NOAH AI PROMPT LAB v1.3
+# 🧪 NOAH AI PROMPT LAB v1.4
 
 무료 · 오프라인 · 로컬 우선 **프롬프트 연구 도구** (무빌드 정적 웹앱 / PWA).
 HTML + CSS + Vanilla ES Modules + localStorage(+IndexedDB 이미지 보관) + Service Worker로 만들었으며, 빌드 도구(Node.js 등) 없이 GitHub Pages에서 그대로 동작합니다.
@@ -20,8 +20,8 @@ HTML + CSS + Vanilla ES Modules + localStorage(+IndexedDB 이미지 보관) + Se
 | **Prompt Library** | 6.6 원본 **150개 무손실** + 분야 15종 필터 + 난이도·검색(**검색어 하이라이트** `<mark>`) + **최근 본 항목**(최신 8개, 기기 로컬, 「최근 본」 칩) + 즐겨찾기(「즐겨찾기만」 칩) + 스마트 입력 질문(`questions`) + 기본형/전문가형 생성 + 직접 편집 + 자동 검수 + 복사/공유/TXT 저장 + 사용 설명서 모달 + 나만의 프롬프트 추가·수정·삭제 |
 | **Image Engine** | **10개 핵심 기술 태그**(Reverse Prompting, Identity Lock, Structured Prompting, Constraint Prompting, Visual Anchoring, Negative Prompting, Iterative Refinement, Signature Branding, Character Consistency, Prompt Optimization), **17단계 정밀 설계**(목적별 자동 추천·선택 단계만 활성, 전부 필수 아님), **재현·제어 파라미터 전용 필드**(시드·모델·버전·화면 비율·해상도·스타일 참조 `--sref`·캐릭터 참조 `--cref`·캐릭터 가중치 `--cw`)와 **레퍼런스 시트 4칸 메모**(인물·의상·배경·스타일), 레퍼런스 이미지 로컬 등록(1280px JPEG 압축 → IndexedDB, 실패 시 인라인 폴백), **관찰 사실 vs 추정 정보 분리 입력**, 오류 유형 기록, 조합 프롬프트 생성·복사·버전 관리 |
 | **Experiment Lab** | A(간결 일반형) / B(외부 상세 원본형) / C(NOAH 최적화형) 비교 실험, 7개 항목 **100점 배점**(인물 정체성 25 · 명령 준수율 20 · 자연스러움/해부학 15 · 시각적 완성도 15 · 디테일 10 · 반복 일관성 10 · 효율성 5), 합계·평균·표준편차 실시간 자동 계산, **인라인 SVG 7축 레이더 차트 + 총점 막대**(입력 즉시 갱신), **항목별 점수 근거 메모**, **Markdown 결과 내보내기**, 반복 결과·실패 원인 기록. **초기 가상 실험·점수 0건** |
-| **Research Center** | 외부 자료(프롬프트·이미지·PDF·강의·문서) 등록·수정·삭제, 출처/수집일/핵심 기술/중복 여부/검증 수준/가치/비용/판정(도입·부분 도입·보류·불필요) |
-| **History** | 프롬프트·코드·이미지 설계·실험·리서치·설정 변경 이력 조회, 유형/검색 필터, 최근 30건 **스냅숏 복원**(복원 직전 상태도 스냅숏으로 남아 재복원 가능), 이력 비우기 |
+| **Research Center** | 외부 자료(프롬프트·이미지·PDF·강의·문서) 등록·수정·삭제, 출처/수집일/핵심 기술/중복 여부/검증 수준/가치/비용/판정(도입·부분 도입·보류·불필요), 판정·유형·검색과 함께 쓰는 **기술 태그 필터 칩**, **항목 상세 모달**(전체 필드·메모·등록/수정 시각), **빈 Markdown·JSON 템플릿 다운로드**(칸 이름만·예시 자료 0건) + **Markdown/JSON 가져오기 미리보기**(가져올 항목·중복 건너뜀·형식 오류 → 반영, History 스냅숏) |
+| **History** | 프롬프트·코드·이미지 설계·실험·리서치·설정 변경 이력 조회, 유형/검색 필터, 최근 30건 **스냅숏 복원 미리보기**(복원하면 생김·사라짐·바뀜을 컬렉션별로 먼저 표시) → 복원(복원 직전 상태도 스냅숏으로 자동 저장), 복원 직후 **「복원 되돌리기」 Undo 토스트**(약 10초), 이력 비우기 |
 | **Settings** | 다크/라이트 모드, 글자 크기 4단계, **JSON 전체 백업 다운로드**, **복원 미리보기**(스키마 검증·항목 수·현재 데이터와 중복 확인 → 병합/덮어쓰기 선택), **6.6 기존 localStorage 8종 읽기 임포터**(붙여넣기 경로 포함), 데이터 초기화(2단계 확인), `schemaVersion: 1`, AI 연동 분리 구역(기본 비활성·키/비용 입력·저장 없음 안내), 브라우저 저장 데이터 백업 경고 |
 
 ### 실험 점수 계산식 (Experiment Lab)
@@ -86,7 +86,7 @@ LD_LIBRARY_PATH=/workspace/pwlibs/usr/lib/x86_64-linux-gnu:/workspace/.libs/usr/
 python3 tests/test_prompt_lab.py
 ```
 
-`tests/test_prompt_lab.py`는 로컬 서버를 띄워 Playwright Chromium으로 14개 테스트를 실행합니다.
+`tests/test_prompt_lab.py`는 로컬 서버를 띄워 Playwright Chromium으로 15개 테스트를 실행합니다.
 
 1. `test_01_data_lossless_150` — 원본 6.6 `DATA` 150개와 추출 데이터 필드별 100% 일치, 15분야·60/45/45 확인
 2. `test_02_navigation_all_menus` — 데스크톱 사이드바 / 모바일 하단 내비게이션으로 9개 메뉴 이동
@@ -106,6 +106,8 @@ python3 tests/test_prompt_lab.py
 
 14. `test_14_v13_codes_conflict_merge_template_and_library_recent` — v1.3 신규 기능: 빈 JSON/CSV 템플릿 다운로드(예시 코드 0건)·병합 규칙 순수 함수, 충돌 후보 나란히 비교 모달(다른 필드 강조)·기존 코드에 병합/새 코드로 유지/건너뛰기·가져오기 결과 요약 카드·직전 스냅숏, 코드 상세 모달·사용 이력 타임라인, Prompt Library 최근 본(최신 8개·중복 제거)·검색어 강조·v1.2 상태(libraryRecent 없음) 호환, 390/320 모바일 넘침 0·대비·터치 검사
 
+15. `test_15_v14_history_preview_undo_and_research_tags_io` — v1.4 신규 기능: History 복원 미리보기(추가·사라짐·바뀜 요약·취소 시 무변화)·복원 직전 스냅숏 자동 저장·복원 직후 「되돌리기」 토스트(Undo의 Undo)·순수 비교 함수 `summarizeSnapshot`, Research Center 기술 태그 필터 칩(판정·유형과 조합)·항목 상세 모달·빈 Markdown/JSON 템플릿 다운로드(값 비어 있음·예시 자료 0건)·Markdown/JSON 가져오기 미리보기(중복·오류 건너뜀·기본값 보정)·순수 파서 `parseResearchImport`, 390/320 모바일 넘침 0·대비·터치 검사
+
 라이브 배포 검증(HTTP 200 · 로컬과 SHA-256 일치 · Service Worker 캐시 · 넘침 · 콘솔 오류 · 스크린샷):
 
 ```bash
@@ -117,7 +119,7 @@ python3 tests/live_verify.py --url https://dth99280-kgh.github.io/noah-prompt-la
 ```
 index.html                 앱 셸
 manifest.webmanifest       PWA 매니페스트
-sw.js                      Service Worker (v1.3.0 셸 캐시, navigation network-first)
+sw.js                      Service Worker (v1.4.0 셸 캐시 28개, navigation network-first)
 css/styles.css             디자인 시스템 · 반응형 · 다크/라이트 · 글자 크기
 icons/                     icon.svg · icon-192.png · icon-512.png
 js/
@@ -128,13 +130,15 @@ js/
   store.js                 상태 스키마(v1) · localStorage · 히스토리/스냅숏 · 백업/복원 · 6.6 임포터
   audit.js                 규칙 기반 검수 · 개인정보/주장 탐지
   diff.js                  프롬프트 버전 비교(블록·줄 LCS diff, 로컬 규칙 전용)
+  snapshot-diff.js         History 스냅숏 비교 순수 함수(추가·사라짐·바뀜 요약)
+  research-io.js           Research Center 빈 템플릿(Markdown/JSON) · 가져오기 파서
   idb.js                   IndexedDB 이미지 래퍼
   ui.js                    DOM 헬퍼 · 아이콘 · 모달 · 토스트 · 복사(폴백) · 다운로드
   data-library66.js/.json  6.6 DATA 150개 무손실 데이터
   views/                   dashboard · studio · codes · library · image · experiment · research · history · settings
 scripts/extract_66.py      6.6 HTML → data-library66 추출 스크립트
 scripts/make_icons.py      PNG 아이콘 생성 스크립트
-tests/test_prompt_lab.py   로컬 자동 검증 14종 (Playwright)
+tests/test_prompt_lab.py   로컬 자동 검증 15종 (Playwright)
 tests/live_verify.py       라이브 검증 + 대표 스크린샷
 ```
 
@@ -193,6 +197,24 @@ localStorage 키 `noah_prompt_lab_v1`에 아래 상태를 JSON으로 저장합�
   - 기존 상태·백업에 `libraryRecent`가 없으면 빈 배열로 채워 **v1.1·v1.2 백업 호환**을 유지합니다(테스트로 확인).
 - **버전**: 앱 `1.3.0`, `sw.js` 캐시 `noah-prompt-lab-v1.3.0-r1` (셸 26개, `schemaVersion: 1` 유지).
 - 채택하지 않은 것: Research Center 기술 태그 필터·Markdown 템플릿, History 스냅숏 미리보기, 코드 전체 CSV 내보내기 — 사유는 레퍼런스 노트 4절 참고.
+
+## 7-4. v1.4 변경 사항 (2026-12-23)
+
+레퍼런스 수집 노트: `/workspace/research/noah-prompt-lab-v1.4-refs.md` (Threads·GitHub·공개 문서, 수집일 2026-12-23; Threads 내용은 「수집됨 / 검증 대기」, 인스타그램은 로그인 셸만 반환(HTTP 200·캡션 0건)해 새 자료 없음).
+
+- **History — 스냅숏 복원 미리보기 + 복원 직후 「되돌리기」 Undo 토스트**
+  - 순수 함수 `js/snapshot-diff.js`의 `summarizeSnapshot(current, snapshot)`가 현재 상태와 스냅숏을 컬렉션별(리서치·코드·나만의 프롬프트·스튜디오 세션·프롬프트 버전·이미지 설계·실험)로 비교해 **추가(복원으로 생김) · 사라짐 · 바뀜** 건수와 항목 제목, 즐겨찾기·라이브러리 초안·최근 본 목록·설정 변화를 계산합니다.
+  - History에서 「복원」을 누르면 확인 모달이 **복원 미리보기**로 바뀝니다: “복원하면 자료 +n 생김 · −n 사라짐 · ~n 바뀜” 요약, 컬렉션별 변화와 제목(최대 4건 + “외 n건”), 현재와 같으면 “차이가 없습니다” 안내. 「이 상태로 복원」을 눌러야만 반영됩니다.
+  - 복원 직후 **「복원 되돌리기」 버튼이 달린 토스트**(약 10초, `role=status`, 포커스는 뺏지 않음)가 나타나고, 누르면 복원 직전 상태로 다시 되돌립니다. 복원 직전 상태는 기존 `restoreSnapshot()`이 새 스냅숏으로 자동 저장하며(테스트로 확인), 되돌리기의 되돌리기도 가능합니다.
+  - 공통 `toast(message, kind, ms, action)`에 동작 버튼·닫기 버튼을 지원(44px 터치 타깃).
+- **Research Center — 기술 태그 필터 칩 · 항목 상세 · 빈 Markdown/JSON 템플릿 내보내기·가져오기**
+  - **기술 태그 필터 칩**: 등록된 자료의 핵심 기술(쉼표·세미콜론·줄바꿈 구분)을 모아 건수와 함께 칩으로 표시하고, 판정·유형·검색 필터와 **함께** 적용합니다.
+  - **항목 상세 모달**(「상세」 아이콘): 유형·판정·검증 수준·가치·비용·중복 여부·출처·수집일·URL·핵심 기술·메모 전문·등록/수정 시각.
+  - **빈 템플릿 다운로드**: `research-template-empty.md`(칸 이름만 있는 `- 제목:` 블록, `---`로 항목 구분) · `research-template-empty.json`(키만 있고 값은 빈 객체 1개). 예시 자료 0건.
+  - **가져오기(미리보기 → 반영)**: Markdown 블록 또는 JSON 배열을 붙여넣으면 `js/research-io.js`의 `parseResearchImport()`가 항목을 정규화하고(빈 칸은 기본값: 유형 프롬프트 · 중복 신규 · 검증 미검증 · 가치 중간 · 비용 무료 · 판정 보류, 수집일은 오늘), 미리보기에서 **가져올 항목 · 중복 건너뜀(제목·URL 같음) · 형식 오류(제목 없음)**를 보여 줍니다. 「가져오기」로 반영하며 History 스냅숏이 남습니다. 모르는 줄·HTML 주석은 무시합니다.
+  - 삭제 확인 모달에 “삭제 직전 상태는 History 스냅숏에 남아 되돌릴 수 있음” 안내를 추가했습니다.
+- **버전**: 앱 `1.4.0`, `sw.js` 캐시 `noah-prompt-lab-v1.4.0-r1` (셸 28개 = 기존 26 + `snapshot-diff.js`·`research-io.js`, `schemaVersion: 1` 유지·새 상태 필드 없음 → 기존 백업과 완전 호환).
+- 채택하지 않은 것: Experiment Lab 통계 검정(작은 표본 오해 위험), 삭제 자체의 Undo 토스트(확인 모달 유지), 항목 단위 부분 복원, 전체 코드 CSV 내보내기 — 사유는 레퍼런스 노트 4절 참고.
 
 ## 8. 접근성 · 반응형
 

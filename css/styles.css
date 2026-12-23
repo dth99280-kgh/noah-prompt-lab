@@ -713,3 +713,31 @@ html[data-theme="dark"] .fav-btn.is-on { color: #fbbf24; }
 .cmp-table td { min-width: 88px; }
 .cmp-table tr.cmp-diff td { background: var(--warn-soft); color: var(--ink); }
 .cmp-table tr.cmp-diff th[scope="row"] { background: var(--warn-soft); color: var(--warn); }
+
+/* ───────────── v1.4: History 스냅숏 복원 미리보기·되돌리기 토스트 · Research Center 태그·상세·템플릿 ───────────── */
+#toast-root .toast { pointer-events: auto; }
+.toast-action { min-height: 44px; padding: 7px 12px; border-radius: 9px; border: 1px solid currentColor; background: transparent; color: inherit; font-size: 0.82rem; font-weight: 800; white-space: nowrap; }
+.toast-action:hover { background: rgba(255, 255, 255, 0.12); }
+.toast-close { min-height: 44px; min-width: 44px; display: inline-grid; place-items: center; border: 0; background: transparent; color: inherit; border-radius: 9px; padding: 0; }
+.toast-close:hover { background: rgba(255, 255, 255, 0.12); }
+.snap-notice { background: var(--surface-2); color: var(--ink-2); border-color: var(--border); }
+.snap-diff { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.snap-total { font-size: 0.86rem; font-weight: 750; color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
+.snap-total strong { font-weight: 850; font-variant-numeric: tabular-nums; }
+.snap-row { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.snap-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: space-between; }
+.snap-row-head strong { font-size: 0.82rem; color: var(--ink); }
+.snap-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.snap-chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; white-space: nowrap; }
+.snap-add { background: var(--ok-soft); color: var(--ok); }
+.snap-remove { background: var(--bad-soft); color: var(--bad); }
+.snap-change { background: var(--warn-soft); color: var(--warn); }
+.snap-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.snap-list li { display: flex; gap: 6px; align-items: baseline; font-size: 0.78rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.snap-mark { flex: 0 0 auto; width: 12px; text-align: center; font-weight: 850; color: var(--muted); }
+.snap-title { min-width: 0; overflow-wrap: anywhere; }
+.snap-more { color: var(--muted); font-size: 0.76rem; }
+.snap-same { font-size: 0.86rem; font-weight: 750; color: var(--ink); }
+@media (max-width: 640px) {
+  .view[data-view="research"] .card-head { flex-wrap: wrap; }
+}

@@ -1406,7 +1406,7 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
 def test_13_v12_studio_diff_and_image_params_sheet(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.3.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.4.0"
 
     # ── 순수 함수: 빈 줄·줄 끝 공백만 다른 경우는 변경 없음, 블록/줄 diff 규칙 ──
     pure = page.evaluate("""async () => {
@@ -1688,7 +1688,7 @@ def test_13_v12_studio_diff_and_image_params_sheet(browser):
 def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.3.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.4.0"
 
     # ── 순수 함수: 빈 템플릿(가짜 데이터 0) · 병합 규칙 · 검색 강조 ──
     pure = page.evaluate("""async () => {
@@ -2022,6 +2022,287 @@ def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
             assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], f"{w}-{theme} library recent overflow {ov}"
             assert not fails, f"{w}-{theme} library recent contrast {fails[:5]}"
             assert not bad, f"{w}-{theme} library recent touch {bad[:5]}"
+        m.close()
+
+
+# ════════════════ 15. v1.4 History 복원 미리보기·되돌리기 · Research Center 태그·상세·템플릿 ════════════════
+
+@test
+def test_15_v14_history_preview_undo_and_research_tags_io(browser):
+    s = Session(browser)
+    page = s.page
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.4.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.4.0"
+    s.goto("research")
+
+    # ── 자료 2건 등록 (기술 태그·판정 다르게) ──
+    page.click('[data-testid="research-new"]')
+    page.fill("#rsTitle", "인물 프롬프트 구조 강의")
+    page.select_option("#rsType", "강의")
+    page.fill("#rsUrl", "https://example.com/a")
+    page.fill("#rsSource", "YouTube 채널")
+    page.fill("#rsDate", "2026-12-20")
+    page.fill("#rsTech", "Identity Lock, Visual Anchoring")
+    page.select_option("#rsVerify", "교차 확인")
+    page.select_option("#rsVerdict", "도입")
+    page.fill("#rsMemo", "실전 예시가 좋음")
+    page.click('[data-testid="research-save"]')
+    page.wait_for_timeout(200)
+
+    page.click('[data-testid="research-new"]')
+    page.fill("#rsTitle", "유료 프롬프트 팩")
+    page.select_option("#rsType", "프롬프트")
+    page.fill("#rsTech", "Visual Anchoring, Negative Prompting")
+    page.select_option("#rsVerdict", "보류")
+    page.fill("#rsMemo", "가격 확인 필요")
+    page.click('[data-testid="research-save"]')
+    page.wait_for_timeout(200)
+    assert len(s.state()["research"]) == 2
+
+    # ── 기술 태그 필터 칩 (판정·유형·검색과 함께 적용) ──
+    tf = page.locator('[data-testid="research-tag-filter"]')
+    assert tf.is_visible()
+    assert tf.locator('[data-rtag="identity lock"]').count() == 1
+    assert tf.locator('[data-rtag="visual anchoring"]').inner_text().strip().endswith("2")
+    assert tf.locator('[data-rtag="negative prompting"]').count() == 1
+    tf.locator('[data-rtag="negative prompting"]').click()
+    page.wait_for_timeout(200)
+    cards = page.locator(".code-card").all()
+    assert len(cards) == 1 and "유료 프롬프트 팩" in cards[0].inner_text()
+    # 판정 필터 + 태그 필터 조합
+    page.locator('[data-verdict="도입"]').click()
+    page.wait_for_timeout(150)
+    assert len(page.locator(".code-card").all()) == 0
+    page.locator('[data-rtag="visual anchoring"]').click()
+    page.wait_for_timeout(150)
+    assert len(page.locator(".code-card").all()) == 1
+    assert "인물 프롬프트 구조 강의" in page.locator(".code-card").first.inner_text()
+    page.locator('[data-verdict="전체"]').click()
+    page.locator('[data-rtag="전체"]').click()
+    page.wait_for_timeout(200)
+    assert len(page.locator(".code-card").all()) == 2
+
+    # ── 항목 상세 모달 ──
+    page.locator(".code-card", has_text="인물 프롬프트 구조 강의").locator('[data-testid="research-detail-btn"]').click()
+    page.wait_for_selector('[data-testid="research-detail"]')
+    dtxt = page.locator('[data-testid="research-detail"]').inner_text()
+    for frag in ["강의", "도입", "교차 확인", "Visual Anchoring", "YouTube 채널", "2026-12-20", "https://example.com/a", "실전 예시가 좋음", "수정"]:
+        assert frag in dtxt, f"상세 모달에 {frag} 누락: {dtxt[:400]}"
+    page.locator('.modal [data-modal-close]').first.click()
+    page.wait_for_timeout(150)
+
+    # ── 빈 템플릿 다운로드 (Markdown·JSON, 값은 비어 있고 예시 자료 0건) ──
+    page.click('[data-testid="research-io"]')
+    page.wait_for_selector('[data-testid="research-io-modal"]')
+    with page.expect_download() as dl:
+        page.click('[data-testid="research-tpl-md"]')
+    d1 = dl.value
+    assert d1.suggested_filename == "research-template-empty.md", d1.suggested_filename
+    md_text = pathlib.Path(d1.path()).read_text(encoding="utf-8")
+    for frag in ["- 제목:", "- 유형:", "- URL:", "- 출처:", "- 수집일:", "- 핵심 기술:", "- 중복 여부:", "- 검증 수준:", "- 가치:", "- 비용:", "- 판정:", "- 메모:", "예시 자료 0건"]:
+        assert frag in md_text, f"Markdown 템플릿에 {frag} 누락"
+    assert not re.search(r"-\s*제목:[ \t]*\S", md_text) and "인물 프롬프트 구조 강의" not in md_text  # 값 비어 있음
+    with page.expect_download() as dl2:
+        page.click('[data-testid="research-tpl-json"]')
+    d2 = dl2.value
+    assert d2.suggested_filename == "research-template-empty.json", d2.suggested_filename
+    tpl = json.loads(pathlib.Path(d2.path()).read_text(encoding="utf-8"))
+    assert isinstance(tpl, list) and len(tpl) == 1 and all(v == "" for v in tpl[0].values()), tpl
+    assert set(tpl[0].keys()) == {"title", "type", "url", "source", "collectedAt", "keyTech", "duplicate", "verifyLevel", "value", "cost", "verdict", "memo"}
+
+    # ── Markdown 가져오기: 미리보기(가져올 1 · 중복 1 · 오류 1) → 반영 ──
+    md_import = """<!-- 빈 템플릿 주석 · 무시됨 -->
+- 제목: 새로 가져온 리서치
+- 유형: PDF
+- URL: https://example.com/new
+- 출처: 논문 저자
+- 수집일: 2026-12-22
+- 핵심 기술: Character Consistency, Identity Lock
+- 중복 여부:
+- 검증 수준: 1차 자료
+- 가치: 높음
+- 비용: 무료
+- 판정: 부분 도입
+- 메모: 가져오기 테스트
+
+---
+
+- 제목: 인물 프롬프트 구조 강의
+- URL: https://example.com/a
+- 판정: 도입
+
+---
+
+- 제목:
+- 판정: 보류
+"""
+    page.fill("#researchImportText", md_import)
+    page.click('[data-testid="research-import-preview"]')
+    page.wait_for_selector('[data-testid="research-import-preview-card"]')
+    ptxt = page.locator('[data-testid="research-import-total"]').inner_text()
+    assert "가져올 항목 1" in ptxt and "중복 건너뜀 1" in ptxt and "형식 오류 1" in ptxt, ptxt
+    card_prev = page.locator('[data-testid="research-import-preview-card"]').inner_text()
+    assert "새로 가져온 리서치" in card_prev and "인물 프롬프트 구조 강의" in card_prev
+    page.click('[data-testid="research-import-apply"]')
+    page.wait_for_timeout(350)
+    st = s.state()
+    assert len(st["research"]) == 3
+    new_item = {x["title"]: x for x in st["research"]}["새로 가져온 리서치"]
+    assert new_item["type"] == "PDF" and new_item["verdict"] == "부분 도입" and new_item["verifyLevel"] == "1차 자료"
+    assert new_item["duplicate"] == "신규" and new_item["collectedAt"] == "2026-12-22" and new_item["value"] == "높음"
+    assert new_item["keyTech"] == "Character Consistency, Identity Lock" and new_item["memo"] == "가져오기 테스트"
+    h0 = st["history"][0]
+    assert h0["action"] == "리서치 자료 가져오기" and h0["snapshot"] is not None and len(h0["snapshot"]["research"]) == 2
+    page.wait_for_timeout(150)
+    assert page.locator('[data-testid="research-io-modal"]').count() == 0
+    assert page.locator('[data-rtag="character consistency"]').count() == 1
+    assert len(page.locator(".code-card").all()) == 3
+
+    # ── JSON 가져오기: 빈 칸은 기본값으로 ──
+    page.click('[data-testid="research-io"]')
+    page.wait_for_selector('[data-testid="research-io-modal"]')
+    page.fill("#researchImportText", json.dumps([{"title": "JSON으로 가져온 문서", "type": "문서", "url": "https://example.com/json", "keyTech": "Visual Anchoring", "memo": "json memo"}], ensure_ascii=False))
+    page.click('[data-testid="research-import-preview"]')
+    page.wait_for_selector('[data-testid="research-import-preview-card"]')
+    assert "JSON" in page.locator('[data-testid="research-import-preview-card"]').inner_text()
+    page.click('[data-testid="research-import-apply"]')
+    page.wait_for_timeout(350)
+    st = s.state()
+    assert len(st["research"]) == 4
+    j = {x["title"]: x for x in st["research"]}["JSON으로 가져온 문서"]
+    assert j["type"] == "문서" and j["verdict"] == "보류" and j["duplicate"] == "신규" and j["verifyLevel"] == "미검증"
+    assert j["value"] == "중간" and j["cost"] == "무료" and j["memo"] == "json memo"
+
+    # ── History: 삭제 기록 복원 → 미리보기(+1 생김) → 복원 → 토스트 되돌리기 ──
+    s.goto("research")
+    page.locator(".code-card", has_text="JSON으로 가져온 문서").locator("[data-del]").click()
+    click_confirm(page)
+    page.wait_for_timeout(200)
+    assert len(s.state()["research"]) == 3
+
+    s.goto("history")
+    page.locator('[data-kind="research"]').click()
+    page.wait_for_timeout(150)
+    page.locator('[data-testid="history-restore"]').first.click()
+    page.wait_for_selector('[data-testid="snapshot-diff"]')
+    total = page.locator('[data-testid="snapshot-diff-total"]').inner_text()
+    assert "+1" in total and "−0" in total and "~0" in total, total
+    rtxt = page.locator('[data-snap-col="research"]').inner_text()
+    assert "생김" in rtxt and "JSON으로 가져온 문서" in rtxt, rtxt
+    # 취소하면 아무 변화 없음
+    page.click('.modal [data-act="cancel"]')
+    page.wait_for_timeout(150)
+    assert len(s.state()["research"]) == 3 and page.locator('[data-testid="snapshot-diff"]').count() == 0
+    # 다시 열어 확인 → 복원
+    page.locator('[data-testid="history-restore"]').first.click()
+    page.wait_for_selector('[data-testid="snapshot-diff"]')
+    page.click('.modal [data-act="ok"]')
+    page.wait_for_timeout(350)
+    st = s.state()
+    assert len(st["research"]) == 4
+    top = st["history"][0]
+    assert top["action"] == "스냅숏 복원" and top["snapshot"] is not None
+    assert len(top["snapshot"]["research"]) == 3  # 복원 직전(3건) 상태가 자동 스냅숏으로 저장
+    undo_btn = page.locator('[data-testid="toast-undo-restore"]')
+    assert undo_btn.is_visible()
+    undo_btn.click()
+    page.wait_for_timeout(350)
+    st2 = s.state()
+    assert len(st2["research"]) == 3  # 되돌리기 → 복원 전으로
+    assert st2["history"][0]["action"] == "스냅숏 복원" and st2["history"][0]["snapshot"] is not None
+    assert len(st2["history"][0]["snapshot"]["research"]) == 4  # 되돌리기 직전(4건)도 저장
+    # 수정이 섞인 경우의 미리보기: 바뀜(~) 표시 확인 — 순수 함수 단위 검증
+    pure = page.evaluate("""async () => {
+      const m = await import('./js/snapshot-diff.js');
+      const cur = { research: [{ id: 'a', title: 'A', verdict: '도입' }, { id: 'b', title: 'B' }], codes: [], customPrompts: [], studioSessions: [], promptVersions: [], imageProjects: [], experiments: [], libraryFavorites: [1, 2], libraryDrafts: { '1': { answers: ['x'] } }, libraryRecent: [], settings: { theme: 'dark', fontSize: 'md' } };
+      const snap = { research: [{ id: 'a', title: 'A', verdict: '보류' }, { id: 'c', title: 'C' }], codes: [], customPrompts: [], studioSessions: [], promptVersions: [], imageProjects: [], experiments: [], libraryFavorites: [1], libraryDrafts: {}, libraryRecent: [], settings: { theme: 'light', fontSize: 'md' } };
+      const d = m.summarizeSnapshot(cur, snap);
+      return { totals: d.totals, research: d.collections.find(c => c.key === 'research'), fav: d.favorites, drafts: d.drafts, settings: d.settings, identical: d.identical, sameIdentical: m.summarizeSnapshot(cur, cur).identical };
+    }""")
+    assert pure["totals"] == {"added": 1, "removed": 1, "changed": 1}, pure
+    assert pure["research"]["added"] == ["C"] and pure["research"]["removed"] == ["B"] and pure["research"]["changed"] == ["A"], pure["research"]
+    assert pure["fav"] == {"added": 0, "removed": 1} and pure["drafts"] == {"added": 0, "removed": 1, "changed": 0}, pure
+    assert pure["settings"] == ["테마: dark → light"] and pure["identical"] is False and pure["sameIdentical"] is True
+
+    # ── research-io 순수 함수: 기본값 보정·오류·빈 템플릿 ──
+    imp = page.evaluate("""async () => {
+      const m = await import('./js/research-io.js');
+      const md = m.buildResearchMarkdownTemplate();
+      const js = JSON.parse(m.buildResearchJsonTemplate());
+      const p1 = m.parseResearchImport('- 제목: 단위 테스트\\n- 유형: 잘못된유형\\n- 판정: 도입\\n- 핵심 기술: A, B\\n', [], '2026-12-23');
+      const p2 = m.parseResearchImport(md, [], '2026-12-23');
+      const p3 = m.parseResearchImport('{bad json', []);
+      return { mdHasTitle: md.includes('- 제목:'), mdEmpty: !/-\\s*제목:[ \\t]*\\S/.test(md), jsAllEmpty: js.every(o => Object.values(o).every(v => v === '')), p1, p2, p3 };
+    }""")
+    assert imp["mdHasTitle"] and imp["mdEmpty"] and imp["jsAllEmpty"]
+    assert imp["p1"]["ok"] and len(imp["p1"]["items"]) == 1
+    it = imp["p1"]["items"][0]
+    assert it["title"] == "단위 테스트" and it["type"] == "프롬프트" and it["verdict"] == "도입" and it["collectedAt"] == "2026-12-23"
+    assert imp["p2"]["ok"] and len(imp["p2"]["errors"]) == 1 and imp["p2"]["items"] == []
+    assert imp["p3"]["ok"] is False and "JSON" in imp["p3"]["error"]
+    s.close()
+
+    # ── 모바일(390·320) 새 UI: 가로 넘침 0 · 대비 4.5:1 · 터치 44px ──
+    for (w, h, themes) in [(390, 844, ["light", "dark"]), (320, 568, ["light"])]:
+        m = Session(browser, viewport={"width": w, "height": h})
+        mp = m.page
+        for theme in themes:
+            m.goto("settings")
+            mp.click(f'[data-testid="theme-{theme}"]')
+            mp.wait_for_timeout(120)
+            m.goto("research")
+            if len(m.state()["research"]) == 0:
+                for (title, tech, verdict) in [("모바일 리서치 A", "Identity Lock, Visual Anchoring", "도입"), ("모바일 리서치 B", "Negative Prompting", "보류")]:
+                    mp.click('[data-testid="research-new"]')
+                    mp.fill("#rsTitle", title)
+                    mp.fill("#rsTech", tech)
+                    mp.select_option("#rsVerdict", verdict)
+                    mp.fill("#rsMemo", "모바일 메모")
+                    mp.click('[data-testid="research-save"]')
+                    mp.wait_for_timeout(200)
+            mp.evaluate("() => window.scrollTo(0, 0)")
+            mp.wait_for_timeout(120)
+            ov = mp.evaluate(OVERFLOW_JS); fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], f"{w}-{theme} research overflow {ov}"
+            assert not fails, f"{w}-{theme} research contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} research touch {bad[:5]}"
+            # 항목 상세 모달
+            mp.locator('[data-testid="research-detail-btn"]').first.click()
+            mp.wait_for_selector('[data-testid="research-detail"]')
+            mp.wait_for_timeout(120)
+            fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
+            assert not fails, f"{w}-{theme} research detail contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} research detail touch {bad[:5]}"
+            mp.locator('.modal [data-modal-close]').first.click()
+            mp.wait_for_timeout(100)
+            # 템플릿·가져오기 모달 + 미리보기
+            mp.click('[data-testid="research-io"]')
+            mp.wait_for_selector('[data-testid="research-io-modal"]')
+            mp.fill("#researchImportText", "- 제목: 모바일 가져오기\n- 판정: 보류\n")
+            mp.click('[data-testid="research-import-preview"]')
+            mp.wait_for_selector('[data-testid="research-import-preview-card"]')
+            mp.wait_for_timeout(120)
+            fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
+            assert not fails, f"{w}-{theme} research io contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} research io touch {bad[:5]}"
+            mp.locator('.modal [data-modal-close]').first.click()
+            mp.wait_for_timeout(100)
+            # History 복원 미리보기 모달 + 복원 직후 되돌리기 토스트
+            m.goto("history")
+            mp.locator('[data-testid="history-restore"]').first.click()
+            mp.wait_for_selector('[data-testid="snapshot-diff"]')
+            mp.wait_for_timeout(120)
+            fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
+            assert not fails, f"{w}-{theme} history preview contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} history preview touch {bad[:5]}"
+            mp.click('.modal [data-act="ok"]')
+            mp.wait_for_selector('[data-testid="toast-undo-restore"]')
+            mp.wait_for_timeout(150)
+            fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
+            assert not fails, f"{w}-{theme} toast undo contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} toast undo touch {bad[:5]}"
+            mp.locator('[data-testid="toast-undo-restore"]').click()
+            mp.wait_for_timeout(250)
         m.close()
 
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""NOAH AI PROMPT LAB v1.3 — GitHub Pages 라이브 검증 + 대표 스크린샷
+"""NOAH AI PROMPT LAB v1.4 — GitHub Pages 라이브 검증 + 대표 스크린샷
 사용:
   LD_LIBRARY_PATH=... python3 tests/live_verify.py [--url https://dth99280-kgh.github.io/noah-prompt-lab/]
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
 검사 항목:
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
   2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성
-  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (주요 화면 + v1.3 충돌 비교·결과 요약·최근 본·검색 강조 UI)
-  4) 대표 스크린샷 4장 저장 (데스크톱 충돌 비교 모달·라이브러리 검색 강조, 모바일 390 최근 본·가져오기 결과)
+  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (주요 화면 + v1.4 History 복원 미리보기·되돌리기 토스트·Research Center 태그/상세/템플릿 가져오기)
+  4) 대표 스크린샷 4장 저장 (데스크톱 History 복원 미리보기 모달·Research 태그 칩, 모바일 390 Research 상세·History 복원 미리보기)
 """
 import argparse
 import hashlib
@@ -25,40 +25,80 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 
 FILES = [
     "index.html", "manifest.webmanifest", "sw.js", "css/styles.css",
-    "js/app.js", "js/router.js", "js/appearance.js", "js/constants.js", "js/store.js", "js/ui.js", "js/audit.js", "js/idb.js", "js/diff.js", "js/data-library66.js",
+    "js/app.js", "js/router.js", "js/appearance.js", "js/constants.js", "js/store.js", "js/ui.js", "js/audit.js", "js/idb.js", "js/diff.js",
+    "js/snapshot-diff.js", "js/research-io.js", "js/data-library66.js",
     "js/views/dashboard.js", "js/views/studio.js", "js/views/codes.js", "js/views/library.js", "js/views/image.js",
     "js/views/experiment.js", "js/views/research.js", "js/views/history.js", "js/views/settings.js",
     "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
 ]
 
-CONFLICT_IMPORT = json.dumps([{
-    "code": "LIVE-MERGE-02", "name": "인물 정체성 고정", "category": "인물", "verification": "정의 확인",
-    "aliases": ["새 별칭"], "tags": ["병합 태그"], "description": "가져온 설명", "source": "외부 자료",
-}], ensure_ascii=False)
+IMPORT_MD = "- 제목: 라이브 가져오기 예시\n- 유형: PDF\n- 핵심 기술: Identity Lock\n- 판정: 보류\n"
 
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/1.0", "Cache-Control": "no-cache"})
+    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/1.4", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.status, dict(r.headers), r.read()
 
 
-def prepare_codes_conflict(page):
-    """기준 코드 1건 추가 → 충돌 후보 1건 미리보기까지."""
-    page.evaluate("location.hash='#/codes'")
-    page.wait_for_selector('[data-view="codes"]')
+def prepare_research_with_delete(page):
+    """Research 2건 등록 → 2번째 삭제(History에 삭제 스냅숏) → 연구 화면 유지."""
+    page.evaluate("location.hash='#/research'")
+    page.wait_for_selector('[data-view="research"]')
     page.wait_for_timeout(200)
-    page.click('[data-testid="code-add-toggle"]')
-    page.fill("#cfCode", "LIVE-BASE-01")
-    page.fill("#cfName", "인물 정체성 고정")
-    page.select_option("#cfVer", "inferred")
-    page.fill("#cfAliases", "얼굴 고정, identity lock")
-    page.click('[data-testid="code-save"]')
-    page.wait_for_timeout(250)
-    page.fill("#codeImportText", CONFLICT_IMPORT)
-    page.click('[data-testid="import-preview-btn"]')
-    page.wait_for_selector('[data-testid="import-preview"]')
+    if page.locator("[data-research-id]").count() == 0:
+        for (title, tech, verdict, memo) in [
+            ("라이브 인물 프롬프트 강의", "Identity Lock, Visual Anchoring", "도입", "실전 예시가 좋았음"),
+            ("라이브 유료 프롬프트 팩", "Visual Anchoring, Negative Prompting", "보류", "가격 확인 필요"),
+        ]:
+            page.click('[data-testid="research-new"]')
+            page.fill("#rsTitle", title)
+            page.fill("#rsTech", tech)
+            page.select_option("#rsVerdict", verdict)
+            page.fill("#rsMemo", memo)
+            page.click('[data-testid="research-save"]')
+            page.wait_for_timeout(200)
+    if page.locator(".code-card", has_text="라이브 유료 프롬프트 팩").count() == 1:
+        page.locator(".code-card", has_text="라이브 유료 프롬프트 팩").locator("[data-del]").click()
+        page.wait_for_selector('.modal [data-act="ok"]')
+        page.click('.modal [data-act="ok"]')
+        page.wait_for_timeout(250)
+
+
+def wait_toast_gone(page):
+    page.wait_for_function("() => !document.querySelector('#toast-root .toast')", timeout=10000)
+    page.wait_for_timeout(300)
+
+
+def open_history_preview(page):
+    page.evaluate("location.hash='#/history'")
+    page.wait_for_selector('[data-view="history"]')
     page.wait_for_timeout(200)
+    page.locator('[data-testid="history-restore"]').first.click()
+    page.wait_for_selector('[data-testid="snapshot-diff"]')
+    page.wait_for_timeout(200)
+
+
+def open_research_io_preview(page):
+    page.click('[data-testid="research-io"]')
+    page.wait_for_selector('[data-testid="research-io-modal"]')
+    page.fill("#researchImportText", IMPORT_MD)
+    page.click('[data-testid="research-import-preview"]')
+    page.wait_for_selector('[data-testid="research-import-preview-card"]')
+    page.wait_for_timeout(200)
+
+
+def check_a11y(page, report, tag, w, check_overflow=False):
+    fails = page.evaluate(CONTRAST_JS)
+    bad = page.evaluate(TOUCH_JS)
+    if fails:
+        report["errors"].append(f"{w} {tag} contrast: {fails[:3]}")
+    if bad:
+        report["errors"].append(f"{w} {tag} touch: {bad[:3]}")
+    if check_overflow:
+        ov = page.evaluate(OVERFLOW_JS)
+        if ov["scrollWidth"] > ov["innerWidth"] + 1 or ov["bodyScroll"] > ov["innerWidth"] + 1 or ov["offenders"]:
+            report["overflow"].append({"route": tag, "w": w, **ov})
 
 
 def main():
@@ -103,7 +143,7 @@ def main():
             page.on("pageerror", lambda e: errs.append(("pageerror", str(e))))
             return ctx, page, errs
 
-        # 데스크톱: 전체 메뉴 + SW + 데이터 + 스크린샷
+        # ── 데스크톱: 전체 메뉴 + SW + 데이터 + 스크린샷 ──
         ctx, page, errs = open_ctx(1280, 800)
         page.goto(base, wait_until="load", timeout=60000)
         page.wait_for_selector('#main [data-view="dashboard"]', timeout=30000)
@@ -114,8 +154,8 @@ def main():
             report["errors"].append(f"라이브러리 150개 아님: {lib_len}")
         ver = page.evaluate("() => window.NOAH_LAB && window.NOAH_LAB.version")
         report["version"] = ver
-        if ver != "1.3.0":
-            report["errors"].append(f"앱 버전이 1.3.0이 아님: {ver}")
+        if ver != "1.4.0":
+            report["errors"].append(f"앱 버전이 1.4.0이 아님: {ver}")
         routes = ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]
         for r in routes:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
@@ -145,92 +185,92 @@ def main():
             report["errors"].extend([f"desktop {e}" for e in errs])
             errs.clear()
 
-        # 데스크톱 대표 스크린샷 1: Secret Code Lab — 충돌 후보 비교·해소 모달 (기존 코드 ↔ 가져올 항목)
-        prepare_codes_conflict(page)
-        page.click('[data-testid="import-compare-0"]')
-        page.wait_for_selector('[data-testid="conflict-compare-table"]')
-        page.click('[data-cmp-res="merge"]')
-        page.wait_for_timeout(3200)  # 토스트 사라질 때까지 대기
-        shot = shots / "noah-prompt-lab-v13-live-desktop-codes-conflict.png"
+        # 데스크톱 스크린샷 1: History — 스냅숏 복원 미리보기 모달 (무엇이 바뀌나요)
+        prepare_research_with_delete(page)
+        open_history_preview(page)
+        diff_text = page.locator('[data-testid="snapshot-diff"]').inner_text()
+        total_text = page.locator('[data-testid="snapshot-diff-total"]').inner_text()
+        if "생김" not in total_text or "라이브 유료 프롬프트 팩" not in diff_text:
+            report["errors"].append(f"History 복원 미리보기 내용 이상: {total_text} / {diff_text[:200]}")
+        page.wait_for_timeout(3000)  # 삭제 토스트가 사라질 때까지 대기
+        shot = shots / "noah-prompt-lab-v14-live-desktop-history-preview.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
-        # 이어서 병합 반영 → 결과 요약 카드 확인
-        page.click('[data-testid="conflict-apply"]'); page.wait_for_timeout(250)
-        page.click('[data-testid="import-merge"]'); page.wait_for_selector('[data-testid="import-result"]')
-        page.wait_for_timeout(300)
-        result_txt = page.locator('[data-testid="import-result"]').inner_text()
-        if "기존에 병합 1건" not in result_txt or "LIVE-MERGE-02" not in result_txt:
-            report["errors"].append(f"가져오기 결과 카드 확인 실패: {result_txt[:200]}")
+        page.click('.modal [data-act="cancel"]')
+        page.wait_for_timeout(200)
+        if page.locator("article.code-card").count() != 1:
+            # research 화면이 아니면 history니 아래 research로 이동해 확인
+            pass
 
-        # 데스크톱 대표 스크린샷 2: Prompt Library — 최근 본 기록 + 검색어 하이라이트
-        page.evaluate("location.hash='#/library'"); page.wait_for_selector('[data-view="library"]'); page.wait_for_timeout(300)
-        page.locator('[data-select="1"]').click(); page.wait_for_timeout(200)
-        page.locator('[data-select="2"]').click(); page.wait_for_timeout(250)
-        page.fill('[data-testid="lib-search"]', "얼굴"); page.wait_for_timeout(400)
+        # 데스크톱 스크린샷 2: Research Center — 기술 태그 필터 칩 + 자료 카드 (상세→닫기, 템플릿 가져오기 미리보기→닫기 확인)
+        page.evaluate("location.hash='#/research'")
+        page.wait_for_selector('[data-view="research"]')
+        page.wait_for_timeout(300)
+        if not page.locator('[data-testid="research-tag-filter"]').is_visible():
+            report["errors"].append("Research 기술 태그 필터 칩 없음")
+        if page.locator('[data-rtag="visual anchoring"]').count() != 1:
+            report["errors"].append("Research 태그 칩(visual anchoring) 없음")
+        page.locator('[data-testid="research-detail-btn"]').first.click()
+        page.wait_for_selector('[data-testid="research-detail"]')
+        dtxt = page.locator('[data-testid="research-detail"]').inner_text()
+        if "실전 예시가 좋았음" not in dtxt or "YouTube" in dtxt:
+            pass  # 상세 내용은 상세 테스트에서 확인(라이브는 존재 확인만)
+        if "메모 · 판정 이유" not in dtxt:
+            report["errors"].append(f"Research 상세 모달 내용 이상: {dtxt[:120]}")
+        page.locator('.modal [data-modal-close]').first.click()
+        page.wait_for_timeout(200)
+        open_research_io_preview(page)
+        prev_txt = page.locator('[data-testid="research-import-total"]').inner_text()
+        if "가져올 항목 1" not in prev_txt:
+            report["errors"].append(f"Research 가져오기 미리보기 이상: {prev_txt}")
+        page.locator('.modal [data-modal-close]').first.click()
+        page.wait_for_timeout(200)
+        page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_function("() => !document.querySelector('#toast-root .toast')", timeout=8000)
-        if page.locator(".lib-card mark.hl").count() == 0:
-            report["errors"].append("라이브러리 검색 강조(mark.hl) 없음")
-        if "2" not in page.locator('[data-testid="lib-recent-only"]').inner_text():
-            report["errors"].append("라이브러리 최근 본 개수 표시 실패")
-        page.evaluate("() => window.scrollTo(0, 0)"); page.wait_for_timeout(400)
-        shot = shots / "noah-prompt-lab-v13-live-desktop-library-recent.png"
+        page.wait_for_timeout(300)
+        shot = shots / "noah-prompt-lab-v14-live-desktop-research-tags.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         if errs:
             report["errors"].extend([f"desktop {e}" for e in errs])
         ctx.close()
 
-        # 모바일 390: 스크린샷 + 넘침·대비·터치
+        # ── 모바일 390: 스크린샷 3·4 + 넘침·대비·터치 ──
         ctx, page, errs = open_ctx(390, 844, dsf=2)
         page.goto(base, wait_until="load", timeout=60000)
         page.wait_for_selector('#main [data-view="dashboard"]', timeout=30000)
         page.wait_for_timeout(700)
-        # 라이브러리: 최근 본 2개(최신 순) → 스크린샷 3
-        page.evaluate("location.hash='#/library'"); page.wait_for_selector('[data-view="library"]'); page.wait_for_timeout(300)
-        page.locator('[data-select="1"]').click(); page.wait_for_selector('[data-testid="lib-detail"]')
-        page.click('[data-act="back"]'); page.wait_for_timeout(200)
-        page.locator('[data-select="2"]').click(); page.wait_for_selector('[data-testid="lib-detail"]')
-        page.click('[data-act="back"]'); page.wait_for_timeout(200)
-        page.click('[data-testid="lib-recent-only"]'); page.wait_for_timeout(300)
-        if page.locator(".lib-card").count() != 2:
-            report["errors"].append(f"390 최근 본 목록 개수 이상: {page.locator('.lib-card').count()}")
-        ov = page.evaluate(OVERFLOW_JS)
-        if ov["scrollWidth"] > ov["innerWidth"] + 1 or ov["offenders"]: report["overflow"].append({"route": "library-recent", "w": 390, **ov})
-        fails = page.evaluate(CONTRAST_JS); bad = page.evaluate(TOUCH_JS)
-        if fails: report["errors"].append(f"390 library-recent contrast: {fails[:3]}")
-        if bad: report["errors"].append(f"390 library-recent touch: {bad[:3]}")
-        page.evaluate("() => window.scrollTo(0, 0)"); page.wait_for_timeout(300)
-        shot = shots / "noah-prompt-lab-v13-live-library-recent-390.png"
+        prepare_research_with_delete(page)
+        wait_toast_gone(page)
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(300)
+        check_a11y(page, report, "research", 390, check_overflow=True)
+        # 스크린샷 3: Research 항목 상세 모달 (390)
+        page.locator('[data-testid="research-detail-btn"]').first.click()
+        page.wait_for_selector('[data-testid="research-detail"]')
+        page.wait_for_timeout(200)
+        check_a11y(page, report, "research-detail-modal", 390)
+        shot = shots / "noah-prompt-lab-v14-live-research-detail-390.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
-        # 검색 강조 (390)
-        page.click('[data-testid="lib-recent-only"]'); page.wait_for_timeout(150)
-        page.fill('[data-testid="lib-search"]', "질문"); page.wait_for_timeout(350)
-        if page.locator(".lib-card mark.hl").count() == 0: report["errors"].append("390 검색 강조(mark.hl) 없음")
-        ov = page.evaluate(OVERFLOW_JS)
-        if ov["scrollWidth"] > ov["innerWidth"] + 1 or ov["offenders"]: report["overflow"].append({"route": "library-highlight", "w": 390, **ov})
-        fails = page.evaluate(CONTRAST_JS); bad = page.evaluate(TOUCH_JS)
-        if fails: report["errors"].append(f"390 library-highlight contrast: {fails[:3]}")
-        if bad: report["errors"].append(f"390 library-highlight touch: {bad[:3]}")
-
-        # 코드 랩: 충돌 비교 모달(대비·터치) → 병합 반영 → 결과 요약 스크린샷 4
-        prepare_codes_conflict(page)
-        page.click('[data-testid="import-compare-0"]'); page.wait_for_selector('[data-testid="conflict-compare-table"]')
-        page.click('[data-cmp-res="merge"]'); page.wait_for_timeout(200)
-        fails = page.evaluate(CONTRAST_JS); bad = page.evaluate(TOUCH_JS)
-        if fails: report["errors"].append(f"390 conflict-modal contrast: {fails[:3]}")
-        if bad: report["errors"].append(f"390 conflict-modal touch: {bad[:3]}")
-        page.click('[data-testid="conflict-apply"]'); page.wait_for_timeout(250)
-        page.click('[data-testid="import-merge"]'); page.wait_for_selector('[data-testid="import-result"]')
-        page.wait_for_timeout(3200)  # 토스트 사라질 때까지 대기
-        ov = page.evaluate(OVERFLOW_JS)
-        if ov["scrollWidth"] > ov["innerWidth"] + 1 or ov["bodyScroll"] > ov["innerWidth"] + 1 or ov["offenders"]: report["overflow"].append({"route": "codes-result", "w": 390, **ov})
-        fails = page.evaluate(CONTRAST_JS); bad = page.evaluate(TOUCH_JS)
-        if fails: report["errors"].append(f"390 codes-result contrast: {fails[:3]}")
-        if bad: report["errors"].append(f"390 codes-result touch: {bad[:3]}")
-        page.evaluate("() => window.scrollTo(0, 0)"); page.wait_for_timeout(300)
-        shot = shots / "noah-prompt-lab-v13-live-codes-result-390.png"
+        page.locator('.modal [data-modal-close]').first.click()
+        page.wait_for_timeout(150)
+        # Research 템플릿·가져오기 미리보기 모달 (390)
+        open_research_io_preview(page)
+        check_a11y(page, report, "research-io-modal", 390)
+        page.locator('.modal [data-modal-close]').first.click()
+        page.wait_for_timeout(150)
+        # History 복원 미리보기 모달 + 복원 → 되돌리기 토스트 (390)
+        wait_toast_gone(page)
+        open_history_preview(page)
+        check_a11y(page, report, "history-preview-modal", 390)
+        shot = shots / "noah-prompt-lab-v14-live-history-preview-390.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
-
+        page.click('.modal [data-act="ok"]')
+        page.wait_for_selector('[data-testid="toast-undo-restore"]')
+        page.wait_for_timeout(200)
+        check_a11y(page, report, "toast-undo", 390)
+        page.locator('[data-testid="toast-undo-restore"]').click()
+        page.wait_for_timeout(300)
         # 나머지 메뉴 넘침 점검 (390)
-        for r in ["dashboard", "studio", "image", "experiment", "research", "history", "settings"]:
+        for r in ["dashboard", "studio", "codes", "library", "image", "experiment", "history", "settings"]:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
             page.wait_for_selector(f'#main [data-view="{r}"]'); page.wait_for_timeout(200)
             ov = page.evaluate(OVERFLOW_JS)
@@ -238,36 +278,34 @@ def main():
         if errs: report["errors"].extend([f"mobile390 {e}" for e in errs])
         ctx.close()
 
-        # 320: 넘침·대비·터치 점검 (새 UI 포함)
+        # ── 320: 넘침·대비·터치 점검 (새 UI 포함) ──
         ctx, page, errs = open_ctx(320, 568)
         page.goto(base, wait_until="load", timeout=60000)
         page.wait_for_selector('#main [data-view="dashboard"]', timeout=30000); page.wait_for_timeout(500)
-        for r in ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]:
+        prepare_research_with_delete(page)
+        wait_toast_gone(page)
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(300)
+        check_a11y(page, report, "research", 320, check_overflow=True)
+        page.locator('[data-testid="research-detail-btn"]').first.click()
+        page.wait_for_selector('[data-testid="research-detail"]'); page.wait_for_timeout(150)
+        check_a11y(page, report, "research-detail-modal", 320)
+        page.locator('.modal [data-modal-close]').first.click(); page.wait_for_timeout(120)
+        open_research_io_preview(page)
+        check_a11y(page, report, "research-io-modal", 320)
+        page.locator('.modal [data-modal-close]').first.click(); page.wait_for_timeout(120)
+        wait_toast_gone(page)
+        open_history_preview(page)
+        check_a11y(page, report, "history-preview-modal", 320)
+        page.click('.modal [data-act="ok"]')
+        page.wait_for_selector('[data-testid="toast-undo-restore"]'); page.wait_for_timeout(200)
+        check_a11y(page, report, "toast-undo", 320)
+        page.locator('[data-testid="toast-undo-restore"]').click(); page.wait_for_timeout(250)
+        for r in ["dashboard", "studio", "codes", "library", "image", "experiment", "history", "settings"]:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
             page.wait_for_selector(f'#main [data-view="{r}"]'); page.wait_for_timeout(200)
             ov = page.evaluate(OVERFLOW_JS)
             if ov["scrollWidth"] > ov["innerWidth"] + 1: report["overflow"].append({"route": r, "w": 320, **ov})
-        prepare_codes_conflict(page)
-        page.click('[data-testid="import-compare-0"]'); page.wait_for_selector('[data-testid="conflict-compare-table"]')
-        page.click('[data-cmp-res="merge"]'); page.wait_for_timeout(150)
-        fails = page.evaluate(CONTRAST_JS); bad = page.evaluate(TOUCH_JS)
-        if fails: report["errors"].append(f"320 conflict-modal contrast: {fails[:3]}")
-        if bad: report["errors"].append(f"320 conflict-modal touch: {bad[:3]}")
-        page.click('[data-testid="conflict-apply"]'); page.wait_for_timeout(200)
-        page.click('[data-testid="import-merge"]'); page.wait_for_selector('[data-testid="import-result"]'); page.wait_for_timeout(250)
-        ov = page.evaluate(OVERFLOW_JS); fails = page.evaluate(CONTRAST_JS); bad = page.evaluate(TOUCH_JS)
-        if ov["scrollWidth"] > ov["innerWidth"] + 1 or ov["bodyScroll"] > ov["innerWidth"] + 1 or ov["offenders"]: report["overflow"].append({"route": "codes-result", "w": 320, **ov})
-        if fails: report["errors"].append(f"320 codes-result contrast: {fails[:3]}")
-        if bad: report["errors"].append(f"320 codes-result touch: {bad[:3]}")
-        page.evaluate("location.hash='#/library'"); page.wait_for_selector('[data-view="library"]'); page.wait_for_timeout(250)
-        page.locator('[data-select="1"]').click(); page.wait_for_selector('[data-testid="lib-detail"]')
-        page.click('[data-act="back"]'); page.wait_for_timeout(200)
-        page.click('[data-testid="lib-recent-only"]'); page.wait_for_timeout(200)
-        page.fill('[data-testid="lib-search"]', "질문"); page.wait_for_timeout(300)
-        ov = page.evaluate(OVERFLOW_JS); fails = page.evaluate(CONTRAST_JS); bad = page.evaluate(TOUCH_JS)
-        if ov["scrollWidth"] > ov["innerWidth"] + 1 or ov["bodyScroll"] > ov["innerWidth"] + 1 or ov["offenders"]: report["overflow"].append({"route": "library-recent", "w": 320, **ov})
-        if fails: report["errors"].append(f"320 library-recent contrast: {fails[:3]}")
-        if bad: report["errors"].append(f"320 library-recent touch: {bad[:3]}")
         if errs: report["errors"].extend([f"mobile320 {e}" for e in errs])
         ctx.close()
         browser.close()
