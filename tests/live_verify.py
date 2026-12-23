@@ -264,14 +264,15 @@ def main():
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
         home = page.evaluate("""() => {
+          const badgeFn = """ + BADGE_JS + """;
           const strip = document.querySelector('[data-testid="status-strip"]');
           const b = document.querySelector('[data-testid="ai-disclaimer"]');
           const vb = document.querySelector('[data-testid="app-version-badge"]');
           const ar = document.querySelector('.topbar-actions').getBoundingClientRect(); const br = vb.getBoundingClientRect();
-          return { strip: strip ? strip.innerText : '', pill: b ? b.innerText.trim() : '', badges: (%s)(),
+          return { strip: strip ? strip.innerText : '', pill: b ? b.innerText.trim() : '', badges: badgeFn(),
             vb: vb.innerText.trim(), vbVis: br.width > 0 && br.height > 0 && br.right <= ar.left + 0.5 && br.right <= innerWidth + 1,
             rows: document.querySelectorAll('.summary-list .sum-row').length, chips: document.querySelectorAll('.qa-row .qa-chip').length };
-        }""" % BADGE_JS)
+        }""")
         report["home_desktop"] = home
         if not ("프롬프트 라이브러리 150개" in home["strip"] and "비밀 코드 607건" in home["strip"] and "로컬 규칙 기반 · AI 미연결" in home["pill"]
                 and len(home["badges"]) == 1 and home["vb"] == f"v{VER}" and home["vbVis"] and home["rows"] == 5 and home["chips"] == 7):
