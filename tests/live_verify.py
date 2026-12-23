@@ -433,6 +433,7 @@ def main():
         report["experiment_v25_1280"] = v25e
         if not (v25e["closed"] and v25e["filled"] == ["exp-save"] and "7/7 입력됨" in v25e["sumA"] and v25e["totalA"] and v25e["totalA"] in v25e["sumA"]):
             report["errors"].append(f"v2.5 Experiment 위계·접힘 이상: {v25e}")
+        wait_toast_gone(page)
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-editor\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 76, behavior: 'instant' }); }")
         page.wait_for_timeout(300)
         check_a11y(page, report, "experiment-v25", 1280)
@@ -706,6 +707,7 @@ def main():
         report["image_v25_1280"] = v25i
         if not (v25i["groups"] and v25i["optFolds"] and v25i["filled"] == ["img-generate"] and "활성 7 / 7" in v25i["core"] and "활성 4 / 10" in v25i["detail"]):
             report["errors"].append(f"v2.5 Image 위계·접힘 이상: {v25i}")
+        wait_toast_gone(page)
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"img-step-progress\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'instant' }); }")
         page.wait_for_timeout(300)
         check_a11y(page, report, "image-v25", 1280)
@@ -985,6 +987,7 @@ def main():
         report["image_v25_390"] = v25i390
         if not (v25i390["groups"] and v25i390["optFolds"] and v25i390["filled"] == ["img-generate"] and "활성 7 / 7" in v25i390["core"] and "활성 4 / 10" in v25i390["detail"]):
             report["errors"].append(f"v2.5 390 Image 위계·접힘 이상: {v25i390}")
+        wait_toast_gone(page)
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"img-step-progress\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: 'instant' }); }")
         page.wait_for_timeout(250)
         check_a11y(page, report, "image-v25", 390, check_overflow=True)
