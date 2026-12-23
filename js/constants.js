@@ -1,15 +1,15 @@
 // NOAH AI PROMPT LAB — 정적 상수 정의
 
 export const ROUTES = [
-  { id: 'dashboard', label: '대시보드', short: '홈', title: '대시보드', sub: '무엇을 설계할까요? — 명령 입력 중심 홈', icon: 'dashboard', group: '작업' },
-  { id: 'studio', label: '프롬프트 스튜디오', short: '스튜디오', title: '프롬프트 스튜디오', sub: '자연어 요청을 구조화된 프롬프트로 조립하고 규칙으로 검수합니다', icon: 'studio', group: '작업' },
-  { id: 'codes', label: '시크릿 코드 랩', short: '코드 랩', title: 'Secret Code Lab', sub: '비밀코드 수집 · 검증 등급 · 충돌 관리 (원본 607건 미확보)', icon: 'codes', group: '작업' },
-  { id: 'library', label: '프롬프트 라이브러리', short: '라이브러리', title: '프롬프트 라이브러리', sub: 'NOAH Prompt Library 6.6 원본 150개 무손실 보존', icon: 'library', group: '작업' },
-  { id: 'image', label: '이미지 엔진', short: '이미지', title: 'Image Engine', sub: '10개 핵심 기술 태그 · 17단계 정밀 설계', icon: 'image', group: '설계 · 검증' },
-  { id: 'experiment', label: '실험 랩', short: '실험', title: 'Experiment Lab', sub: 'A / B / C 비교 실험과 100점 배점 평가', icon: 'experiment', group: '설계 · 검증' },
-  { id: 'research', label: '리서치 센터', short: '리서치', title: 'Research Center', sub: '외부 자료 등록 · 검증 수준 · 도입 판정', icon: 'research', group: '설계 · 검증' },
-  { id: 'history', label: '히스토리', short: '히스토리', title: 'History', sub: '변경 이력 조회와 스냅숏 복원', icon: 'history', group: '기록' },
-  { id: 'settings', label: '설정', short: '설정', title: 'Settings', sub: '테마 · 백업 · 복원 · 데이터 관리', icon: 'settings', group: '기록' },
+  { id: 'dashboard', label: '홈', short: '홈', title: '홈', sub: '하고 싶은 일을 한 줄로 적으면 바로 시작합니다', icon: 'dashboard', group: '작업' },
+  { id: 'studio', label: '프롬프트 스튜디오', short: '스튜디오', title: '스튜디오', sub: '하고 싶은 일을 적으면 프롬프트로 정리해 줍니다', icon: 'studio', group: '작업' },
+  { id: 'codes', label: '비밀 코드', short: '코드', title: '비밀 코드', sub: '비밀 코드 607개를 찾아보고, 마음에 드는 코드는 바로 복사하세요', icon: 'codes', group: '작업' },
+  { id: 'library', label: '프롬프트 라이브러리', short: '라이브러리', title: '라이브러리', sub: '원본 프롬프트 150개를 한 글자도 바꾸지 않고 보존했습니다', icon: 'library', group: '작업' },
+  { id: 'image', label: '이미지 설계', short: '이미지', title: '이미지', sub: '이미지 프롬프트를 17단계로 차근차근 설계합니다', icon: 'image', group: '설계 · 검증' },
+  { id: 'experiment', label: '실험 랩', short: '실험', title: '실험 랩', sub: 'A·B·C 프롬프트를 같은 조건에서 비교하고 100점으로 평가합니다', icon: 'experiment', group: '설계 · 검증' },
+  { id: 'research', label: '자료 조사', short: '조사', title: '자료 조사', sub: '외부 자료를 모아 검증 수준과 도입 여부를 정리합니다', icon: 'research', group: '설계 · 검증' },
+  { id: 'history', label: '내 기록', short: '기록', title: '내 기록', sub: '변경 이력을 보고, 원하는 시점으로 되돌릴 수 있습니다', icon: 'history', group: '기록' },
+  { id: 'settings', label: '설정', short: '설정', title: '설정', sub: '화면 · 백업 · 복원 · 데이터 관리', icon: 'settings', group: '기록' },
 ];
 
 export const ROUTE_IDS = ROUTES.map((r) => r.id);
@@ -152,3 +152,64 @@ export const STUDIO_TYPES = [
   { id: 'money', type: '수익화 · 재테크', purpose: '수익화 계획 점검', cat: '수익화', kw: ['수익', '돈', '재테크', '부업', '투자', '절약', '환급'] },
   { id: 'safety', type: '안전 · 주의사항', purpose: '위험·주의 점검', cat: '안전·주의사항', kw: ['안전', '위험', '개인정보', '보안', '주의', '사고'] },
 ];
+
+/* ───────────── v2.7: 비밀 코드 607건 — 쉬운 상태 이름 · 추천 힌트 ───────────── */
+
+// 원문 상태값은 그대로 보존하고, 화면에는 옆에 쉬운 한 줄 뜻을 함께 보여 준다.
+export const CODE_STATUS_EASY = {
+  '의미 추정·원문 미대조': '뜻을 추정함 · 원문과 아직 대조하지 않음',
+  '의미 검증 대기': '뜻 확인 전 · 원문 정의를 기다리는 중',
+  '사용자 이미지 표기 확인·기능 검증 대기': '사용자 이미지에 적힌 표기 · 기능 확인 전',
+  '정의 원문 미검증': '원문 정의 확인 전',
+};
+
+export const CODE_FIELD_EASY = {
+  일반: '글쓰기 · 생각 정리',
+  이미지: '이미지 표현',
+  대표: '대표 사고법',
+};
+
+export const CODE_STATUS_SHORT = {
+  '의미 추정·원문 미대조': '뜻 추정',
+  '의미 검증 대기': '뜻 확인 전',
+  '사용자 이미지 표기 확인·기능 검증 대기': '표기 확인 전',
+};
+
+// 요청 문장에서 자주 쓰는 말을 607개 코드 설명의 말로 이어 준다(로컬 규칙 기반 · AI 아님).
+export const CODE_RECO_HINTS = {
+  '보고서': ['작성', '정리', '문서', '보고서'],
+  '문서': ['작성', '정리', '문서'],
+  '이메일': ['이메일'],
+  '메일': ['이메일'],
+  '요약': ['요약'],
+  '번역': ['바꾸기', '문장', '표현'],
+  '계획': ['계획', '일정', '단계'],
+  '일정': ['일정', '계획', '시간'],
+  '표': ['표로', '표 '],
+  '목차': ['목차', '뼈대'],
+  '아이디어': ['아이디어', '발상'],
+  '홍보': ['홍보', '마케팅', '브랜드', '배너'],
+  '카피': ['문구', '설득', '판매', '홍보'],
+  '광고': ['광고', '홍보', '브랜드'],
+  '쇼츠': ['짧은 영상', '짧은 세로 영상', '영상'],
+  '릴스': ['짧은 세로 영상', '짧은 영상'],
+  '유튜브': ['영상', '대본', '구성'],
+  '대본': ['대본'],
+  '화보': ['화보', '인물 사진', '사진'],
+  '인물': ['인물'],
+  '제품': ['제품', '상품'],
+  '상품': ['상품', '제품'],
+  '로고': ['로고', '브랜드'],
+  '캐릭터': ['캐릭터'],
+  '풍경': ['풍경', '자연', '배경'],
+  '음식': ['음식', '요리', '카페'],
+  '데이터': ['데이터', '분석', '표로', '시각화'],
+  '분석': ['분석'],
+  '공부': ['학습', '가르치기', '교육'],
+  '교육': ['교육', '학습', '가르치기'],
+  '자동화': ['자동화', '흐름', '업무'],
+  '업무': ['업무', '흐름', '정리'],
+  '수익': ['수익', '수익화', '판매'],
+  '부업': ['수익', '수익화', '아이디어'],
+  '안전': ['위험', '주의', '한계'],
+};

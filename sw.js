@@ -3,7 +3,7 @@
    install 때는 cache: 'reload'로 받아 GitHub Pages의 HTTP 캐시(max-age=600)에 남은 옛 파일이
    새 캐시에 들어가지 않게 한다. 페이지는 ?v=<APP_VERSION> 쿼리를 붙여 요청하지만
    캐시 키는 쿼리를 뺀 주소로 통일한다(PRECACHE와 일치). */
-const CACHE_NAME = 'noah-prompt-lab-v2.6.0-r1';
+const CACHE_NAME = 'noah-prompt-lab-v2.7.0-r1';
 const PRECACHE = [
   './',
   './index.html',
@@ -25,6 +25,10 @@ const PRECACHE = [
   './js/shortcuts.js',
   './js/help.js',
   './js/data-library66.js',
+  './js/data/codes-607.js',
+  './js/data/recon-300.js',
+  './js/data/merge-78.js',
+  './js/data/pending-150.js',
   './js/views/dashboard.js',
   './js/views/studio.js',
   './js/views/codes.js',

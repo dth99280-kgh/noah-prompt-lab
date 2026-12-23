@@ -1,6 +1,7 @@
 // Dashboard (v2.2 A안: 대화·명령 입력 중심 홈) — 히어로 입력창 → Prompt Studio 즉시 분석·조립
 // 빠른 실행 칩 · 최근 작업 1열 리스트 · 컴팩트 상태 요약 · 접이식 전체 자산 현황 · 백업 스트립
 import { LIBRARY66 } from '../data-library66.js';
+import { CODES_607_META } from '../data/codes-607.js';
 import { ROUTES, VERIFICATION_LEVELS } from '../constants.js';
 import { getState, buildBackup, markBackup, APP_VERSION } from '../store.js';
 import { icon, esc, toast, downloadFile, fmtDateTime, relTime, daysSince } from '../ui.js';
@@ -37,13 +38,13 @@ export function doBackup() {
 
 /* 빠른 실행 칩 — 요청 칩은 Prompt Studio로 넘어가 즉시 분석·조립, 나머지는 해당 화면으로 이동 */
 const QUICK_ACTIONS = [
-  { id: 'photo', label: '이미지 화보 설계', icon: 'image', request: '인스타그램 인물 화보 4컷 프롬프트 설계' },
-  { id: 'report', label: '업무 보고서 초안', icon: 'file', request: '주간 업무 보고서 초안 작성' },
-  { id: 'shorts', label: '쇼츠 대본', icon: 'play', request: '유튜브 30초 쇼츠 대본 작성' },
-  { id: 'copy', label: '홍보 카피 3종', icon: 'spark', request: '우리 가게 홍보 카피 3종 작성' },
-  { id: 'library', label: '6.6 라이브러리 검색', icon: 'library', focusLibrary: true },
-  { id: 'image', label: '이미지 17단계', icon: 'layers', route: 'image' },
-  { id: 'experiment', label: 'A/B/C 실험', icon: 'experiment', route: 'experiment' },
+  { id: 'photo', label: '화보 설계', title: '이미지 화보 설계', icon: 'image', request: '인스타그램 인물 화보 4컷 프롬프트 설계' },
+  { id: 'report', label: '보고서 초안', title: '업무 보고서 초안', icon: 'file', request: '주간 업무 보고서 초안 작성' },
+  { id: 'shorts', label: '쇼츠 대본', title: '쇼츠 대본', icon: 'play', request: '유튜브 30초 쇼츠 대본 작성' },
+  { id: 'copy', label: '홍보 카피', title: '홍보 카피 3종', icon: 'spark', request: '우리 가게 홍보 카피 3종 작성' },
+  { id: 'library', label: '라이브러리', title: '6.6 라이브러리 검색', icon: 'library', focusLibrary: true },
+  { id: 'image', label: '이미지 17단계', title: '이미지 17단계', icon: 'layers', route: 'image' },
+  { id: 'experiment', label: 'A/B/C 실험', title: 'A/B/C 실험', icon: 'experiment', route: 'experiment' },
 ];
 
 /* 최근 작업 — 저장된 스튜디오 버전 · 최근 본 라이브러리 · 이미지 설계 · 실험을 최신순 최대 5건 */
@@ -118,7 +119,7 @@ export function renderDashboard(root) {
   for (const r of s.research) if (verdicts[r.verdict] !== undefined) verdicts[r.verdict]++;
   const snapCount = s.history.filter((h) => h.snapshot).length;
 
-  const quickActionsHTML = QUICK_ACTIONS.map((q) => `<button type="button" class="qa-chip" data-quick="${q.id}" data-testid="quick-action-${q.id}">${icon(q.icon, 16)}<span>${esc(q.label)}</span></button>`).join('');
+  const quickActionsHTML = QUICK_ACTIONS.map((q) => `<button type="button" class="qa-chip" data-quick="${q.id}" data-testid="quick-action-${q.id}" title="${esc(q.title || q.label)}">${icon(q.icon, 16)}<span>${esc(q.label)}</span></button>`).join('');
 
   const recent = buildRecent(s);
   const recentHTML = recent.length
@@ -146,7 +147,7 @@ export function renderDashboard(root) {
     <section class="hero" aria-labelledby="heroTitle">
       <div class="hero-mark" aria-hidden="true">${icon('spark', 26)}</div>
       <h2 class="hero-title" id="heroTitle">무엇을 설계할까요?</h2>
-      <p class="hero-sub">하고 싶은 일을 한 문장으로 적어 보세요. 목적·유형을 분석해 구조화된 프롬프트로 조립합니다.</p>
+      <p class="hero-sub">하고 싶은 일을 한 문장으로 적어 보세요. 오른쪽 화살표를 누르면 스튜디오에서 목적·유형을 살펴 프롬프트로 정리해 줍니다.</p>
       <div class="hero-pill-row">
         <span class="ai-pill" data-testid="ai-disclaimer">${icon('shield', 13)} 로컬 규칙 기반 · AI 미연결</span>
         <span class="version-pill" data-testid="home-version-badge" title="앱 버전 v${esc(APP_VERSION)}" aria-label="앱 버전 v${esc(APP_VERSION)}">v${esc(APP_VERSION)}</span>
@@ -165,6 +166,45 @@ export function renderDashboard(root) {
       <div class="qa-row" role="group" aria-label="빠른 실행">${quickActionsHTML}</div>
     </section>
 
+    <section class="home-section home-summary" aria-labelledby="sumTitle">
+      <div class="home-sec-head">
+        <h2 class="home-sec-title" id="sumTitle">${icon('layers', 17)} 한눈에 보기</h2>
+        <span class="home-sec-meta">전체 보기</span>
+      </div>
+      <div class="summary-list" data-testid="status-strip" aria-label="자산 요약">
+        <a class="sum-row" href="#/library" data-testid="status-library">
+          <span class="sum-ic">${icon('library', 18)}</span>
+          <span class="sum-title">프롬프트 라이브러리 150개</span>
+          <span class="sum-meta">${integ.ok ? '원본 그대로 · 무결성 OK' : '원본 확인 필요'}</span>
+          <span class="sum-arrow">${icon('chevron', 16)}</span>
+        </a>
+        <a class="sum-row" href="#/codes" data-testid="status-codes">
+          <span class="sum-ic">${icon('codes', 18)}</span>
+          <span class="sum-title">비밀 코드 ${607 + s.codes.length}건</span>
+          <span class="sum-meta">${s.codes.length ? `내장 607 · 내 코드 ${s.codes.length}` : '원문 정의 확인 전 · 바로 복사'}</span>
+          <span class="sum-arrow">${icon('chevron', 16)}</span>
+        </a>
+        <a class="sum-row" href="#/image" data-testid="status-image">
+          <span class="sum-ic">${icon('image', 18)}</span>
+          <span class="sum-title">이미지 설계 17단계</span>
+          <span class="sum-meta">내 설계 ${s.imageProjects.length}건</span>
+          <span class="sum-arrow">${icon('chevron', 16)}</span>
+        </a>
+        <a class="sum-row" href="#/experiment" data-testid="status-experiment">
+          <span class="sum-ic">${icon('experiment', 18)}</span>
+          <span class="sum-title">실험 랩 ${s.experiments.length}건</span>
+          <span class="sum-meta">A·B·C 100점 비교</span>
+          <span class="sum-arrow">${icon('chevron', 16)}</span>
+        </a>
+        <a class="sum-row" href="#/research" data-testid="status-research">
+          <span class="sum-ic">${icon('research', 18)}</span>
+          <span class="sum-title">자료 조사 ${s.research.length}건</span>
+          <span class="sum-meta">검증 수준 · 도입 판정</span>
+          <span class="sum-arrow">${icon('chevron', 16)}</span>
+        </a>
+      </div>
+    </section>
+
     ${backupStripHTML(s)}
 
     <section class="home-section" aria-labelledby="recentTitle">
@@ -173,14 +213,6 @@ export function renderDashboard(root) {
         <span class="home-sec-meta">최대 5건 · 이 브라우저에만 저장</span>
       </div>
       ${recentHTML}
-    </section>
-
-    <section class="status-strip" data-testid="status-strip" aria-label="자산 요약">
-      <a class="status-chip" href="#/library" data-testid="status-library">원본 150 / 150 · ${integ.ok ? '무결성 OK' : '확인 필요'}</a>
-      <a class="status-chip" href="#/codes" data-testid="status-codes">코드 ${s.codes.length}건${s.codes.length === 0 ? ' · 원본 607건 미확보' : ''}</a>
-      <a class="status-chip" href="#/experiment" data-testid="status-experiment">실험 ${s.experiments.length}건</a>
-      <a class="status-chip" href="#/research" data-testid="status-research">리서치 ${s.research.length}건</a>
-      <a class="status-chip" href="#/image" data-testid="status-image">이미지 설계 ${s.imageProjects.length}건</a>
     </section>
 
     <details class="asset-details" data-testid="asset-details">
@@ -194,9 +226,9 @@ export function renderDashboard(root) {
             <div class="stat-sub stat-sub-levels"><span class="nowrap">초급 ${integ.levels.초급}</span><span class="nowrap"><span class="sep" aria-hidden="true">·</span> 중급 ${integ.levels.중급}</span><span class="nowrap"><span class="sep" aria-hidden="true">·</span> 고급 ${integ.levels.고급}</span></div>
           </div>
           <div class="stat" data-testid="stat-codes">
-            <div class="stat-label">${icon('codes', 15)} 시크릿 코드</div>
-            <div class="stat-value">${s.codes.length}<small>건</small></div>
-            <div class="stat-sub"><span class="badge badge-warn">원본 607건 미확보</span> <span class="nowrap">임의 생성 없음</span></div>
+            <div class="stat-label">${icon('codes', 15)} 비밀 코드</div>
+            <div class="stat-value">${607 + s.codes.length}<small>건</small></div>
+            <div class="stat-sub"><span class="badge badge-warn">원문 정의 확인 전 607</span> <span class="nowrap">내 코드 ${s.codes.length}건</span></div>
           </div>
           <div class="stat">
             <div class="stat-label">${icon('save', 15)} 저장된 프롬프트 버전</div>
@@ -232,11 +264,14 @@ export function renderDashboard(root) {
 
         <div class="split">
           <section class="card">
-            <div class="card-head"><div><h3 class="card-title">${icon('layers', 18)} 비밀코드 검증 등급 분포</h3><p class="card-sub">원본 607건은 제공되지 않아 0건에서 시작합니다. 직접 추가·가져오기한 코드만 집계됩니다.</p></div></div>
+            <div class="card-head"><div><h3 class="card-title">${icon('layers', 18)} 비밀 코드 확인 상태</h3><p class="card-sub">내장 607건은 원본 상태값을 그대로 보존했고, 내가 추가·가져온 코드 ${s.codes.length}건은 따로 셉니다.</p></div></div>
             <div class="grid cols-4" style="gap:8px">
-              ${VERIFICATION_LEVELS.map((v) => `<div class="card card-flat" style="padding:11px"><div class="stat-label">${esc(v.label)}</div><div class="stat-value" style="font-size:1.25rem">${verCounts[v.id] || 0}<small>건</small></div></div>`).join('')}
+              <div class="card card-flat" style="padding:11px"><div class="stat-label">뜻 추정 · 원문 대조 전</div><div class="stat-value" style="font-size:1.25rem">${CODES_607_META.statuses['의미 추정·원문 미대조']}<small>건</small></div></div>
+              <div class="card card-flat" style="padding:11px"><div class="stat-label">뜻 확인 전</div><div class="stat-value" style="font-size:1.25rem">${CODES_607_META.statuses['의미 검증 대기']}<small>건</small></div></div>
+              <div class="card card-flat" style="padding:11px"><div class="stat-label">표기 확인 전</div><div class="stat-value" style="font-size:1.25rem">${CODES_607_META.statuses['사용자 이미지 표기 확인·기능 검증 대기']}<small>건</small></div></div>
+              <div class="card card-flat" style="padding:11px"><div class="stat-label">내 코드 (검증 완료 등)</div><div class="stat-value" style="font-size:1.25rem">${s.codes.length}<small>건</small></div></div>
             </div>
-            <div class="notice notice-info mt-3">${icon('info', 16)} 임의의 607개 코드나 가상의 연구 결과·실험 점수는 이 앱에 포함되어 있지 않습니다.</div>
+            <div class="notice notice-info mt-3">${icon('info', 16)} 내장 607건은 모두 「정의 원문 미검증」 상태를 그대로 표시합니다. 가상의 연구 결과·실험 점수는 넣지 않았습니다.</div>
           </section>
           <section class="card">
             <div class="card-head"><div><h3 class="card-title">${icon('clock', 18)} 최근 활동</h3><p class="card-sub">저장·추가·복원 기록</p></div><a class="btn btn-sm btn-ghost" href="#/history">전체 보기</a></div>

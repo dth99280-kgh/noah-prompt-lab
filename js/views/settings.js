@@ -89,6 +89,7 @@ export function renderSettings(root) {
   const fontLabel = FONT_LABELS[s.settings.fontSize] || '보통';
 
   root.innerHTML = `<div class="view settings-view" data-view="settings">
+    <div class="notice notice-top"><strong>화면과 저장 데이터를 여기서 관리합니다</strong> — 처음이라면 아래 「JSON 전체 백업」 한 번만 받아 두세요. 모든 데이터는 이 브라우저에만 있습니다.</div>
     <div class="settings-top">
       <div class="settings-summary" data-testid="settings-summary" role="group" aria-label="현재 설정 요약">
         <span class="settings-sum-item"><span class="k">테마</span><span class="v">${themeLabel}</span></span>
@@ -233,7 +234,7 @@ export function renderSettings(root) {
         <dl class="kv">
           <dt>앱 버전</dt><dd>NOAH AI PROMPT LAB v${esc(APP_VERSION)}</dd>
           <dt>스키마 버전</dt><dd>schemaVersion: ${SCHEMA_VERSION}</dd>
-          <dt>저장 위치</dt><dd>localStorage「${esc(STORAGE_KEY)}」 · 이미지 IndexedDB「noah_prompt_lab_media」</dd>
+          <dt>저장 위치</dt><dd>이 브라우저의 로컬 저장소 · 이미지 보관함<br><code class="mono">${esc(STORAGE_KEY)}</code> · <code class="mono">noah_prompt_lab_media</code></dd>
           <dt>원본 보존</dt><dd>NOAH Prompt Library 6.6 DATA 150개 (무손실) · 기존 localStorage 8종 읽기 임포터</dd>
           <dt>미확보 자산</dt><dd>비밀코드 607건 · 기존 NOAH IMAGE ENGINE 연구 자료 — 임의 생성 없음</dd>
           <dt>가져오기 기록</dt><dd>${s.imports66.length ? s.imports66.slice(0, 3).map((x) => `${esc(fmtDateTime(x.at))} · ${esc(x.source)}`).join(' / ') : '없음'}</dd>

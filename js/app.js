@@ -31,10 +31,8 @@ const VIEWS = {
 const FONT_ORDER = ['sm', 'md', 'lg', 'xl'];
 let lastRoute = null;
 
-/* v2.3: 모바일 하단 내비 5칸 고정 — 자주 쓰는 4개 + 「더보기」 1칸(M3·Apple HIG 3~5칸 원칙).
-   나머지 5개는 더보기 시트에서 연다. 칸 순서·위치는 라우트가 바뀌어도 움직이지 않는다. */
-const PRIMARY_NAV = ['dashboard', 'studio', 'codes', 'library'];
-const MORE_NAV = ['image', 'experiment', 'research', 'history', 'settings'];
+/* v2.7: 모바일 E안 — 왼쪽 초슬림 아이콘 레일(9개 메뉴를 세로 한 줄로). 하단 탭 바·더보기 시트는 없앴다. */
+const RAIL_ROUTES = ROUTES.map((r) => r.id);
 /* 상단 바 AI 배지는 <960px에서 숨겨진다. 모바일에서는 홈=히어로 알약, 그 외 8개 화면=화면 맨 위 슬림 안내 줄로
    「로컬 규칙 기반 · AI 미연결」을 항상 1곳 보이게 한다(화면 안 공지·설명 글은 배지가 아니라 설명만 담는다). */
 const MOBILE_AI_NOTE_ROUTES = ROUTES.map((r) => r.id).filter((id) => id !== 'dashboard');
@@ -67,53 +65,18 @@ function sidebarHTML() {
     </div>`;
 }
 
-function bottomNavHTML() {
-  const primary = PRIMARY_NAV.map((id) => {
+/* v2.7 모바일 E안: 왼쪽 초슬림 아이콘 레일 — 9개 메뉴 전부를 한 줄 세로 아이콘으로.
+   아이콘만 있어 헷갈리지 않게 aria-label·title에 쉬운 한글 메뉴 이름을 그대로 둔다. */
+function railHTML() {
+  const items = RAIL_ROUTES.map((id, idx) => {
     const r = ROUTES.find((x) => x.id === id);
-    return `<a class="bn-item" href="#/${r.id}" data-route="${r.id}">${icon(r.icon, 20)}<span class="bn-label">${esc(r.short)}</span></a>`;
-  }).join('');
-  return `${primary}<button type="button" class="bn-item bn-more" id="bnMore" data-testid="bn-more" aria-haspopup="dialog" aria-expanded="false" aria-label="전체 메뉴 더보기">${icon('menu', 20)}<span class="bn-label">더보기</span></button>`;
-}
-
-let moreSheet = null;
-function openMoreSheet() {
-  if (moreSheet) return;
-  const cur = parseHash();
-  const items = MORE_NAV.map((id) => {
-    const r = ROUTES.find((x) => x.id === id);
-    const c = navCount(id);
-    const on = cur === id;
-    return `<a class="more-item${on ? ' is-active' : ''}" href="#/${r.id}" data-more-route="${r.id}"${on ? ' aria-current="page"' : ''}>
-      <span class="more-ic">${icon(r.icon, 20)}</span>
-      <span class="more-text"><span class="more-label">${esc(r.label)}</span><span class="more-sub">${esc(r.sub)}</span></span>
-      ${c !== null ? `<span class="more-count">${esc(c)}</span>` : ''}
-      <span class="more-arrow">${icon('chevron', 16)}</span>
+    const sep = (idx === RAIL_ROUTES.length - 1) ? '<span class="rail-sep" aria-hidden="true"></span>' : '';
+    return `${sep}<a class="rail-item" href="#/${r.id}" data-route="${r.id}" data-rail-route="${r.id}" aria-label="${esc(r.label)}" title="${esc(r.label)}">
+      ${icon(r.icon, 20)}
     </a>`;
   }).join('');
-  const api = openModal({
-    title: '전체 메뉴',
-    subtitle: '이미지 · 실험 · 리서치 · 히스토리 · 설정',
-    size: 'sheet',
-    initialFocus: '.more-item[aria-current="page"], .more-item',
-    body: `<nav class="more-list" aria-label="전체 메뉴" data-testid="more-sheet-list">${items}</nav>
-      <div class="more-foot"><span class="ai-badge" data-testid="more-ai-badge">${icon('shield', 14)} 로컬 규칙 기반 · AI 미연결</span><span class="more-ver">v${esc(APP_VERSION)} · 데이터는 이 브라우저에만 저장</span></div>`,
-    onMount: (bodyEl, m) => {
-      bodyEl.querySelectorAll('[data-more-route]').forEach((a) => a.addEventListener('click', (e) => {
-        e.preventDefault();
-        const target = a.dataset.moreRoute;
-        m.close(); // 라우트를 바꾸기 전에 시트를 먼저 닫는다(닫힘 콜백에서 aria-expanded 해제 → 포커스 복귀)
-        navigate(target);
-      }));
-    },
-    onClose: () => {
-      moreSheet = null;
-      const btn = document.getElementById('bnMore');
-      if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('is-open'); }
-    },
-  });
-  moreSheet = api;
-  const btn = document.getElementById('bnMore');
-  if (btn) { btn.setAttribute('aria-expanded', 'true'); btn.classList.add('is-open'); }
+  return `<div class="rail-logo" aria-hidden="true">${icon('spark', 20)}</div>
+    <div class="rail-nav">${items}</div>`;
 }
 
 function topbarHTML() {
@@ -167,15 +130,6 @@ function renderRoute() {
     a.classList.toggle('is-active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  // v2.3: 시트 안 화면(이미지·실험·리서치·히스토리·설정)이면 「더보기」 칸을 활성으로 표시
-  const moreBtn = document.getElementById('bnMore');
-  if (moreBtn) {
-    const onMore = MORE_NAV.includes(route.id);
-    moreBtn.classList.toggle('is-active', onMore);
-    if (onMore) moreBtn.setAttribute('aria-current', 'page'); else moreBtn.removeAttribute('aria-current');
-    if (onMore) moreBtn.dataset.active = 'true'; else delete moreBtn.dataset.active;
-  }
-
   const main = document.getElementById('main');
   const view = VIEWS[route.id] || renderDashboard;
   view(main);
@@ -201,7 +155,6 @@ function renderRoute() {
 }
 
 function bindTopbar() {
-  document.getElementById('bnMore')?.addEventListener('click', openMoreSheet);
   document.getElementById('btnHelp')?.addEventListener('click', () => openHelpModal());
   document.getElementById('btnTheme')?.addEventListener('click', () => {
     update((st) => { st.settings.theme = st.settings.theme === 'dark' ? 'light' : 'dark'; });
@@ -279,7 +232,7 @@ function rerenderFromHash() { renderRoute(); }
 function boot() {
   applyAppearance(getState());
   document.getElementById('sidebar').innerHTML = sidebarHTML();
-  document.getElementById('bottomnav').innerHTML = bottomNavHTML();
+  document.getElementById('rail').innerHTML = railHTML();
   document.getElementById('topbar').innerHTML = topbarHTML();
   bindTopbar();
   bindShortcuts();

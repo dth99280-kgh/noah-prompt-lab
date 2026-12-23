@@ -307,12 +307,12 @@ export function renderLibrary(root) {
   })() : `<div class="lib-detail lib-detail-empty"><div class="empty"><span class="empty-icon">${icon('book', 24)}</span><div class="empty-title">프롬프트를 선택하세요</div><div class="empty-desc">왼쪽 목록에서 주제를 고르면 스마트 입력 질문과 조립 도구가 여기에 표시됩니다.</div></div></div>`;
 
   root.innerHTML = `<div class="view" data-view="library">
-    <div class="notice notice-top"><strong>6.6 원본 150개를 한 글자도 바꾸지 않고 보존했습니다</strong> — 생성·검수는 로컬 규칙으로만 동작합니다. AI 모델에 연결하지 않습니다.</div>
+    <div class="notice notice-top"><strong>원본 프롬프트 150개를 그대로 보존했습니다</strong> — 검색창에 찾고 싶은 말을 적거나, 아래 목록에서 프롬프트를 눌러 안내에 따라 채워 보세요.</div>
 
     <section class="card lib-toolbar-card">
       <div class="lib-toolbar">
         <div class="lib-search-row">
-          <div class="lib-search grow"><span>${icon('search', 18)}</span><input class="input" id="libSearch" type="search" placeholder="프롬프트 검색 · 150개" value="${esc(ui.q)}" aria-label="프롬프트 검색" data-testid="lib-search"></div>
+          <div class="lib-search grow"><span>${icon('search', 18)}</span><input class="input" id="libSearch" type="search" placeholder="프롬프트 검색" value="${esc(ui.q)}" aria-label="프롬프트 검색" data-testid="lib-search"></div>
           <div class="btn-row lib-toolbar-actions">
             <button type="button" class="btn btn-ghost btn-sm" data-act="guide" data-testid="lib-guide">${icon('book', 16)} 사용 설명서</button>
             <button type="button" class="btn btn-soft btn-sm" data-act="add-own" data-testid="lib-add-own">${icon('plus', 16)} 나만의 프롬프트</button>

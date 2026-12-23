@@ -1,5 +1,6 @@
 // Prompt Studio — 자연어 요청 → 목적·유형 분석 → 코드 추천 → 기본형/전문가형 조립 → 규칙 검수 → 저장·버전 → 버전 비교(diff)
-import { STUDIO_TYPES, VERIFICATION_LEVELS } from '../constants.js';
+import { STUDIO_TYPES, VERIFICATION_LEVELS, CODE_RECO_HINTS } from '../constants.js';
+import { CODES_607 } from '../data/codes-607.js';
 import { getState, mutate, update, restoreDeletedItem } from '../store.js';
 import { icon, esc, toast, toastUndoDelete, copyText, uid, nowISO, fmtDateTime, initAutoGrow } from '../ui.js';
 import { auditPrompt, renderAuditHTML } from '../audit.js';
@@ -22,6 +23,7 @@ const ui = {
   reasonOpen: savedStudioFolds.reason === true, // v2.4: 기본은 접힘 · v2.6: 사용자가 펼친 상태는 영속
   diff: null, // { baseId, targetId, hideUnchanged } — 저장 버전끼리 또는 현재 편집 중인 프롬프트와 비교
   pendingAssemble: false, // v2.2: 홈 히어로 입력창에서 넘어온 요청을 렌더 직후 자동 분석·조립
+  pinned: null, // v2.7: 비밀 코드 화면에서 「스튜디오에 쓰기」로 직접 고른 코드 — 조립 시 참조에 맨 앞으로 넣는다
 };
 
 function persistStudioFolds() {
@@ -44,6 +46,24 @@ export function stageStudioRequest(text) {
   ui.result = ''; ui.edited = false; ui.analysis = null; ui.recs = []; ui.audit = null;
   ui.blocks = []; ui.showBlocks = false; ui.showCode = false; ui.diff = null;
   ui.optionalOpen = false; ui.reasonOpen = false; persistStudioFolds();
+  ui.pinned = null;
+  ui.pendingAssemble = true;
+  if (currentRoute() === 'studio') rerender(); else navigate('studio');
+  return true;
+}
+
+/* v2.7: 비밀 코드 607건 화면에서 「스튜디오에 쓰기」 → 그 코드를 참조로 고정한 채 요청을 분석·조립한다. */
+export function stageStudioWithCode(code) {
+  if (!code) return false;
+  ui.request = code.description || code.name;
+  ui.audience = ''; ui.context = ''; ui.constraints = ''; ui.format = '';
+  ui.result = ''; ui.edited = false; ui.analysis = null; ui.recs = []; ui.audit = null;
+  ui.blocks = []; ui.showBlocks = false; ui.showCode = false; ui.diff = null;
+  ui.optionalOpen = false; ui.reasonOpen = false; persistStudioFolds();
+  ui.pinned = {
+    code: { id: code.id, code: code.code || code.name, name: code.name, description: code.description || '', builtIn: !!code.builtIn, verification: code.builtIn ? 'pending' : 'defined', statusText: code.status || '' },
+    score: '직접 선택', matched: ['직접 선택'], pinned: true,
+  };
   ui.pendingAssemble = true;
   if (currentRoute() === 'studio') rerender(); else navigate('studio');
   return true;
@@ -56,6 +76,7 @@ function applyVersionToUi(v) {
   if (v.request) { ui.request = v.request; }
   ui.analysis = v.analysis || analyzeRequest(ui.request || '');
   ui.recs = recommendCodes(ui.request || '');
+  ui.pinned = null;
   ui.pendingAssemble = false;
 }
 
@@ -91,21 +112,38 @@ export function analyzeRequest(request) {
   };
 }
 
-export function recommendCodes(request) {
+export function recommendCodes(request, max = 4) {
   const s = getState();
   const text = String(request || '').toLowerCase();
-  const tokens = text.split(/[\s,./·\-_()\[\]{}"']+/).filter((t) => t.length >= 2);
-  return s.codes.map((c) => {
-    let score = 0;
-    const matched = [];
-    const hay = [c.code, c.name, c.description, c.category, (c.aliases || []).join(' '), (c.tags || []).join(' ')].join(' ').toLowerCase();
+  const tokens = [...new Set(text.split(/[\s,./·\-_()\[\]{}"'「」]+/).filter((t) => t.length >= 2))];
+  const hintTokens = new Set();
+  for (const [k, arr] of Object.entries(CODE_RECO_HINTS)) if (text.includes(k)) arr.forEach((x) => hintTokens.add(x));
+
+  // 1) 내장 607건 — 이름·별칭·설명의 단어 겹침(로컬 규칙). 많이 겹칠수록 위로.
+  const builtIn = CODES_607.map((c) => {
+    let score = 0; const matched = [];
+    const nameL = c.name.toLowerCase();
+    if (nameL.length >= 3 && text.includes(nameL)) { score += 8; matched.push(c.name); }
+    for (const a of c.aliases || []) { const v = String(a).trim().toLowerCase(); if (v.length >= 2 && text.includes(v)) { score += 5; matched.push(a); } }
+    const hay = [c.name, c.desc, c.field, ...(c.aliases || [])].join(' ').toLowerCase();
+    for (const tk of tokens) if (tk.length >= 2 && hay.includes(tk)) { score += 2; matched.push(tk); }
+    for (const ht of hintTokens) if (ht && hay.includes(ht)) { score += 1; matched.push(ht); }
+    return { code: { id: c.id, code: c.id, name: c.name, description: c.desc, builtIn: true, verification: 'pending', statusText: c.status, source: c.source }, score, matched: [...new Set(matched)].slice(0, 5) };
+  }).filter((x) => x.score > 0);
+
+  // 2) 내가 추가한 코드 — 이름·별칭이 그대로 나오면 더 높은 점수(직접 만든 코드를 우선).
+  const mine = s.codes.map((c) => {
+    let score = 0; const matched = [];
     for (const a of [...(c.aliases || []), c.name, c.code]) {
       const v = String(a || '').trim().toLowerCase();
       if (v.length >= 2 && text.includes(v)) { score += 4; matched.push(String(a).trim()); }
     }
+    const hay = [c.code, c.name, c.description, c.category, (c.aliases || []).join(' '), (c.tags || []).join(' ')].join(' ').toLowerCase();
     for (const tk of tokens) if (tk.length >= 2 && hay.includes(tk)) { score += 1; matched.push(tk); }
     return { code: c, score, matched: [...new Set(matched)].slice(0, 5) };
-  }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
+  }).filter((x) => x.score > 0).map((x) => ({ ...x, score: x.score + 4 })); // 내가 만든 코드를 먼저
+
+  return [...mine, ...builtIn].sort((a, b) => b.score - a.score || String(a.code.code).localeCompare(String(b.code.code))).slice(0, max);
 }
 
 /* 블록 나누기·합치기(splitPromptBlocks/joinPromptBlocks)는 버전 비교와 함께 쓰도록 js/diff.js로 옮겼습니다. */
@@ -189,7 +227,7 @@ export function renderStudio(root) {
   const xml = (x) => esc(x);
 
   root.innerHTML = `<div class="view" data-view="studio">
-    <div class="notice notice-top"><strong>이 화면은 규칙으로 프롬프트를 조립하고 점검만 합니다</strong> — AI가 답변을 생성하거나 결과를 보장하지 않습니다. 모든 처리는 이 기기 안에서만 합니다.</div>
+    <div class="notice notice-top"><strong>하고 싶은 일을 한 줄로 적어 보세요</strong> — 아래 입력창에 쓰고 「분석 및 프롬프트 조립」을 누르면 프롬프트가 만들어집니다. AI는 연결하지 않고 이 기기 안 규칙으로만 정리합니다.</div>
 
     <section class="card card-elev studio-input-card" data-testid="studio-input-card">
       <div class="card-head">
@@ -390,12 +428,11 @@ export function renderStudio(root) {
     const blockCount = blocks.filter((b) => b.header).length;
     const cons = ui.constraints.trim() ? ui.constraints.split(/\n|;/).map((x) => x.trim()).filter(Boolean) : [];
     let recReason;
-    if (state.codes.length === 0) {
-      recReason = '등록된 비밀코드 0건(원본 607건 미확보 · 임의 생성 없음) — 코드 없이 기본 규칙으로 조립했습니다.';
-    } else if (ui.recs.length === 0) {
-      recReason = `등록 코드 ${state.codes.length}건 중 요청 문장의 단어와 겹치는 코드가 없어 [참조 코드 규칙] 블록을 넣지 않았습니다.`;
+    const totalCodes = CODES_607.length + state.codes.length;
+    if (ui.recs.length === 0) {
+      recReason = `비밀 코드 ${totalCodes}건(내장 607 · 내 코드 ${state.codes.length}) 중 요청 문장의 단어와 겹치는 코드가 없어 [참조 코드 규칙] 블록을 넣지 않았습니다.`;
     } else {
-      recReason = ui.recs.map((r, i) => `${i + 1}. <strong>${esc(r.code.code)}</strong> ${esc(r.code.name)} — 점수 ${r.score} (겹친 단어: ${r.matched.length ? r.matched.map((m) => `'${esc(m)}'`).join(', ') : '없음'})`).join('<br>');
+      recReason = ui.recs.map((r, i) => `${i + 1}. <strong>${esc(r.code.code)}</strong> ${esc(r.code.name)}${r.code.builtIn ? ' <span class="badge badge-warn">원문 정의 확인 전</span>' : ''} — ${r.pinned ? '직접 고른 코드' : `점수 ${r.score} (겹친 단어: ${r.matched.length ? r.matched.map((m) => `'${esc(m)}'`).join(', ') : '없음'})`}`).join('<br>');
     }
     const badItems = ui.audit ? ui.audit.items.filter((it) => it.severity !== 'pass').slice(0, 4) : [];
     const auditLine = ui.audit
@@ -435,16 +472,22 @@ export function renderStudio(root) {
     syncInputs();
     if (ui.request.trim().length < 2) { toast('요청 내용을 먼저 입력하세요.', 'warn'); $('#studioRequest').focus(); return; }
     ui.analysis = analyzeRequest(ui.request);
-    ui.recs = recommendCodes(ui.request);
+    if (ui.pinned) {
+      const rest = recommendCodes(ui.request, 4).filter((r) => !(r.code.builtIn && ui.pinned.code.builtIn && r.code.id === ui.pinned.code.id));
+      ui.recs = [ui.pinned, ...rest].slice(0, 4);
+    } else {
+      ui.recs = recommendCodes(ui.request);
+    }
     ui.result = buildStudioPrompt(ui, ui.analysis, ui.recs);
     ui.blocks = splitPromptBlocks(ui.result);
     ui.showBlocks = false; ui.showCode = false;
     ui.diff = null; ui.reasonOpen = false;
     ui.edited = false; ui.audit = null;
-    // 코드 사용 이력 기록 (추천된 코드만)
-    if (ui.recs.length) {
+    // 코드 사용 이력 기록 — 내가 추가한 코드(state.codes)만. 내장 607건은 읽기 전용 원본이라 바꾸지 않는다.
+    if (ui.recs.some((r) => !r.code.builtIn)) {
       update((st) => {
         for (const r of ui.recs) {
+          if (r.code.builtIn) continue;
           const c = st.codes.find((x) => x.id === r.code.id);
           if (c) { c.usageCount = (c.usageCount || 0) + 1; c.lastUsedAt = nowISO(); (c.usageLog = c.usageLog || []).unshift({ at: c.lastUsedAt, note: '스튜디오 추천' }); if (c.usageLog.length > 20) c.usageLog.length = 20; }
         }
@@ -456,26 +499,21 @@ export function renderStudio(root) {
   }
 
   function renderRecs(state) {
-    if (state.codes.length === 0) {
-      return `<div class="notice notice-muted" data-testid="code-missing">
-        <strong>코드 미확보 · 코드 없이 규칙 조립</strong><br>
-        등록된 비밀코드가 0건입니다(원본 607건 미확보 · 임의 생성 없음). 코드는 Secret Code Lab에서 직접 추가하거나 JSON/CSV로 가져올 수 있으며, 등록되면 요청에 맞는 코드를 최대 3개 자동 추천합니다.
-      </div>`;
-    }
     if (!ui.recs.length) {
-      return `<div class="notice notice-info"><strong>요청과 일치하는 코드 없음 · 코드 없이 규칙 조립</strong><br>등록 코드 ${state.codes.length}건 중 단어가 겹치는 코드가 없었습니다. Secret Code Lab에서 별칭(aliases)을 추가하면 추천 정확도가 올라갑니다.</div>`;
+      return `<div class="notice notice-info" data-testid="code-no-match"><strong>요청과 맞는 비밀 코드를 찾지 못했어요 · 기본 규칙만으로 조립했습니다</strong><br>비밀 코드 ${CODES_607.length}건(내장)과 내 코드 ${state.codes.length}건을 살펴봤지만 겹치는 단어가 없었습니다. 요청을 조금 더 구체적으로 쓰거나, 비밀 코드 화면에서 「스튜디오에 쓰기」로 코드를 직접 고를 수 있어요.</div>`;
     }
-    return `<section class="card">
-      <div class="card-head"><div><h2 class="card-title">${icon('codes', 19)} 자동 추천 코드 <span class="badge badge-accent">최대 3개</span></h2><p class="card-sub">요청 문장과 코드 이름·별칭·설명의 단어 겹침으로 점수를 매긴 로컬 규칙입니다.</p></div></div>
-      <div class="list">${ui.recs.map((r, i) => `<div class="list-item">
+    const builtinCount = ui.recs.filter((r) => r.code.builtIn).length;
+    return `<section class="card" data-testid="studio-recs">
+      <div class="card-head"><div><h2 class="card-title">${icon('codes', 19)} 요청에 맞는 비밀 코드 <span class="badge badge-accent">최대 4개</span></h2><p class="card-sub">요청 문장과 코드 이름·별칭·설명의 단어가 겹치는지 보는 <strong>로컬 규칙</strong>으로 골랐어요. 아래 추천은 조립된 프롬프트의 [참조 코드 규칙]에 들어갑니다.</p></div></div>
+      <div class="list">${ui.recs.map((r, i) => `<div class="list-item rec-item">
         <span class="step-no">${i + 1}</span>
         <div class="list-item-main">
-          <div class="list-item-title"><span class="code-id">${esc(r.code.code)}</span> · ${esc(r.code.name)}</div>
-          <div class="list-item-sub">${esc(r.code.description || '설명 없음')} · 일치 점수 ${r.score}${r.matched && r.matched.length ? ` (겹친 단어: ${esc(r.matched.join(', '))})` : ''} · 사용 ${r.code.usageCount || 0}회</div>
+          <div class="list-item-title">${r.code.builtIn ? `<span class="code-id">${esc(r.code.id)}</span> · ` : `<span class="code-id">${esc(r.code.code)}</span> · `}${esc(r.code.name)}${r.code.builtIn ? ` <span class="badge badge-warn" title="정의 원문을 아직 확인하지 않았습니다">원문 정의 확인 전</span>` : ''}${r.pinned ? ' <span class="badge badge-accent">직접 고름</span>' : ''}</div>
+          <div class="list-item-sub">${esc(r.code.description || '설명 없음')} · ${r.pinned ? '비밀 코드 화면에서 직접 선택' : `일치 점수 ${r.score}${r.matched && r.matched.length ? ` (겹친 단어: ${esc(r.matched.join(', '))})` : ''}`}${r.code.builtIn ? '' : ` · 사용 ${r.code.usageCount || 0}회`}</div>
         </div>
-        ${verBadge(r.code.verification)}
+        <button type="button" class="icon-btn" data-rec-copy="${i}" aria-label="코드 이름 복사" title="코드 이름 복사">${icon('copy', 17)}</button>
       </div>`).join('')}</div>
-      <p class="fineprint mt-2">조립하면 위 코드의 사용 이력이 각 코드에 기록됩니다.</p>
+      <p class="fineprint mt-2">${builtinCount ? `내장 코드 ${builtinCount}건은 원문 정의 확인 전(원문 그대로 보존)이라 참고용으로만 넣었어요. ` : ''}조립하면 내가 추가한 코드의 사용 이력이 각 코드에 기록됩니다.</p>
     </section>`;
   }
 
@@ -497,7 +535,7 @@ export function renderStudio(root) {
     else rerender();
   }));
   $('[data-act="reset"]')?.addEventListener('click', () => {
-    Object.assign(ui, { request: '', audience: '', context: '', constraints: '', format: '', result: '', edited: false, analysis: null, recs: [], audit: null, blocks: [], showBlocks: false, showCode: false, diff: null, optionalOpen: false, reasonOpen: false });
+    Object.assign(ui, { request: '', audience: '', context: '', constraints: '', format: '', result: '', edited: false, analysis: null, recs: [], audit: null, blocks: [], showBlocks: false, showCode: false, diff: null, optionalOpen: false, reasonOpen: false, pinned: null });
     persistStudioFolds();
     rerender();
   });
@@ -530,6 +568,10 @@ export function renderStudio(root) {
     rerender();
   });
   $('[data-act="assemble"]')?.addEventListener('click', () => assemble());
+  root.querySelectorAll('[data-rec-copy]').forEach((b) => b.addEventListener('click', () => {
+    const r = ui.recs[Number(b.dataset.recCopy)];
+    if (r) copyText(r.code.code, b);
+  }));
 
   function refreshCodeViews() {
     const codeEl = root.querySelector('[data-testid="studio-codeblock"]');

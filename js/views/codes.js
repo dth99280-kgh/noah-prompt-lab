@@ -1,5 +1,11 @@
-// Secret Code Lab — 원본 607건 미확보 빈 상태 · 수동 CRUD · JSON/CSV 가져오기 미리보기 · 빈 템플릿 · 충돌 후보 비교·해소 · 결과 요약 · 4단계 검증 등급 · 사용 이력 · 코드 상세
-import { VERIFICATION_LEVELS, CODE_CATEGORIES } from '../constants.js';
+// 비밀 코드 — v2.7: 내장 607건(읽기 전용 원본) + 내 코드 CRUD · JSON/CSV 가져오기 · 충돌 후보 비교·해소 · 300개 대조표 · 비슷한 코드 묶음 78그룹 · 등록 대기 150건
+import { VERIFICATION_LEVELS, CODE_CATEGORIES, CODE_STATUS_EASY, CODE_STATUS_SHORT, CODE_FIELD_EASY } from '../constants.js';
+import { CODES_607, CODES_607_META } from '../data/codes-607.js';
+import { RECON_300, RECON_300_META } from '../data/recon-300.js';
+import { MERGE_78, MERGE_78_META } from '../data/merge-78.js';
+import { PENDING_150, PENDING_150_META } from '../data/pending-150.js';
+import { copyText } from '../ui.js';
+import { stageStudioWithCode } from './studio.js';
 import { getState, mutate, restoreDeletedItem } from '../store.js';
 import { icon, esc, toast, toastUndoDelete, uid, nowISO, fmtDateTime, confirmModal, openModal, downloadFile } from '../ui.js';
 import { rerender } from '../router.js';
@@ -9,6 +15,11 @@ import { formulaGuard, unguardFormula, csvCell, buildCSV, parseCSVTable, datedFi
 export { formulaGuard, unguardFormula, csvCell };
 
 const ui = {
+  tab: 'all', // all=비밀 코드 607 · mine=내 코드 · recon=300개 대조표 · merge=비슷한 코드 묶음 · pending=등록 대기
+  q607: '', field607: '전체', status607: '전체', limit607: 40,
+  reconQ: '', reconSrc: '전체', reconCls: '전체', reconLimit: 40,
+  mergeQ: '', mergeVerdict: '전체', mergeOpen: '',
+  pendingQ: '', pendingCat: '전체', pendingLimit: 60,
   q: '', category: '전체', verification: '전체',
   showForm: false, editId: null, formError: '',
   form: { code: '', name: '', category: '공통', verification: 'pending', aliases: '', source: '', tags: '', description: '' },
@@ -319,7 +330,7 @@ function openCodeDetail(id) {
   openModal({ title: `${c.code} · ${c.name}`, subtitle: '비밀코드 상세 — 정의·별칭·검증 등급·출처·사용 이력', size: 'md', body });
 }
 
-export function renderCodes(root) {
+function renderMineTab(root) {
   const s = getState();
   const conflicts = computeConflicts(s.codes);
   const q = norm(ui.q);
@@ -349,19 +360,20 @@ export function renderCodes(root) {
         <button type="button" class="btn btn-ghost btn-sm" data-act="dismiss-result">${icon('x', 16)} 닫기</button>
       </div>
       ${rows ? `<div class="list">${rows}</div>` : '<p class="hint">추가되거나 병합된 항목이 없습니다.</p>'}
-      <p class="fineprint mt-2">가져오기 직전 상태는 History에 스냅숏으로 남아 있어 「복원」으로 되돌릴 수 있습니다. 빈 템플릿과 직접 가져온 항목만 저장하며 원본 607건을 지어내지 않습니다.</p>
+      <p class="fineprint mt-2">가져오기 직전 상태는 History에 스냅숏으로 남아 있어 「복원」으로 되돌릴 수 있습니다. 내장 607건 원본은 바꾸지 않고, 직접 가져온 항목만 내 코드로 저장합니다.</p>
     </section>`;
   })() : '';
 
   root.innerHTML = `<div class="view" data-view="codes">
+    ${codeIntroHTML(s)}
     ${s.codes.length === 0 ? `<div class="empty card" data-testid="codes-empty" style="border-style:dashed">
       <span class="empty-icon">${icon('codes', 24)}</span>
-      <div class="empty-title">원본 607건 미확보 · 임의 생성 없음</div>
-      <div class="empty-desc">기존 NOAH IMAGE ENGINE의 비밀코드 607건 연구 자료가 제공되지 않았습니다. 이 앱은 607개 코드를 지어내지 않고 <strong>0건의 빈 상태</strong>로 시작합니다. 직접 추가하거나 JSON·CSV로 가져온 코드만 저장·검증합니다.</div>
+      <div class="empty-title">내가 추가한 코드가 아직 없습니다</div>
+      <div class="empty-desc">위 「비밀 코드 607」에는 바로 쓸 수 있는 내장 코드 607개가 들어 있어요. 여기에는 내가 직접 만들거나 JSON·CSV로 가져온 코드만 쌓입니다. 내장 코드는 그대로 보존되고, 내가 추가한 코드와 겹치면 충돌 후보로 알려 드려요.</div>
       <div class="btn-row mt-2"><button type="button" class="btn" data-act="toggle-form" data-testid="codes-empty-add">${icon('plus', 17)} 첫 코드 추가</button><button type="button" class="btn btn-ghost" data-act="goto-import">${icon('upload', 16)} JSON·CSV로 가져오기</button></div>
     </div>` : ''}
 
-    <div class="notice notice-info"><strong>Secret Code Lab</strong> — 비밀코드는 프롬프트 조립에 참조할 짧은 규칙·코드 조각입니다. 4단계 검증 등급과 출처를 함께 기록하며, 이름·별칭이 겹치면 충돌 후보로 표시합니다.</div>
+    <div class="notice notice-info"><strong>내 코드</strong> — 직접 추가·가져온 코드를 4단계 확인 등급과 출처로 관리합니다. 이름·별칭이 겹치면 충돌 후보로 표시합니다.</div>
 
     ${resultHTML}
 
@@ -629,4 +641,290 @@ export function renderCodes(root) {
     toast(`${approved.length}건 반영 — 새 코드 ${result.added.length} · 기존에 병합 ${result.merged.length} · 건너뜀 ${skipped}`, 'success');
     rerender();
   });
+  bindCodeTabs(root);
+}
+
+/* ═════════════ v2.7: 내장 607건 · 300개 대조표 · 비슷한 코드 묶음 · 등록 대기 ═════════════ */
+
+const FIELD_CLS = { 일반: 'badge-neutral', 이미지: 'badge-cyan', 대표: 'badge-violet' };
+const STATUS_CLS607 = {
+  '의미 추정·원문 미대조': 'badge-warn',
+  '의미 검증 대기': 'badge-neutral',
+  '사용자 이미지 표기 확인·기능 검증 대기': 'badge-cyan',
+};
+const MERGE_VERDICT_CLS = { '강한 후보': 'badge-warn', '검토 후보': 'badge-cyan', '이번 검사에서 통합 후보 미식별': 'badge-neutral' };
+const RECON_CLS = { '신규 등록(검증 대기)': 'badge-warn', '기존 등록(표기 일치)': 'badge-ok', '별칭 통합(의미 일치 후보)': 'badge-cyan' };
+
+function statusShort(st) { return CODE_STATUS_SHORT[st] || st; }
+function statusEasy(st) { return CODE_STATUS_EASY[st] || ''; }
+
+function codeIntroHTML(s) {
+  const tabs = [
+    ['all', `비밀 코드 <span class="tab-count">${CODES_607.length}</span>`, 'codes-tab-all', '내장된 비밀 코드 607개를 찾아봅니다'],
+    ['mine', `내 코드 <span class="tab-count">${s.codes.length}</span>`, 'codes-tab-mine', '내가 추가하거나 가져온 코드를 관리합니다'],
+    ['recon', `300개 대조표`, 'codes-tab-recon', '이미지 키워드 300개가 기존 코드와 어떻게 맞는지 봅니다'],
+    ['merge', `비슷한 코드 묶음 <span class="tab-count">${MERGE_78_META.groups}</span>`, 'codes-tab-merge', '비슷한 코드 78묶음을 비교합니다 (제안만, 원본은 그대로)'],
+    ['pending', `등록 대기 <span class="tab-count">${PENDING_150.length}</span>`, 'codes-tab-pending', '아직 등록 전인 이미지 표현 150개를 봅니다'],
+  ];
+  return `<section class="card code-intro">
+    <div class="card-head">
+      <div class="grow">
+        <h2 class="card-title">${icon('codes', 19)} 비밀 코드 찾기</h2>
+        <p class="card-sub">프롬프트 끝에 붙여 쓰는 짧은 규칙이에요. 이름이나 하고 싶은 일로 찾아보고 <strong>「복사」</strong>를 누르면 바로 쓸 수 있어요.</p>
+      </div>
+      <button type="button" class="btn btn-soft btn-sm" data-act="mine-add" data-testid="code-add-top">${icon('plus', 16)} 내 코드 추가</button>
+    </div>
+    <div class="code-tabs" role="tablist" aria-label="비밀 코드 보기">${tabs.map(([id, label, tid, hint]) => `<button type="button" role="tab" class="code-tab${ui.tab === id ? ' is-active' : ''}" data-code-tab="${id}" data-testid="${tid}" aria-selected="${ui.tab === id}" title="${esc(hint)}">${label}</button>`).join('')}</div>
+  </section>`;
+}
+
+function bindCodeTabs(root) {
+  root.querySelectorAll('[data-code-tab]').forEach((b) => b.addEventListener('click', () => { ui.tab = b.dataset.codeTab; rerender(); }));
+  root.querySelectorAll('[data-act="mine-add"]').forEach((b) => b.addEventListener('click', () => {
+    ui.tab = 'mine'; ui.showForm = true; ui.editId = null; ui.formError = '';
+    ui.form = { code: '', name: '', category: '공통', verification: 'pending', aliases: '', source: '', tags: '', description: '' };
+    rerender();
+    requestAnimationFrame(() => document.getElementById('codeForm')?.scrollIntoView({ block: 'start' }));
+  }));
+}
+
+/* ── ① 비밀 코드 607건 ── */
+function builtInCardHTML(c) {
+  return `<article class="code-card code-607-card" data-code-id="${esc(c.id)}">
+    <div class="code-head">
+      <div class="code-head-main">
+        <div class="code-kicker">
+          <span class="code-id">${esc(c.id)}</span>
+          <span class="badge ${FIELD_CLS[c.field] || 'badge-neutral'}" title="${esc(CODE_FIELD_EASY[c.field] || '')}">${esc(c.field)}</span>
+          <span class="badge ${STATUS_CLS607[c.status] || 'badge-neutral'}" title="${esc(statusEasy(c.status))}">${esc(statusShort(c.status))}</span>
+        </div>
+        <h3 class="code-name">${esc(c.name)}</h3>
+      </div>
+    </div>
+    <p class="code-desc">${esc(c.desc)}</p>
+    <div class="row-wrap code-actions-row">
+      <button type="button" class="btn btn-sm btn-soft" data-copy607="${esc(c.id)}" data-testid="code607-copy">${icon('copy', 15)} 복사</button>
+      <button type="button" class="btn btn-sm btn-ghost" data-detail607="${esc(c.id)}" data-testid="code607-detail">자세히 보기</button>
+      <button type="button" class="btn btn-sm btn-ghost" data-apply607="${esc(c.id)}" data-testid="code607-apply">${icon('studio', 15)} 스튜디오에 쓰기</button>
+    </div>
+  </article>`;
+}
+
+function builtInAllHTML() {
+  const q = norm(ui.q607);
+  const list = CODES_607.filter((c) => {
+    if (ui.field607 !== '전체' && c.field !== ui.field607) return false;
+    if (ui.status607 !== '전체' && c.status !== ui.status607) return false;
+    if (!q) return true;
+    return [c.id, c.name, c.desc, c.field, c.status, ...(c.aliases || [])].join(' ').toLowerCase().includes(q);
+  });
+  const shown = list.slice(0, ui.limit607);
+  const rest = list.length - shown.length;
+  return `<section class="card" data-testid="codes-607-panel">
+    <div class="lib-toolbar">
+      <div class="lib-search"><span>${icon('search', 18)}</span><input class="input" id="codeSearch" data-testid="codes-607-search" type="search" placeholder="예: 요약, 화보, 제품, SUMMARIZE" value="${esc(ui.q607)}" aria-label="비밀 코드 607건 검색"></div>
+      <div class="row row-wrap">
+        <select class="select" id="codeFieldFilter" data-testid="codes-607-field" aria-label="분야 필터" style="width:auto;min-width:110px">${['전체', '일반', '이미지', '대표'].map((f) => `<option value="${f}" ${ui.field607 === f ? 'selected' : ''}>${f === '전체' ? '분야: 전체' : `${f} (${CODES_607_META.fields[f] || 0})`}</option>`).join('')}</select>
+        <select class="select" id="codeStatusFilter" data-testid="codes-607-status" aria-label="확인 상태 필터" style="width:auto;min-width:130px"><option value="전체" ${ui.status607 === '전체' ? 'selected' : ''}>확인 상태: 전체</option>${Object.keys(STATUS_CLS607).map((st) => `<option value="${esc(st)}" ${ui.status607 === st ? 'selected' : ''}>${esc(statusShort(st))}</option>`).join('')}</select>
+      </div>
+    </div>
+    <p class="hint mt-2" data-testid="codes-607-count">표시 ${shown.length} / ${list.length}건 (전체 ${CODES_607.length}건) · 원문 정의 확인 전 ${CODES_607_META.flags['정의 원문 미검증']}건</p>
+    <div class="stack-sm mt-2" data-testid="codes-607-list">${shown.length ? shown.map(builtInCardHTML).join('') : `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 코드가 없습니다</div><div class="empty-desc">검색어를 지우거나 분야·확인 상태 필터를 ‘전체’로 바꿔 보세요.</div></div>`}</div>
+    ${rest > 0 ? `<div class="btn-row mt-3"><button type="button" class="btn btn-soft" data-act="more607" data-testid="codes-607-more">더 보기 (${Math.min(40, rest)}건 더)</button></div>` : ''}
+  </section>`;
+}
+
+function openBuiltInDetail(id) {
+  const c = CODES_607.find((x) => x.id === id);
+  if (!c) return;
+  const aliasHTML = c.aliases.length ? c.aliases.map((a) => `<span class="tag">${esc(a)}</span>`).join(' ') : '없음';
+  const srcHTML = /^https?:\/\//.test(c.source) ? `<a class="code-link" href="${esc(c.source)}" target="_blank" rel="noopener">${esc(c.source)}</a>` : esc(c.source);
+  const execHTML = c.ep
+    ? `<div class="field"><span class="field-label">실행 문구 <span class="badge badge-neutral">CODE_FINDER v1.3 원문</span></span>
+        <div class="preview-pre" style="white-space:pre-wrap" data-testid="code607-exec">${esc(c.ep)}</div>
+        <div class="btn-row mt-2"><button type="button" class="btn btn-sm btn-soft" id="biCopyEp">${icon('copy', 15)} 실행 문구 복사</button></div></div>`
+    : `<div class="notice notice-warn" data-testid="code607-no-exec"><strong>실행 문구 미작성</strong><br>원본 CODE_FINDER v1.3에 이 코드의 실행 문구가 없어 빈 값으로 두었습니다. 지어내지 않았습니다.${c.draft ? `<details class="mt-2"><summary class="hint">참고: v1.4 엑셀의 자동 초안 보기 (검증 전 · 실행 문구 아님)</summary><p class="hint mt-2" style="white-space:pre-wrap">${esc(c.draft)}</p></details>` : ''}</div>`;
+  const body = `<div class="stack" data-testid="code607-detail-modal">
+    <div class="row-wrap">
+      <span class="badge ${FIELD_CLS[c.field] || 'badge-neutral'}" title="${esc(CODE_FIELD_EASY[c.field] || '')}">${esc(c.field)}</span>
+      <span class="badge ${STATUS_CLS607[c.status] || 'badge-neutral'}">${esc(c.status)}</span>
+      <span class="badge badge-warn">${esc(c.flag)}</span>
+    </div>
+    <dl class="kv">
+      <dt>ID</dt><dd><span class="code-id">${esc(c.id)}</span></dd>
+      <dt>이름</dt><dd>${esc(c.name)}</dd>
+      <dt>쉬운 설명</dt><dd>${esc(c.desc)}</dd>
+      <dt>확인 상태</dt><dd><strong>${esc(c.status)}</strong><br><span class="muted">${esc(statusEasy(c.status))}</span></dd>
+      <dt>별칭</dt><dd>${aliasHTML}</dd>
+      <dt>등록 버전</dt><dd>${esc(c.ver || '-')}</dd>
+      <dt>출처</dt><dd>${srcHTML}</dd>
+    </dl>
+    ${execHTML}
+    <div class="btn-row">
+      <button type="button" class="btn" id="biCopyName">${icon('copy', 16)} 코드 복사 (${esc(c.name)})</button>
+      <button type="button" class="btn btn-soft" id="biApply">${icon('studio', 16)} 스튜디오에 쓰기</button>
+    </div>
+  </div>`;
+  const api = openModal({ title: c.name, subtitle: `${c.id} · 비밀 코드 자세히 보기`, size: 'md', body });
+  api.body.querySelector('#biCopyName')?.addEventListener('click', (e) => copyText(c.name, e.currentTarget));
+  api.body.querySelector('#biCopyEp')?.addEventListener('click', (e) => copyText(c.ep, e.currentTarget));
+  api.body.querySelector('#biApply')?.addEventListener('click', () => { api.close(); applyBuiltIn(c.id); });
+}
+
+function applyBuiltIn(id) {
+  const c = CODES_607.find((x) => x.id === id);
+  if (!c) return;
+  stageStudioWithCode({ id: c.id, code: c.id, name: c.name, description: c.desc, source: c.source, field: c.field, status: c.status, ep: c.ep, builtIn: true });
+}
+
+/* ── ② 300개 대조표 ── */
+function reconTabHTML() {
+  const q = norm(ui.reconQ);
+  const list = RECON_300.filter((r) => {
+    if (ui.reconSrc !== '전체' && r.source !== ui.reconSrc) return false;
+    if (ui.reconCls !== '전체' && r.cls !== ui.reconCls) return false;
+    if (!q) return true;
+    return [r.pos, r.input, r.category, r.cls, r.canonicalId, r.canonicalName, r.note, r.source].join(' ').toLowerCase().includes(q);
+  });
+  const shown = list.slice(0, ui.reconLimit);
+  const rest = list.length - shown.length;
+  return `<section class="card" data-testid="recon-panel">
+    <div class="card-head"><div class="grow"><h2 class="card-title">${icon('layers', 19)} 300개 대조표</h2>
+      <p class="card-sub">이미지 키워드 300개(영어 150 · 한국어 150)가 기존 코드와 어떻게 맞는지 적어 둔 표입니다. 원본 표를 그대로 옮겼습니다.</p></div></div>
+    <div class="row row-wrap mb-2" data-testid="recon-summary"><span class="badge badge-warn">신규 등록(검증 대기) 232</span><span class="badge badge-ok">기존 등록(표기 일치) 22</span><span class="badge badge-cyan">별칭 통합 후보 46</span></div>
+    <div class="lib-toolbar">
+      <div class="lib-search"><span>${icon('search', 18)}</span><input class="input" id="reconSearch" data-testid="recon-search" type="search" placeholder="키워드 · 대표 ID · 분류 검색" value="${esc(ui.reconQ)}" aria-label="300개 대조표 검색"></div>
+      <div class="row row-wrap">
+        <select class="select" id="reconSrcFilter" aria-label="자료 필터" style="width:auto;min-width:120px">${['전체', '영어 이미지 150', '한국어 이미지 150'].map((x) => `<option value="${x}" ${ui.reconSrc === x ? 'selected' : ''}>${x === '전체' ? '자료: 전체' : x}</option>`).join('')}</select>
+        <select class="select" id="reconClsFilter" aria-label="분류 필터" style="width:auto;min-width:130px"><option value="전체" ${ui.reconCls === '전체' ? 'selected' : ''}>분류: 전체</option>${Object.keys(RECON_CLS).map((x) => `<option value="${esc(x)}" ${ui.reconCls === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      </div>
+    </div>
+    <p class="hint mt-2" data-testid="recon-count">표시 ${shown.length} / ${list.length}건 (전체 ${RECON_300.length}건)</p>
+    <div class="stack-sm mt-2" data-testid="recon-list">${shown.length ? shown.map((r) => `<div class="data-row recon-row" data-recon-id="${esc(r.canonicalId)}">
+      <div class="row-wrap"><span class="code-id">${esc(r.canonicalId)}</span><span class="strong">${esc(r.canonicalName || r.input)}</span><span class="badge badge-neutral">${esc(r.category)}</span><span class="badge ${RECON_CLS[r.cls] || 'badge-neutral'}">${esc(r.cls)}</span></div>
+      <div class="hint">${esc(r.source)} #${esc(r.pos)} · 원문 키워드: ${esc(r.input)}${r.note ? ` · 메모: ${esc(r.note)}` : ''}</div>
+    </div>`).join('') : `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 대조 행이 없습니다</div><div class="empty-desc">검색어를 지우거나 필터를 ‘전체’로 바꿔 보세요.</div></div>`}</div>
+    ${rest > 0 ? `<div class="btn-row mt-3"><button type="button" class="btn btn-soft" data-act="more-recon" data-testid="recon-more">더 보기 (${Math.min(40, rest)}건 더)</button></div>` : ''}
+  </section>`;
+}
+
+/* ── ③ 비슷한 코드 묶음 78그룹 ── */
+function mergeTabHTML() {
+  const q = norm(ui.mergeQ);
+  const groups = MERGE_78.filter((g) => {
+    if (ui.mergeVerdict !== '전체' && !g.rows.some((r) => r.verdict === ui.mergeVerdict)) return false;
+    if (!q) return true;
+    return [g.g, g.rep, ...g.rows.map((r) => [r.id, r.name, r.reason])].join(' ').toLowerCase().includes(q);
+  });
+  const rowCount = groups.reduce((a, g) => a + g.rows.length, 0);
+  return `<section class="card" data-testid="merge-panel">
+    <div class="card-head"><div class="grow"><h2 class="card-title">${icon('layers', 19)} 비슷한 코드 묶음 <span class="badge badge-neutral">${MERGE_78_META.groups}그룹 · ${MERGE_78_META.rows}행</span></h2>
+      <p class="card-sub">뜻이 비슷해 합칠 수 있을지 살펴볼 묶음입니다. <strong>제안만</strong> 담았고 원본 607건은 하나도 바꾸지 않았습니다. 한 묶음을 누르면 자세한 근거가 보입니다.</p></div></div>
+    <div class="lib-toolbar">
+      <div class="lib-search"><span>${icon('search', 18)}</span><input class="input" id="mergeSearch" data-testid="merge-search" type="search" placeholder="그룹 · 코드명 · 근거 검색" value="${esc(ui.mergeQ)}" aria-label="비슷한 코드 묶음 검색"></div>
+      <div class="row row-wrap">
+        <select class="select" id="mergeVerdictFilter" aria-label="판정 필터" style="width:auto;min-width:130px"><option value="전체" ${ui.mergeVerdict === '전체' ? 'selected' : ''}>판정: 전체</option>${Object.keys(MERGE_VERDICT_CLS).map((v) => `<option value="${esc(v)}" ${ui.mergeVerdict === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>
+      </div>
+    </div>
+    <p class="hint mt-2" data-testid="merge-count">표시 ${groups.length} / ${MERGE_78_META.groups}그룹 · ${rowCount}행 (전체 ${MERGE_78_META.rows}행)</p>
+    <div class="stack-sm mt-2" data-testid="merge-groups">${groups.length ? groups.map((g) => {
+      const strong = g.rows.filter((r) => r.verdict === '강한 후보').length;
+      const review = g.rows.filter((r) => r.verdict === '검토 후보').length;
+      return `<details class="merge-group" data-merge-group="${esc(g.g)}" data-testid="merge-group">
+        <summary class="merge-summary"><span class="code-id">${esc(g.g)}</span><span class="strong grow">${esc(g.rep || '(대표 후보 없음)')}</span><span class="badge badge-neutral">${g.rows.length}건</span><span class="hint">강한 ${strong} · 검토 ${review}</span></summary>
+        <div class="stack-sm mt-2">${g.rows.map((r) => `<div class="merge-row data-row">
+          <div class="row-wrap"><span class="code-id">${esc(r.id)}</span><span class="strong">${esc(r.name)}</span><span class="badge ${MERGE_VERDICT_CLS[r.verdict] || 'badge-neutral'}">${esc(r.verdict)}</span></div>
+          <div class="hint">${esc(r.reason)}</div>
+          <div class="hint">원문 검증: ${esc(r.verify)} · 처리: ${esc(r.action)}</div>
+        </div>`).join('')}</div>
+      </details>`;
+    }).join('') : `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 묶음이 없습니다</div><div class="empty-desc">검색어를 지우거나 판정 필터를 ‘전체’로 바꿔 보세요.</div></div>`}</div>
+  </section>`;
+}
+
+/* ── ④ 등록 대기 150건 ── */
+function pendingTabHTML() {
+  const q = norm(ui.pendingQ);
+  const list = PENDING_150.filter((r) => {
+    if (ui.pendingCat !== '전체' && r.category !== ui.pendingCat) return false;
+    if (!q) return true;
+    return [r.keyword, r.category, r.source, r.status].join(' ').toLowerCase().includes(q);
+  });
+  const shown = list.slice(0, ui.pendingLimit);
+  const rest = list.length - shown.length;
+  const cats = ['전체', ...Object.keys(PENDING_150_META.categories)];
+  return `<section class="card" data-testid="pending-panel">
+    <div class="card-head"><div class="grow"><h2 class="card-title">${icon('layers', 19)} 등록 대기 150건</h2>
+      <p class="card-sub">아직 정식 등록 전인 이미지 표현 150개입니다. 모두 「기존 라이브러리 전체 대조 미완료」 상태라 화면에는 원문 그대로 표시합니다.</p></div></div>
+    <div class="lib-toolbar">
+      <div class="lib-search"><span>${icon('search', 18)}</span><input class="input" id="pendingSearch" data-testid="pending-search" type="search" placeholder="키워드 · 분야 검색" value="${esc(ui.pendingQ)}" aria-label="등록 대기 150건 검색"></div>
+      <div class="row row-wrap">
+        <select class="select" id="pendingCatFilter" aria-label="분야 필터" style="width:auto;min-width:130px">${cats.map((c) => `<option value="${esc(c)}" ${ui.pendingCat === c ? 'selected' : ''}>${c === '전체' ? '분야: 전체' : esc(c)}</option>`).join('')}</select>
+      </div>
+    </div>
+    <p class="hint mt-2" data-testid="pending-count">표시 ${shown.length} / ${list.length}건 (전체 ${PENDING_150.length}건)</p>
+    <div class="stack-sm mt-2" data-testid="pending-list">${shown.length ? shown.map((r) => `<div class="data-row pending-row">
+      <div class="row-wrap"><span class="code-id">${esc(r.keyword)}</span><span class="badge badge-neutral">${esc(r.category)}</span><span class="badge badge-warn">${esc(r.status)}</span></div>
+      <div class="hint">${esc(r.source)}${r.existingConfirmed && r.existingConfirmed !== '미확인' ? ` · 기존 확인: ${esc(r.existingConfirmed)}` : ''}${r.alias ? ` · 별칭: ${esc(r.alias)}` : ''}</div>
+    </div>`).join('') : `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 항목이 없습니다</div><div class="empty-desc">검색어를 지우거나 분야 필터를 ‘전체’로 바꿔 보세요.</div></div>`}</div>
+    ${rest > 0 ? `<div class="btn-row mt-3"><button type="button" class="btn btn-soft" data-act="more-pending" data-testid="pending-more">더 보기 (${Math.min(30, rest)}건 더)</button></div>` : ''}
+  </section>`;
+}
+
+function bindSearchInput(root, id, key, extraReset) {
+  const el = root.querySelector('#' + id);
+  if (!el) return;
+  el.addEventListener('input', (e) => {
+    ui[key] = e.target.value;
+    if (extraReset) extraReset();
+    rerender();
+    const inp = document.getElementById(id);
+    if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (err) { /* ignore */ } }
+  });
+}
+
+function renderBuiltInTab(root) {
+  const s = getState();
+  let body = '';
+  if (ui.tab === 'recon') body = reconTabHTML();
+  else if (ui.tab === 'merge') body = mergeTabHTML();
+  else if (ui.tab === 'pending') body = pendingTabHTML();
+  else body = builtInAllHTML();
+
+  root.innerHTML = `<div class="view" data-view="codes">
+    ${codeIntroHTML(s)}
+    ${body}
+  </div>`;
+  bindCodeTabs(root);
+
+  if (ui.tab === 'all') {
+    bindSearchInput(root, 'codeSearch', 'q607', () => { ui.limit607 = 40; });
+    root.querySelector('#codeFieldFilter')?.addEventListener('change', (e) => { ui.field607 = e.target.value; ui.limit607 = 40; rerender(); });
+    root.querySelector('#codeStatusFilter')?.addEventListener('change', (e) => { ui.status607 = e.target.value; ui.limit607 = 40; rerender(); });
+    root.querySelector('[data-act="more607"]')?.addEventListener('click', () => { ui.limit607 += 40; rerender(); });
+    root.querySelectorAll('[data-copy607]').forEach((b) => b.addEventListener('click', () => {
+      const c = CODES_607.find((x) => x.id === b.dataset.copy607);
+      if (c) copyText(c.name, b).then((ok) => { if (ok) toast(`비밀 코드 ${c.name}을(를) 복사했습니다.`, 'success'); });
+    }));
+    root.querySelectorAll('[data-detail607]').forEach((b) => b.addEventListener('click', () => openBuiltInDetail(b.dataset.detail607)));
+    root.querySelectorAll('[data-apply607]').forEach((b) => b.addEventListener('click', () => applyBuiltIn(b.dataset.apply607)));
+  } else if (ui.tab === 'recon') {
+    bindSearchInput(root, 'reconSearch', 'reconQ', () => { ui.reconLimit = 40; });
+    root.querySelector('#reconSrcFilter')?.addEventListener('change', (e) => { ui.reconSrc = e.target.value; ui.reconLimit = 40; rerender(); });
+    root.querySelector('#reconClsFilter')?.addEventListener('change', (e) => { ui.reconCls = e.target.value; ui.reconLimit = 40; rerender(); });
+    root.querySelector('[data-act="more-recon"]')?.addEventListener('click', () => { ui.reconLimit += 40; rerender(); });
+  } else if (ui.tab === 'merge') {
+    bindSearchInput(root, 'mergeSearch', 'mergeQ');
+    root.querySelector('#mergeVerdictFilter')?.addEventListener('change', (e) => { ui.mergeVerdict = e.target.value; rerender(); });
+  } else if (ui.tab === 'pending') {
+    bindSearchInput(root, 'pendingSearch', 'pendingQ', () => { ui.pendingLimit = 60; });
+    root.querySelector('#pendingCatFilter')?.addEventListener('change', (e) => { ui.pendingCat = e.target.value; ui.pendingLimit = 60; rerender(); });
+    root.querySelector('[data-act="more-pending"]')?.addEventListener('click', () => { ui.pendingLimit += 30; rerender(); });
+  }
+}
+
+/** v2.7 비밀 코드 화면 — 기본은 내장 607건 탭, 「내 코드」 탭은 기존 관리 화면(renderMineTab)을 그대로 쓴다. */
+export function renderCodes(root) {
+  if (ui.tab === 'mine') return renderMineTab(root);
+  return renderBuiltInTab(root);
 }

@@ -70,7 +70,7 @@ export function renderHistory(root) {
   });
 
   root.innerHTML = `<div class="view" data-view="history">
-    <div class="notice notice-info"><strong>History</strong> — 저장·수정·삭제·가져오기·복원 기록입니다. 최근 30건은 이전 상태 스냅숏을 함께 보관해 되돌릴 수 있으며, 「복원」을 누르면 무엇이 바뀌는지 먼저 미리 보여 줍니다. 오래된 기록은 활동 로그만 남습니다.</div>
+    <div class="notice notice-top"><strong>그동안 바꾼 내용을 되돌릴 수 있습니다</strong> — 최근 30건은 이전 상태를 보관하며, 「복원」을 누르면 무엇이 바뀌는지 먼저 보여 줍니다. 오래된 기록은 활동 로그만 남습니다.</div>
 
     <section class="card">
       <div class="card-head">

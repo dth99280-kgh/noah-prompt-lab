@@ -126,7 +126,7 @@ export function toastLift(root = document.getElementById('toast-root')) {
   observeDock(bar);
   if (bar) {
     const vh = window.innerHeight || doc.clientHeight || 0;
-    const zoneTop = vh - 78; // 하단 내비게이션 + 여백 위, 토스트가 기본으로 앉는 선 (CSS와 같은 값)
+    const zoneTop = vh - 12; // v2.7: 하단 내비게이션이 없어져 토스트가 화면 아래 12px에 앉는다(CSS와 같은 값)
     // 토스트가 실제로 차지하는 높이(여러 개 쌓이면 그만큼)를 재서, 고정 막대가 그 영역에 걸치면 막대 위로 올린다.
     // (막대가 하단에 고정됐을 때뿐 아니라 스크롤로 자연 위치에 내려와 토스트와 겹칠 때도 해당)
     const br = bar.getBoundingClientRect();

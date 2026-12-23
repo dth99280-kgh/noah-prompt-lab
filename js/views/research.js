@@ -176,7 +176,7 @@ export function renderResearch(root) {
   </section>` : '';
 
   root.innerHTML = `<div class="view" data-view="research">
-    <div class="notice notice-info"><strong>Research Center</strong> — 외부에서 수집한 프롬프트·이미지·PDF·강의·문서를 기록하고 도입 여부를 판정합니다. 자료 파일 자체는 저장하지 않으며 제목·출처·메모만 이 브라우저에 보관합니다.</div>
+    <div class="notice notice-top"><strong>외부에서 모은 자료를 기록하고 쓸지 정리합니다</strong> — 「자료 등록」을 눌러 제목·출처·메모를 적으세요. 파일 자체는 저장하지 않고 이 브라우저에만 보관합니다.</div>
 
     <section class="card">
       <div class="card-head"><div><h2 class="card-title">${icon('research', 19)} 리서치 자료 <span class="badge badge-neutral">${s.research.length}건</span></h2><p class="card-sub">도입 ${counts.도입} · 부분 도입 ${counts['부분 도입']} · 보류 ${counts.보류} · 불필요 ${counts.불필요}</p></div>

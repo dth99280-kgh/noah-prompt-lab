@@ -7,7 +7,7 @@ export function helpModalHTML() {
   const quick = ROUTES.map((r, i) => `<div class="help-route" data-testid="help-route-${r.id}">
       <span class="help-route-no">${i + 1}</span>
       <span class="help-route-ic">${icon(r.icon, 18)}</span>
-      <div class="help-route-text"><div class="help-route-title">${esc(r.title)}</div><div class="help-route-sub">${esc(r.sub)}</div></div>
+      <div class="help-route-text"><div class="help-route-title">${esc(r.label)}</div><div class="help-route-sub">${esc(r.sub)}</div></div>
     </div>`).join('');
 
   const shortcutGroupsHTML = SHORTCUT_GROUPS.map((g) => `<div class="shortcut-group" data-testid="help-shortcut-group-${g.id}">
@@ -25,7 +25,7 @@ export function helpModalHTML() {
   return `<div class="stack" data-testid="help-modal">
     <section aria-labelledby="helpQuickTitle">
       <div class="section-label" id="helpQuickTitle">빠른 시작 — 9개 메뉴 지도</div>
-      <p class="hint">왼쪽(모바일은 아래) 메뉴 순서 그대로입니다. 모든 분석·조립·검수는 이 기기 안의 로컬 규칙으로만 하며 <strong>AI 미연결</strong>입니다. 어떤 데이터도 외부로 보내지 않습니다.</p>
+      <p class="hint">왼쪽 메뉴(모바일은 왼쪽 아이콘 레일) 순서 그대로입니다. 모든 분석·조립·검수는 이 기기 안의 로컬 규칙으로만 하며 <strong>AI 미연결</strong>입니다. 어떤 데이터도 외부로 보내지 않습니다.</p>
       <div class="help-routes mt-2" data-testid="help-quickstart">${quick}</div>
     </section>
     <section aria-labelledby="helpShortcutTitle" data-testid="help-shortcuts">
