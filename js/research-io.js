@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.4 — Research Center 빈 템플릿 · 가져오기 파서 (순수 함수, 로컬 규칙 전용)
+// NOAH AI PROMPT LAB — Research Center 빈 템플릿 · 가져오기 파서 (순수 함수, 로컬 규칙 전용)
 import { RESEARCH_TYPES, RESEARCH_VERIFY, RESEARCH_VALUE, RESEARCH_COST, RESEARCH_VERDICTS } from './constants.js';
 
 export const RESEARCH_FIELDS = [
@@ -30,7 +30,7 @@ function todayISO() {
 
 export function buildResearchMarkdownTemplate() {
   const lines = [
-    '<!-- NOAH AI PROMPT LAB v1.4 — Research Center 빈 템플릿 (예시 자료 0건 · 값은 비워 두었습니다) -->',
+    '<!-- NOAH AI PROMPT LAB — Research Center 빈 템플릿 (예시 자료 0건 · 값은 비워 두었습니다) -->',
     '<!-- 항목마다 아래 블록을 채우고, 여러 항목은 --- 한 줄로 나누세요. 빈 칸은 기본값으로 가져옵니다. -->',
     `<!-- 유형: ${RESEARCH_TYPES.join('|')} · 중복 여부: ${DUPLICATES.join('|')} · 검증 수준: ${RESEARCH_VERIFY.join('|')} -->`,
     `<!-- 가치: ${RESEARCH_VALUE.join('|')} · 비용: ${RESEARCH_COST.join('|')} · 판정: ${RESEARCH_VERDICTS.join('|')} -->`,

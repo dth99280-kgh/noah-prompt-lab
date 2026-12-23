@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.5 — 키보드 단축키 판별 · 도움말 데이터 헬퍼 (로컬 전용, 외부 호출 없음)
+// NOAH AI PROMPT LAB — 키보드 단축키 판별 · 도움말 데이터 헬퍼 (로컬 전용, 외부 호출 없음)
 import { ROUTES, SHORTCUT_GROUPS } from './constants.js';
 
 /** 글자를 입력하는 칸(INPUT · TEXTAREA · SELECT · contentEditable) 안에서는 단축키를 가로채지 않는다. */

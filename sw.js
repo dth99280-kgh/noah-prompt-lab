@@ -1,5 +1,5 @@
-/* NOAH AI PROMPT LAB v1.8 — Service Worker (오프라인 셸 캐시) */
-const CACHE_NAME = 'noah-prompt-lab-v1.8.0-r1';
+/* NOAH AI PROMPT LAB — Service Worker (오프라인 셸 캐시) */
+const CACHE_NAME = 'noah-prompt-lab-v1.9.0-r1';
 const PRECACHE = [
   './',
   './index.html',

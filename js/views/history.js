@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.4 — History: 변경 이력 조회 · 스냅숏 복원 미리보기 · 복원 되돌리기(Undo)
+// NOAH AI PROMPT LAB — History: 변경 이력 조회 · 스냅숏 복원 미리보기 · 복원 되돌리기(Undo)
 import { HISTORY_KINDS } from '../constants.js';
 import { getState, restoreSnapshot, clearHistory } from '../store.js';
 import { summarizeSnapshot } from '../snapshot-diff.js';

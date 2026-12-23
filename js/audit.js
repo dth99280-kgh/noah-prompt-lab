@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.0 — 로컬 규칙 기반 검수 (외부 전송 없음 · AI 판정 아님)
+// NOAH AI PROMPT LAB — 로컬 규칙 기반 검수 (외부 전송 없음 · AI 판정 아님)
 import { esc, icon } from './ui.js';
 
 const PRIVACY_RULES = [

@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.8 — 공통 UI 헬퍼
+// NOAH AI PROMPT LAB — 공통 UI 헬퍼
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -162,6 +162,9 @@ export function bindToastLift() {
 }
 
 // action(선택): { label, onClick, testid } — 되돌리기 같은 동작 버튼이 달린 토스트(포커스는 뺏지 않음)
+// v1.9: 포인터(마우스·펜)가 올라와 있거나 포커스가 토스트 안에 있는 동안 타이머를 멈추고,
+//         둘 다 떠났을 때만 ‘남은 시간’으로 재개한다(처음부터 다시 세지 않음).
+//         터치 탭은 pointerType === 'touch' 라 일시정지하지 않는다(모바일에서 영구 정지 방지).
 export function toast(message, kind = 'info', ms = 2800, action = null) {
   const root = document.getElementById('toast-root');
   if (!root) return null;
@@ -175,12 +178,39 @@ export function toast(message, kind = 'info', ms = 2800, action = null) {
   el.querySelector('.toast-msg').textContent = message;
   let timer = null;
   let gone = false;
+  let remaining = Math.max(0, Number(ms) || 0);
+  let startedAt = 0;
+  const held = new Set(); // 'pointer' · 'focus' — 각각 독립으로 잡고, 둘 다 없을 때만 재개
+  function schedule() {
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (gone || held.size || !(remaining > 0)) return;
+    startedAt = Date.now();
+    timer = setTimeout(dismiss, remaining);
+  }
+  function hold(by) {
+    if (gone || held.has(by)) return;
+    if (timer) {
+      clearTimeout(timer); timer = null;
+      remaining = Math.max(0, remaining - (Date.now() - startedAt));
+    }
+    held.add(by);
+    el.dataset.paused = '1';
+  }
+  function release(by) {
+    if (!held.delete(by)) return;
+    if (!held.size) { delete el.dataset.paused; schedule(); }
+  }
   function dismiss() {
     if (gone) return; gone = true;
-    clearTimeout(timer);
+    clearTimeout(timer); timer = null; held.clear(); delete el.dataset.paused;
     el.classList.add('toast-out');
     setTimeout(() => el.remove(), 220);
   }
+  el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') hold('pointer'); });
+  el.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') release('pointer'); });
+  el.addEventListener('pointercancel', (e) => { if (e.pointerType !== 'touch') release('pointer'); });
+  el.addEventListener('focusin', () => hold('focus'));
+  el.addEventListener('focusout', (e) => { if (!el.contains(e.relatedTarget)) release('focus'); });
   if (action) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -205,7 +235,7 @@ export function toast(message, kind = 'info', ms = 2800, action = null) {
   // 토스트가 붙은 뒤(레이아웃 확정 후) 한 번 더 잰다 — 버튼 라벨이 “복사됨”으로 바뀌며 막대 높이가 달라질 때까지 반영.
   toastLift(root);
   requestAnimationFrame(() => toastLift(root));
-  timer = setTimeout(dismiss, ms);
+  schedule();
   return { el, dismiss };
 }
 

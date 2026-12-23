@@ -1,5 +1,5 @@
-// NOAH AI PROMPT LAB v1.8 — 로컬 상태 저장소 (localStorage + 선택적 IndexedDB 이미지 보관)
-export const APP_VERSION = '1.8.0';
+// NOAH AI PROMPT LAB — 로컬 상태 저장소 (localStorage + 선택적 IndexedDB 이미지 보관)
+export const APP_VERSION = '1.9.0';
 export const SCHEMA_VERSION = 1;
 export const STORAGE_KEY = 'noah_prompt_lab_v1';
 
@@ -56,7 +56,7 @@ export function normalizeState(raw) {
   out.settings = { ...base.settings, ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {}) };
   if (!['light', 'dark'].includes(out.settings.theme)) out.settings.theme = 'light';
   if (!['sm', 'md', 'lg', 'xl'].includes(out.settings.fontSize)) out.settings.fontSize = 'md';
-  out.settings.aiIntegration = false; // v1.0: AI 연동은 항상 비활성
+  out.settings.aiIntegration = false; // AI 연동은 항상 비활성
   for (const k of ARRAY_KEYS) if (!Array.isArray(out[k])) out[k] = [];
   // v1.3: 최근 본 라이브러리 항목 — 이전 백업에 없으면 빈 배열, 잘못된 항목은 버리고 최신 8개·중복 제거
   {

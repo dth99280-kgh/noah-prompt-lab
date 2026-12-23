@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.4 — 스냅숏 비교 순수 함수 (로컬 상태만 사용 · AI/네트워크 0)
+// NOAH AI PROMPT LAB — 스냅숏 비교 순수 함수 (로컬 상태만 사용 · AI/네트워크 0)
 // 현재 상태와 History 스냅숏을 컬렉션별로 비교해 「복원하면 무엇이 바뀌는지」를 계산한다.
 // 방향: snapshot 쪽에만 있으면 added(복원으로 생김), current 쪽에만 있으면 removed(사라짐), 둘 다 있고 다르면 changed(바뀜).
 

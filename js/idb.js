@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.0 — IndexedDB 이미지 보관 래퍼 (실패 시 localStorage 폴백은 호출부에서 처리)
+// NOAH AI PROMPT LAB — IndexedDB 이미지 보관 래퍼 (실패 시 localStorage 폴백은 호출부에서 처리)
 const DB_NAME = 'noah_prompt_lab_media';
 const STORE = 'images';
 const DB_VERSION = 1;

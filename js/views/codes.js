@@ -33,6 +33,60 @@ export function buildTemplateCSV() {
   return 'code,name,category,aliases,description,verification,source,tags\n';
 }
 
+/* ───────────── v1.9: 전체 코드 CSV 내보내기 (UTF-8 BOM · RFC 4180 · 수식 주입 중화) ─────────────
+   계약(바이트): UTF-8 BOM(EF BB BF) + 헤더 줄 + 각 행 CRLF. 모든 칸은 텍스트 칸으로 보고
+   앞 공백을 건너뛴 첫 글자가 수식 트리거(= + - @ 탭 CR LF 및 전각 ＝＋－＠)면 ' 를 앞에 붙인다.
+   같은 앱의 가져오기(parseCSV)가 BOM과 보호용 ' 를 되돌려 내보내기 → 가져오기 왕복 값이 같다. */
+export const CSV_HEADERS = ['code', 'name', 'category', 'aliases', 'description', 'verification', 'source', 'tags'];
+const FORMULA_TRIGGERS = new Set(['=', '+', '-', '@', '\t', '\r', '\n']);
+
+/** 수식 주입 중화 — 위험하면 작은따옴표를 앞에 붙인다(이미 안전하면 그대로). */
+export function formulaGuard(value) {
+  const s = String(value ?? '');
+  if (!s) return s;
+  const lead = s.match(/^[\s\u00A0\u200B-\u200D\uFEFF]*/)[0];
+  const first = s.charAt(lead.length);
+  if (!first) return s;
+  const n = first.normalize ? first.normalize('NFKC') : first;
+  return n.length === 1 && FORMULA_TRIGGERS.has(n) ? `'${s}` : s;
+}
+
+/** 내보내기가 붙인 보호용 작은따옴표를 가져올 때 되돌린다(왕복 값 보존). */
+export function unguardFormula(value) {
+  const s = String(value ?? '');
+  if (!s.startsWith("'")) return s;
+  const rest = s.slice(1);
+  return formulaGuard(rest) !== rest ? rest : s;
+}
+
+/** RFC 4180 셀 하나: 수식 중화 → 쉼표·큰따옴표·개행·탭·앞뒤 공백이 있으면 큰따옴표로 감싸고 내부 " 는 "". */
+export function csvCell(value) {
+  const safe = formulaGuard(value === null || value === undefined ? '' : String(value));
+  if (/[",\r\n\t]/.test(safe) || /^\s|\s$/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
+  return safe;
+}
+
+/** 등록 코드 전체를 CSV 문자열로 — 맨 앞 UTF-8 BOM, CRLF, 마지막 줄 CRLF. */
+export function exportCodesCSV(codes) {
+  const list = Array.isArray(codes) ? codes : [];
+  const lines = [CSV_HEADERS.join(',')];
+  for (const c of list) {
+    const row = [
+      c.code, c.name, c.category || '', (c.aliases || []).join(', '), c.description || '',
+      verLabel(c.verification), c.source || '', (c.tags || []).join(', '),
+    ];
+    lines.push(row.map(csvCell).join(','));
+  }
+  return '\uFEFF' + lines.join('\r\n') + '\r\n';
+}
+
+/** 내보내기 파일 이름 — noah-secret-codes-YYYYMMDD.csv (기기 현지 날짜). */
+export function exportFilename(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const p = (n) => String(n).padStart(2, '0');
+  return `noah-secret-codes-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.csv`;
+}
+
 /** 충돌 후보를 기존 코드에 병합할 때 바뀌는 값 — 기존 정보는 지우지 않고 빈칸·합집합·등급 상향만 한다 */
 export function computeMerge(existing, incoming) {
   const patch = {}; const changes = [];
@@ -115,15 +169,15 @@ export function parseCSV(text) {
       if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else inQ = false; }
       else cell += ch;
     } else if (ch === '"') inQ = true;
-    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === ',') { row.push(unguardFormula(cell)); cell = ''; }
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && s[i + 1] === '\n') i++;
-      row.push(cell); cell = '';
+      row.push(unguardFormula(cell)); cell = '';
       if (row.some((c) => String(c).trim() !== '')) rows.push(row);
       row = [];
     } else cell += ch;
   }
-  row.push(cell);
+  row.push(unguardFormula(cell));
   if (row.some((c) => String(c).trim() !== '')) rows.push(row);
   if (!rows.length) return [];
   const headers = rows[0].map((h) => norm(h));
@@ -358,9 +412,12 @@ export function renderCodes(root) {
     ${resultHTML}
 
     <section class="card">
-      <div class="card-head">
+      <div class="card-head card-head-wrap">
         <div><h2 class="card-title">${icon('layers', 19)} 등록 코드 <span class="badge badge-neutral">${s.codes.length}건</span></h2><p class="card-sub">검증 완료 ${verCounts.verified} · 정의 확인 ${verCounts.defined} · 의미 추정 ${verCounts.inferred} · 검증 대기 ${verCounts.pending}</p></div>
-        <button type="button" class="btn ${ui.showForm ? 'btn-ghost' : ''}" data-act="toggle-form" data-testid="code-add-toggle">${icon(ui.showForm ? 'x' : 'plus', 17)} ${ui.showForm ? '닫기' : '코드 추가'}</button>
+        <div class="row row-wrap">
+          <button type="button" class="btn btn-ghost" data-act="export-csv" data-testid="codes-export-csv" aria-describedby="codesExportHint">${icon('download', 17)} CSV 내보내기</button>
+          <button type="button" class="btn ${ui.showForm ? 'btn-ghost' : ''}" data-act="toggle-form" data-testid="code-add-toggle">${icon(ui.showForm ? 'x' : 'plus', 17)} ${ui.showForm ? '닫기' : '코드 추가'}</button>
+        </div>
       </div>
       <div class="lib-toolbar">
         <div class="lib-search"><span>${icon('search', 18)}</span><input class="input" id="codeSearch" type="search" placeholder="코드·이름·별칭·설명 검색" value="${esc(ui.q)}" aria-label="코드 검색"></div>
@@ -370,6 +427,9 @@ export function renderCodes(root) {
           <span class="muted" style="font-size:.8rem">표시 ${list.length} / ${s.codes.length}</span>
         </div>
       </div>
+      <p class="hint mt-2" id="codesExportHint" data-testid="codes-export-hint">${s.codes.length
+        ? `등록된 코드 ${s.codes.length}건을 CSV로 내려받습니다. 엑셀에서 한글이 깨지지 않도록 UTF-8(BOM)으로 저장하고, 수식처럼 읽힐 수 있는 칸은 앞에 보호용 ' 를 붙입니다. 내보낸 파일은 아래 가져오기로 그대로 다시 넣을 수 있습니다.`
+        : '내보낼 코드가 없습니다 — 코드를 추가하거나 가져오면 여기에서 CSV로 내려받을 수 있습니다.'}</p>
     </section>
 
     ${ui.showForm || ui.editId ? `<section class="card card-accent" id="codeForm">
@@ -549,6 +609,13 @@ export function renderCodes(root) {
   $('[data-act="tpl-csv"]')?.addEventListener('click', () => {
     downloadFile('noah-secret-codes-template.csv', buildTemplateCSV(), 'text/csv;charset=utf-8');
     toast('빈 CSV 템플릿을 내려받았습니다. (예시 코드 없음)', 'success');
+  });
+  $('[data-act="export-csv"]')?.addEventListener('click', () => {
+    const codes = getState().codes;
+    if (!codes.length) { toast('내보낼 코드가 없습니다. 코드를 먼저 추가하거나 가져오세요.', 'warn'); return; }
+    const name = exportFilename();
+    downloadFile(name, exportCodesCSV(codes), 'text/csv;charset=utf-8');
+    toast(`코드 ${codes.length}건을 CSV로 내려받았습니다: ${name}`, 'success');
   });
   $('[data-act="dismiss-result"]')?.addEventListener('click', () => { ui.lastImport = null; rerender(); });
   root.querySelectorAll('[data-imp-check]').forEach((chk) => chk.addEventListener('change', () => {

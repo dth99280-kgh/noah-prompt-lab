@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""NOAH AI PROMPT LAB v1.8 — GitHub Pages 라이브 검증 + 대표 스크린샷
+"""NOAH AI PROMPT LAB — GitHub Pages 라이브 검증 + 대표 스크린샷
 사용:
   LD_LIBRARY_PATH=... python3 tests/live_verify.py [--url https://dth99280-kgh.github.io/noah-prompt-lab/]
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
 검사 항목:
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
-  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 1.8.0
-  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (v1.8 Experiment 항목별 반복 통계 평균(SD·n) · 삭제 되돌리기 토스트)
-  4) 대표 스크린샷 4장 저장 (noah-prompt-lab-v18-live-desktop-exp-stats.png · desktop-undo-toast.png · mobile390-exp-stats.png · mobile390-undo-toast.png)
+  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 1.9.0
+  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (v1.9 Secret Code Lab CSV 내보내기 · 토스트 hover 일시정지 · v1.8 Experiment 항목별 반복 통계 · 삭제 되돌리기 토스트)
+  4) 대표 스크린샷 4장 저장 (noah-prompt-lab-v19-live-desktop-codes-csv.png · mobile390-codes-csv.png · desktop-toast-pause.png · mobile390-exp-stats.png)
 """
 import argparse
 import hashlib
@@ -38,7 +38,7 @@ C_SCORES = [24, 18, 13, 13, 8, 9, 4]   # 89
 
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/1.8", "Cache-Control": "no-cache"})
+    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/1.9", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.status, dict(r.headers), r.read()
 
@@ -98,6 +98,21 @@ def open_first_experiment(page, title_part="기준"):
     page.locator(".list-item", has_text=title_part).locator("[data-open]").first.click()
     page.wait_for_selector('[data-testid="exp-editor"]')
     page.wait_for_timeout(200)
+
+
+def setup_codes_page(page):
+    """v1.9 Secret Code Lab: 코드가 없을 때만 문제 칸(수식·쉼표·따옴표·줄바꿈)이 있는 코드 1건 생성."""
+    page.evaluate("location.hash='#/codes'")
+    page.wait_for_selector('#main [data-view="codes"]')
+    page.wait_for_timeout(250)
+    if len(page.evaluate("() => window.NOAH_LAB.getState().codes")) == 0:
+        page.click('[data-testid="code-add-toggle"]')
+        page.fill("#cfCode", "LIVE-EXPORT-01")
+        page.fill("#cfName", "라이브 CSV 점검 코드")
+        page.fill("#cfAliases", "export, 내보내기")
+        page.fill("#cfDesc", "쉼표, 따옴표 \"점검\" 과\n줄바꿈이 있는 설명")
+        page.click('[data-testid="code-save"]')
+        page.wait_for_timeout(300)
 
 
 def setup_studio(page):
@@ -194,8 +209,8 @@ def main():
             report["errors"].append(f"라이브러리 150개 아님: {lib_len}")
         ver = page.evaluate("() => window.NOAH_LAB && window.NOAH_LAB.version")
         report["version"] = ver
-        if ver != "1.8.0":
-            report["errors"].append(f"앱 버전이 1.8.0이 아님: {ver}")
+        if ver != "1.9.0":
+            report["errors"].append(f"앱 버전이 1.9.0이 아님: {ver}")
         routes = ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]
         for r in routes:
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
@@ -218,8 +233,8 @@ def main():
             report["sw"] = sw
             if not sw.get("active") or not sw.get("cached"):
                 report["errors"].append(f"Service Worker 캐시 확인 실패: {sw}")
-            if not any("v1.8.0" in k for k in sw.get("caches", [])):
-                report["errors"].append(f"SW 캐시 이름이 v1.8.0이 아님: {sw.get('caches')}")
+            if not any("v1.9.0" in k for k in sw.get("caches", [])):
+                report["errors"].append(f"SW 캐시 이름이 v1.9.0이 아님: {sw.get('caches')}")
         except Exception as e:
             report["sw"] = {"error": str(e)}
             report["errors"].append(f"Service Worker 확인 실패: {e}")
@@ -279,6 +294,52 @@ def main():
         page.wait_for_timeout(350)
         if len(page.evaluate("() => window.NOAH_LAB.getState().experiments")) != exp_before:
             report["errors"].append("되돌리기 후 실험 복원 실패(desktop)")
+
+        # v1.9: Secret Code Lab — 전체 코드 CSV 내보내기(UTF-8 BOM · CRLF · 헤더 · 중화) + 스크린샷 1
+        setup_codes_page(page)
+        wait_toast_gone(page)
+        page.evaluate("() => { const el = document.querySelector('[data-testid=\"codes-export-csv\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 120, behavior: 'instant' }); }")
+        page.wait_for_timeout(250)
+        with page.expect_download(timeout=8000) as dl_info:
+            page.click('[data-testid="codes-export-csv"]')
+        dl = dl_info.value
+        dl_path = shots / "_live_codes_export.csv"
+        dl.save_as(str(dl_path))
+        raw = dl_path.read_bytes()
+        dl_path.unlink(missing_ok=True)
+        text_sig = raw.decode("utf-8-sig")
+        code_row = [ln for ln in text_sig.split("\r\n") if "LIVE-EXPORT-01" in ln]
+        csv_info = {"name": dl.suggested_filename, "bytes": len(raw), "bom": raw[:3] == b"\xef\xbb\xbf", "crlf": b"\r\n" in raw, "header": text_sig.startswith("code,name,category,aliases,description,verification,source,tags\r\n"), "quoted_linebreak": any(ln.startswith('LIVE-EXPORT-01,') for ln in code_row) and '\n' in code_row[0] if code_row else False}
+        report["codes_csv_v19"] = csv_info
+        if not (csv_info["bom"] and csv_info["crlf"] and csv_info["header"] and csv_info["quoted_linebreak"] and dl.suggested_filename.startswith("noah-secret-codes-") and dl.suggested_filename.endswith(".csv")):
+            report["errors"].append(f"코드 CSV 내보내기 이상: {csv_info}")
+        page.wait_for_timeout(250)
+        check_a11y(page, report, "codes-v19", 1280)
+        shot = shots / "noah-prompt-lab-v19-live-desktop-codes-csv.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        wait_toast_gone(page)
+
+        # v1.9: 토스트 hover 타이머 일시정지 — 900ms 토스트에 마우스를 올리고 1.5초 뒤에도 남아 있으면 통과 + 스크린샷 2
+        page.evaluate("() => import('./js/ui.js').then((ui) => { ui.toast('마우스를 올리면 사라지지 않습니다 — 남은 시간으로 다시 이어집니다.', 'info', 900, { label: '확인', testid: 'live-pause-toast', onClick: () => {} }); })")
+        page.wait_for_selector('[data-testid="live-pause-toast"]')
+        page.wait_for_timeout(150)
+        tbox = page.evaluate("() => { const t = document.querySelector('#toast-root .toast:last-child').getBoundingClientRect(); return { x: t.left + t.width / 2, y: t.top + t.height / 2 }; }")
+        page.mouse.move(tbox["x"], tbox["y"])
+        page.wait_for_timeout(1500)
+        paused = page.evaluate("() => { const t = document.querySelector('#toast-root .toast:last-child'); const b = document.querySelector('[data-testid=\"live-pause-toast\"]'); return { present: !!t, paused: !!t && t.dataset.paused === '1', label: b ? b.textContent : '' }; }")
+        report["toast_pause_v19"] = paused
+        if not (paused["present"] and paused["paused"]):
+            report["errors"].append(f"토스트 hover 일시정지 실패: {paused}")
+        shot = shots / "noah-prompt-lab-v19-live-desktop-toast-pause.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.mouse.move(10, 10)
+        try:
+            page.wait_for_function("() => !document.querySelector('#toast-root .toast')", timeout=4000)
+            report["toast_pause_v19"]["resumed_and_gone"] = True
+        except Exception:
+            report["toast_pause_v19"]["resumed_and_gone"] = False
+            report["errors"].append("토스트 일시정지 해제 후 사라지지 않음")
+            page.evaluate("() => { const r = document.getElementById('toast-root'); if (r) r.innerHTML = ''; }")
 
         # 도움말 모달 (상단 버튼) + 스크린샷 2 + 단축키 검증
         page.evaluate("location.hash='#/dashboard'")
@@ -366,14 +427,28 @@ def main():
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"exp-runs-card\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'instant' }); }")
         page.wait_for_timeout(400)
         check_a11y(page, report, "experiment-runs", 390, check_overflow=True)
-        # v1.8 (390): 항목별 반복 통계 스크린샷 3
+        # v1.8 (390): 항목별 반복 통계 넘침·대비·터치 점검
         page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"exp-criterion-stats\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 90); }")
         page.wait_for_timeout(300)
         check_a11y(page, report, "experiment-stats", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v18-live-mobile390-exp-stats.png"
-        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.locator("[data-act='close']").first.click()
         page.wait_for_timeout(200)
+        # v1.9 (390): Secret Code Lab CSV 내보내기 버튼·안내 + 스크린샷 3
+        setup_codes_page(page)
+        wait_toast_gone(page)
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"codes-export-csv\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 130); }")
+        page.wait_for_timeout(250)
+        check_a11y(page, report, "codes-v19", 390, check_overflow=True)
+        ex_geo = page.evaluate("() => { const b = document.querySelector('[data-testid=\"codes-export-csv\"]').getBoundingClientRect(); const h = document.querySelector('[data-testid=\"codes-export-hint\"]'); return { bw: Math.round(b.width), bh: Math.round(b.height), hint: h ? h.innerText.slice(0, 40) : '' }; }")
+        report["codes_export_390"] = ex_geo
+        if ex_geo["bh"] < 44 or ex_geo["bw"] < 44 or not ex_geo["hint"]:
+            report["errors"].append(f"390 코드 CSV 버튼·안내 이상: {ex_geo}")
+        shot = shots / "noah-prompt-lab-v19-live-mobile390-codes-csv.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        # 실험 목록으로 돌아가 삭제 → 되돌리기 토스트(하단 내비 위 · 넘침 0 · 44px) 스크린샷 4 → 되돌리기
+        page.evaluate("location.hash='#/experiment'")
+        page.wait_for_selector('#main [data-view="experiment"]')
+        page.wait_for_timeout(250)
         # v1.8 (390): 실험 삭제 → 되돌리기 토스트(하단 내비 위 · 넘침 0 · 44px) 스크린샷 4 → 되돌리기
         mp_before = len(page.evaluate("() => window.NOAH_LAB.getState().experiments"))
         page.locator(".list-item", has_text="보조").locator("[data-del]").first.click()
@@ -385,7 +460,7 @@ def main():
         report["undo_v18_390"] = undo390
         if not (undo390["label"] == "되돌리기" and undo390["after"] == mp_before - 1 and undo390["h"] >= 44 and undo390["w"] >= 44 and undo390["left"] >= 0 and undo390["right"] <= undo390["iw"] and undo390["bottom"] <= undo390["navTop"] + 1 and undo390["scroll"] <= 1):
             report["errors"].append(f"삭제 되돌리기 토스트 이상(390): {undo390}")
-        shot = shots / "noah-prompt-lab-v18-live-mobile390-undo-toast.png"
+        shot = shots / "noah-prompt-lab-v19-live-mobile390-undo-toast.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.click('[data-testid="toast-undo-delete"]')
         page.wait_for_timeout(350)

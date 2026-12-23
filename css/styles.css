@@ -1,4 +1,4 @@
-/* NOAH AI PROMPT LAB v1.0 — from-scratch research tool UI */
+/* NOAH AI PROMPT LAB — from-scratch research tool UI */
 
 /* ───────────── 1. Tokens ───────────── */
 :root, html[data-theme="light"] {
@@ -876,3 +876,10 @@ html[data-theme="dark"] .prompt-actions { box-shadow: 0 -6px 18px rgba(0, 0, 0, 
   .exp-stat-table .stat-mean { font-size: 0.8rem; }
   .exp-stat-table .stat-sub { font-size: 0.62rem; white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* ───────────── v1.9: 등록 코드 카드 머리 줄바꿈 · 토스트 일시정지 ───────────── */
+/* 좁은 화면에서 제목과 동작 버튼(CSV 내보내기·코드 추가)이 서로를 짓누르지 않게 줄바꿈을 허용한다. */
+.card-head-wrap { flex-wrap: wrap; }
+.card-head-wrap > .row { flex: 0 0 auto; }
+/* 토스트가 포인터·포커스로 붙잡혀 있는 동안(일시정지) 그림자를 조금 깊게 해 조용히 ‘멈춤’을 알린다. */
+.toast[data-paused="1"] { box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18); }

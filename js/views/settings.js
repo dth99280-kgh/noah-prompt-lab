@@ -174,8 +174,8 @@ export function renderSettings(root) {
     </section>
 
     <section class="card" style="border-style:dashed">
-      <div class="card-head"><div><h2 class="card-title">${icon('ai', 19)} AI 연동 <span class="badge badge-neutral">기본 비활성 · v1.0 미지원</span></h2><p class="card-sub">별도 구역으로 분리해 둔 설정입니다.</p></div>
-        <button type="button" class="switch" role="switch" aria-checked="false" aria-label="AI 연동 (비활성)" disabled></button>
+      <div class="card-head"><div><h2 class="card-title">${icon('ai', 19)} AI 연동 <span class="badge badge-neutral">기본 비활성 · 미지원</span></h2><p class="card-sub">별도 구역으로 분리해 둔 설정입니다.</p></div>
+        <button type="button" class="switch" role="switch" aria-checked="false" aria-label="AI 연동" aria-disabled="true" disabled></button>
       </div>
       <div class="notice notice-info">이 버전은 실제 AI 모델과 연결하지 않습니다. API 키·비용 결제 정보를 입력받거나 저장하지 않으며, 어떤 프롬프트도 외부 서버로 전송하지 않습니다. AI 연동이 필요하면 별도 모듈로 분리해 키는 사용자 기기 밖으로 나가지 않도록 설계해야 하며, 요금이 발생할 수 있습니다.</div>
     </section>

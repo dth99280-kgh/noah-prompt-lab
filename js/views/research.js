@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.4 — Research Center — 외부 자료 등록·수정·삭제 · 기술 태그 필터 · 항목 상세 · 빈 템플릿/가져오기
+// NOAH AI PROMPT LAB — Research Center — 외부 자료 등록·수정·삭제 · 기술 태그 필터 · 항목 상세 · 빈 템플릿/가져오기
 import { RESEARCH_TYPES, RESEARCH_VERIFY, RESEARCH_VALUE, RESEARCH_COST, RESEARCH_VERDICTS } from '../constants.js';
 import { getState, mutate, restoreDeletedItem } from '../store.js';
 import { icon, esc, toast, toastUndoDelete, uid, nowISO, fmtDateTime, confirmModal, openModal, downloadFile } from '../ui.js';

@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.8 — 정적 상수 정의
+// NOAH AI PROMPT LAB — 정적 상수 정의
 
 export const ROUTES = [
   { id: 'dashboard', label: '대시보드', short: '홈', title: '대시보드', sub: '자산 현황과 빠른 이동', icon: 'dashboard', group: '작업' },

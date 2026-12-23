@@ -1,4 +1,4 @@
-// NOAH AI PROMPT LAB v1.5 — 도움말 센터 (빠른 시작 9개 메뉴 지도 · 키보드 단축키 · 데이터 안전/백업)
+// NOAH AI PROMPT LAB — 도움말 센터 (빠른 시작 9개 메뉴 지도 · 키보드 단축키 · 데이터 안전/백업)
 import { ROUTES, SHORTCUT_GROUPS } from './constants.js';
 import { icon, esc, toast, openModal } from './ui.js';
 import { doBackup } from './views/dashboard.js';

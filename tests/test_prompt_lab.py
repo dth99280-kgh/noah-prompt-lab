@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NOAH AI PROMPT LAB v1.0 — 자동 검증 (Playwright Chromium)
+"""NOAH AI PROMPT LAB — 자동 검증 (Playwright Chromium)
 실행:
   LD_LIBRARY_PATH=/workspace/pwlibs/usr/lib/x86_64-linux-gnu:/workspace/.libs/usr/lib/x86_64-linux-gnu \
   python3 tests/test_prompt_lab.py
@@ -1406,7 +1406,7 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
 def test_13_v12_studio_diff_and_image_params_sheet(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
 
     # ── 순수 함수: 빈 줄·줄 끝 공백만 다른 경우는 변경 없음, 블록/줄 diff 규칙 ──
     pure = page.evaluate("""async () => {
@@ -1688,7 +1688,7 @@ def test_13_v12_studio_diff_and_image_params_sheet(browser):
 def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
 
     # ── 순수 함수: 빈 템플릿(가짜 데이터 0) · 병합 규칙 · 검색 강조 ──
     pure = page.evaluate("""async () => {
@@ -2031,8 +2031,8 @@ def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
 def test_15_v14_history_preview_undo_and_research_tags_io(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.9.0"
     s.goto("research")
 
     # ── 자료 2건 등록 (기술 태그·판정 다르게) ──
@@ -2312,8 +2312,8 @@ def test_15_v14_history_preview_undo_and_research_tags_io(browser):
 def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.9.0"
 
     # ── 순수 함수: aggregateRuns · criterionExtremes · totalOf · shortcuts ──
     pure = page.evaluate("""async () => {
@@ -2700,8 +2700,8 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
 def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.9.0"
 
     # ── 순수 함수: resultMeta · stepProgress · ui 자동 높이 헬퍼 ──
     pure = page.evaluate("""async () => {
@@ -2902,8 +2902,8 @@ def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
 def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.9.0"
 
     # ── 순수: IMAGE_STEPS 17단계 모두 good/bad 한 줄 · ui 헬퍼 export · 조합 프롬프트에 안내문이 섞이지 않음 ──
     pure = page.evaluate("""async () => {
@@ -3024,10 +3024,10 @@ def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
 def test_19_v18_delete_undo_and_experiment_criterion_stats(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "1.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.9.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v1.8.0-r1" in sw_src
+    assert "noah-prompt-lab-v1.9.0-r1" in sw_src
 
     # ── 순수 함수: criterionRunStats · fmtStatText · aggregateRuns.sd · restoreDeletedItem · toastUndoDelete ──
     pure = page.evaluate("""async () => {
@@ -3306,6 +3306,220 @@ def test_19_v18_delete_undo_and_experiment_criterion_stats(browser):
         assert "v1.18 통계·되돌리기 점검 실험" in mp.locator('[data-testid="exp-list"]').inner_text()
         m.close()
 
+
+
+# ════════════════ 20. v1.9 버전 표기 정리 · 전체 코드 CSV 내보내기(왕복) · 토스트 hover/focus 일시정지 ════════════════
+
+@test
+def test_20_v19_version_cleanup_codes_csv_export_and_toast_pause(browser):
+    s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
+    page = s.page
+
+    # ── ① 버전·낡은 표기 점검: 1.9.0 한 곳(APP_VERSION)에서 화면 전체로 따라온다 ──
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "1.9.0"
+    sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert "noah-prompt-lab-v1.9.0-r1" in sw_src
+    assert "v1.9" in page.title(), page.title()
+    assert "v1.9.0" in page.locator(".side-foot-meta").inner_text()
+    manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest["name"].endswith("v1.9"), manifest["name"]
+    html = (APP_DIR / "index.html").read_text(encoding="utf-8")
+    assert "NOAH AI PROMPT LAB v1.9" in html and "v1.8" not in html
+    # 소스·스타일 어디에도 낡은 v1.0 표기나 파일 머리 버전 문구가 남아 있지 않다
+    checked = ["index.html", "manifest.webmanifest", "sw.js", "css/styles.css"]
+    checked += [str(p.relative_to(APP_DIR)) for p in sorted((APP_DIR / "js").rglob("*.js")) if p.name != "data-library66.js"]
+    for rel in checked:
+        txt = (APP_DIR / rel).read_text(encoding="utf-8")
+        assert "v1.0" not in txt, f"낡은 v1.0 표기가 남음: {rel}"
+        assert not re.search(r"NOAH AI PROMPT LAB v1\.\d+ —", txt), f"파일 머리에 버전 문구가 남음: {rel}"
+    # 설정 화면: AI 연동 배지에서 버전 제거 · 스위치 이름에 상태를 넣지 않음(APG switch) · 앱 정보 1.9.0
+    s.goto("settings")
+    st_txt = page.locator('#main [data-view="settings"]').inner_text()
+    assert "기본 비활성 · 미지원" in st_txt and "v1.0" not in st_txt
+    assert "NOAH AI PROMPT LAB v1.9.0" in st_txt
+    ai_switch = page.locator('#main [data-view="settings"] .switch')
+    assert ai_switch.get_attribute("aria-label") == "AI 연동"
+    assert ai_switch.get_attribute("aria-checked") == "false" and ai_switch.is_disabled()
+
+    # ── ② 순수 함수: formulaGuard · unguardFormula · csvCell · exportCodesCSV · exportFilename · parseCSV 왕복 ──
+    pure = page.evaluate(r"""async () => {
+      const m = await import('./js/views/codes.js');
+      const codes = [
+        { id: 'c1', code: '=SUM(A1:A2)', name: '쉼표, 있고 "따옴표" 있는 이름', category: '공통', aliases: ['얼굴 고정', 'identity lock'], description: '첫 줄\n둘째 줄', verification: 'verified', source: '+82 출처', tags: ['인물', '태그'] },
+        { id: 'c2', code: 'IMG-02', name: '  =앞공백 수식', category: '기타', aliases: [], description: '', verification: 'pending', source: '직접 작성', tags: [] },
+        { id: 'c3', code: 'IMG-03', name: '일반 코드', category: '인물', aliases: ['a'], description: '평범한 설명', verification: 'inferred', source: '', tags: ['x'] },
+        { id: 'c4', code: 'IMG-04', name: '\t탭 시작', category: '인물', aliases: [], description: '전각 수식', verification: 'defined', source: '＝1+1', tags: [] },
+      ];
+      const csv = m.exportCodesCSV(codes);
+      const parsed = m.parseCSV(csv);
+      return {
+        guard: [m.formulaGuard('=1+1'), m.formulaGuard('+1'), m.formulaGuard('-1+1'), m.formulaGuard('@SUM(1,2)'), m.formulaGuard('\t=1+1'), m.formulaGuard(' ＝1+1'), m.formulaGuard('평범')],
+        unguard: [m.unguardFormula("'=1+1"), m.unguardFormula("'일반"), m.unguardFormula("'  =앞공백")],
+        cell: m.csvCell('a,"b"'),
+        bom: csv.charCodeAt(0) === 0xFEFF,
+        records: csv.slice(1).split('\r\n').length - 1,
+        endsCrlf: csv.endsWith('\r\n'),
+        head: csv.slice(1).split('\r\n')[0],
+        parsed, fname: m.exportFilename(new Date(2026, 11, 23)),
+        guardLeak: parsed.slice(1).some((r) => Object.values(r).some((c) => /^[=+\-@\t]/.test(m.csvCell(String(c))))),
+        rawGuard: csv.includes("'=SUM(A1:A2)") && csv.includes("'  =앞공백 수식") && csv.includes("'＝1+1") && csv.includes("'+82 출처"),
+        quoted: csv.includes('"쉼표, 있고 ""따옴표"" 있는 이름"') && csv.includes('"첫 줄\n둘째 줄"') && csv.includes('"얼굴 고정, identity lock"'),
+        empty: [m.exportCodesCSV([]).slice(1), m.exportCodesCSV(null).slice(1)],
+      };
+    }""")
+    assert pure["guard"] == ["'=1+1", "'+1", "'-1+1", "'@SUM(1,2)", "'\t=1+1", "' ＝1+1", "평범"], pure["guard"]
+    assert pure["unguard"] == ["=1+1", "'일반", "  =앞공백"], pure["unguard"]
+    assert pure["cell"] == '"a,""b"""', pure["cell"]
+    assert pure["bom"] and pure["records"] == 5 and pure["endsCrlf"], pure
+    assert pure["head"] == "code,name,category,aliases,description,verification,source,tags"
+    assert pure["fname"] == "noah-secret-codes-20261223.csv", pure["fname"]
+    assert pure["guardLeak"] is False and pure["rawGuard"] and pure["quoted"], pure
+    assert pure["empty"] == ["code,name,category,aliases,description,verification,source,tags\r\n"] * 2, pure["empty"]
+    pr = pure["parsed"]
+    assert len(pr) == 4 and pr[0]["code"] == "=SUM(A1:A2)" and pr[0]["name"] == '쉼표, 있고 "따옴표" 있는 이름', pr[0]
+    assert pr[0]["aliases"] == "얼굴 고정, identity lock" and pr[0]["description"] == "첫 줄\n둘째 줄" and pr[0]["source"] == "+82 출처", pr[0]
+    assert pr[0]["verification"] == "검증 완료" and pr[1]["name"] == "  =앞공백 수식" and pr[2]["description"] == "평범한 설명", pr
+    assert pr[3]["name"] == "\t탭 시작" and pr[3]["source"] == "＝1+1" and pr[3]["verification"] == "정의 확인", pr[3]
+
+    # ── ③ 화면: 0건이면 내려받지 않고 안내 · 다운로드 바이트(BOM·CRLF·중화·인용) · 같은 가져오기로 왕복하면 값이 그대로 ──
+    s.goto("codes")
+    hint0 = page.locator('[data-testid="codes-export-hint"]').inner_text()
+    assert "내보낼 코드가 없습니다" in hint0, hint0
+    downloads = []
+    page.on("download", lambda d: downloads.append(d))
+    page.click('[data-testid="codes-export-csv"]')
+    page.wait_for_timeout(400)
+    assert len(downloads) == 0
+    assert "내보낼 코드가 없습니다" in page.locator("#toast-root").inner_text()
+
+    # 코드 1건 추가(수식·쉼표·따옴표·줄바꿈 포함) → 내보내기
+    page.click('[data-testid="code-add-toggle"]')
+    page.fill("#cfCode", "=DANGER-01")
+    page.fill("#cfName", '이름, "따옴표" 코드')
+    page.select_option("#cfCategory", "인물")
+    page.select_option("#cfVer", "verified")
+    page.fill("#cfAliases", "쉼표 별칭, 둘째 별칭")
+    page.fill("#cfSource", "+82 출처")
+    page.fill("#cfTags", "태그1")
+    page.fill("#cfDesc", "첫 줄 설명\n둘째 줄 설명")
+    page.click('[data-testid="code-save"]')
+    page.wait_for_timeout(300)
+    assert len(s.state()["codes"]) == 1
+    assert "내보낼 코드가 없습니다" not in page.locator('[data-testid="codes-export-hint"]').inner_text()
+    page.wait_for_timeout(100)
+    with page.expect_download(timeout=8000) as dl_info:
+        page.click('[data-testid="codes-export-csv"]')
+    dl = dl_info.value
+    fname = dl.suggested_filename
+    assert re.match(r"^noah-secret-codes-\d{8}\.csv$", fname), fname
+    tmp_path = pathlib.Path(tempfile.mkdtemp()) / fname
+    dl.save_as(str(tmp_path))
+    raw = tmp_path.read_bytes()
+    assert raw[:3] == b"\xef\xbb\xbf", raw[:12]
+    text = raw.decode("utf-8-sig")
+    assert text.startswith("code,name,category,aliases,description,verification,source,tags\r\n"), text[:120]
+    assert "'=DANGER-01" in text and "'+82 출처" in text
+    assert '"이름, ""따옴표"" 코드"' in text and '"첫 줄 설명\n둘째 줄 설명"' in text
+    assert text.endswith("\r\n") and text.count("\r\n") == 2 and text.count("\n") == 3, text  # 헤더·행 사이 CRLF 2개 + 인용 안 줄바꿈 1개
+    assert "CSV로 내려받았습니다" in page.locator("#toast-root").inner_text() and fname in page.locator("#toast-root").inner_text()
+
+    # 코드를 지웠다가 → 내보낸 CSV를 그대로 붙여넣어 가져오기(왕복) → 값이 그대로 돌아온다
+    code_card(page, "=DANGER-01").locator("[data-del]").click()
+    click_confirm(page)
+    page.wait_for_timeout(250)
+    assert s.state()["codes"] == []
+    page.wait_for_timeout(200)
+    page.click('[data-impfmt="csv"]')
+    page.wait_for_timeout(150)
+    page.fill("#codeImportText", text)
+    page.click('[data-testid="import-preview-btn"]')
+    page.wait_for_selector('[data-testid="import-preview"]')
+    pv = page.locator('[data-testid="import-preview"]').inner_text()
+    assert "신규 1" in pv, pv
+    page.click('[data-testid="import-merge"]')
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["codes"]) == 1, st["codes"]
+    c = st["codes"][0]
+    assert c["code"] == "=DANGER-01" and c["name"] == '이름, "따옴표" 코드', c
+    assert c["category"] == "인물" and c["aliases"] == ["쉼표 별칭", "둘째 별칭"], c
+    assert c["description"] == "첫 줄 설명\n둘째 줄 설명" and c["verification"] == "verified", c
+    assert c["source"] == "+82 출처" and c["tags"] == ["태그1"], c
+
+    # ── ④ 토스트 hover/focus 타이머 일시정지 (남은 시간 보존 · 둘 다 떠났을 때만 재개 · 터치 탭은 안 붙잡음) ──
+    s.goto("dashboard")  # 토스트가 하단에 뜨는 일반 화면
+    page.wait_for_timeout(300)
+    page.mouse.move(5, 5)  # 앞 단계 토스트(되돌리기 10초 포함)가 커서에 잡혀 있지 않게 비운다
+    page.wait_for_function("() => !document.querySelector('#toast-root .toast')", timeout=15000)
+    page.evaluate("() => import('./js/ui.js').then((ui) => { ui.toast('hover 일시정지 점검', 'info', 700); })")
+    page.wait_for_selector("#toast-root .toast")
+    page.wait_for_timeout(80)
+    tb = page.evaluate("() => { const t = document.querySelector('#toast-root .toast:last-child').getBoundingClientRect(); return { x: t.left + t.width / 2, y: t.top + t.height / 2 }; }")
+    page.mouse.move(tb["x"], tb["y"])
+    page.wait_for_timeout(1100)  # 원래 700ms 면 사라졌을 시간
+    hov = page.evaluate("() => { const t = document.querySelector('#toast-root .toast:last-child'); return { exists: !!t, paused: !!t && t.dataset.paused === '1' }; }")
+    assert hov == {"exists": True, "paused": True}, hov
+    page.mouse.move(10, 10)
+    page.wait_for_timeout(1000)  # 남은 시간(≈600ms)으로 재개되어 사라짐
+    assert page.locator("#toast-root .toast").count() == 0
+
+    # 키보드 포커스가 동작 버튼 안에 있으면 사라지지 않고, 포커스를 떠나면 사라진다
+    page.evaluate("() => import('./js/ui.js').then((ui) => { ui.toast('focus 일시정지 점검', 'info', 700, { label: '되돌리기', testid: 'pause-focus-btn', onClick: () => {} }); })")
+    page.wait_for_selector('[data-testid="pause-focus-btn"]')
+    page.focus('[data-testid="pause-focus-btn"]')
+    page.wait_for_timeout(1100)
+    foc = page.evaluate("() => { const t = document.querySelector('#toast-root .toast:last-child'); return { exists: !!t, paused: !!t && t.dataset.paused === '1', role: t && t.getAttribute('role') }; }")
+    assert foc == {"exists": True, "paused": True, "role": "status"}, foc
+    page.evaluate("() => document.activeElement && document.activeElement.blur()")
+    page.wait_for_timeout(1000)
+    assert page.locator("#toast-root .toast").count() == 0
+
+    # 포인터와 포커스를 동시에 잡으면, 한쪽만 떠나서는 재개되지 않는다
+    page.evaluate("() => import('./js/ui.js').then((ui) => { ui.toast('둘 다 잡기 점검', 'info', 600, { label: '확인', testid: 'pause-both-btn', onClick: () => {} }); })")
+    page.wait_for_selector('[data-testid="pause-both-btn"]')
+    page.wait_for_timeout(80)
+    b2 = page.evaluate("() => { const t = document.querySelector('#toast-root .toast:last-child').getBoundingClientRect(); return { x: t.left + t.width / 2, y: t.top + t.height / 2 }; }")
+    page.mouse.move(b2["x"], b2["y"])
+    page.focus('[data-testid="pause-both-btn"]')
+    page.wait_for_timeout(900)
+    page.mouse.move(10, 10)  # 포인터만 떠남 → 포커스가 아직 잡고 있음
+    page.wait_for_timeout(700)
+    assert page.locator("#toast-root .toast").count() == 1
+    page.evaluate("() => document.activeElement && document.activeElement.blur()")
+    page.wait_for_timeout(900)
+    assert page.locator("#toast-root .toast").count() == 0
+
+    # 터치 pointerenter 는 일시정지하지 않는다(모바일에서 영원히 남지 않게)
+    page.evaluate("() => import('./js/ui.js').then((ui) => { const t = ui.toast('터치 점검', 'info', 500); t.el.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch', bubbles: false })); })")
+    page.wait_for_timeout(900)
+    assert page.locator("#toast-root .toast").count() == 0
+    s.close()
+
+    # ── ⑤ 모바일 390·320: 코드 랩 CSV 내보내기 버튼 44px↑ · 안내 줄바꿈 · 넘침 0 · 대비 4.5:1↑ · 터치 44px↑ ──
+    for w, h in [(390, 844), (320, 568)]:
+        m = Session(browser, viewport={"width": w, "height": h})
+        mp = m.page
+        m.goto("codes")
+        mp.click('[data-testid="code-add-toggle"]')
+        mp.fill("#cfCode", "MOBILE-CSV-01")
+        mp.fill("#cfName", "모바일 내보내기 점검")
+        mp.fill("#cfDesc", "쉼표, 있는 설명")
+        mp.click('[data-testid="code-save"]')
+        mp.wait_for_timeout(300)
+        mp.mouse.move(5, 5)  # Playwright 클릭 커서가 토스트 위에 남아 일시정지되지 않게
+        mp.wait_for_function("() => !document.querySelector('#toast-root .toast')", timeout=6000)
+        mp.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"codes-export-csv\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 110); }")
+        mp.wait_for_timeout(200)
+        geo = mp.evaluate("() => { const b = document.querySelector('[data-testid=\"codes-export-csv\"]').getBoundingClientRect(); const hint = document.querySelector('[data-testid=\"codes-export-hint\"]'); const hr = hint.getBoundingClientRect(); return { bw: Math.round(b.width), bh: Math.round(b.height), hintText: hint.innerText, hintRight: Math.round(hr.right), hintLeft: Math.round(hr.left), iw: window.innerWidth }; }")
+        assert geo["bh"] >= 44 and geo["bw"] >= 44, (w, geo)
+        assert "UTF-8(BOM)으로 저장" in geo["hintText"] and geo["hintLeft"] >= 0 and geo["hintRight"] <= geo["iw"], (w, geo)
+        ov = mp.evaluate(OVERFLOW_JS)
+        assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], (w, ov)
+        fails = mp.evaluate(CONTRAST_JS); bad = mp.evaluate(TOUCH_JS)
+        assert not fails, (w, fails[:5])
+        assert not bad, (w, bad[:5])
+        m.close()
 
 
 # ════════════════ 실행기 ════════════════
