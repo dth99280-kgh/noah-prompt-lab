@@ -423,7 +423,15 @@ def main():
         # v2.8: 추천 코드 「빼기」 → [참조 코드 규칙]에서 빠지고 라벨이 「다시 넣기」로 바뀐다
         page.locator('[data-testid="rec-toggle-0"]').click()
         page.wait_for_timeout(350)
-        rec_state = page.evaluate("""() => { const res=document.querySelector('#studioResult').value; const b=document.querySelector('[data-testid="rec-toggle-0"]'); const refs = res.includes('[참조 코드 규칙]') ? res.split('[참조 코드 규칙]')[1].split('\n\n')[0].split('\n').filter(l => l.trim().startsWith('- ')).length : 0; return { label: b ? b.innerText.trim() : '', pressed: b ? b.getAttribute('aria-pressed') : '', refs, hasBlock: res.includes('[참조 코드 규칙]') }; }""")
+        rec_state = page.evaluate("""() => {
+          const res = document.querySelector('#studioResult').value;
+          const b = document.querySelector('[data-testid="rec-toggle-0"]');
+          const tail = res.split('[참조 코드 규칙]')[1] || '';
+          const nl = String.fromCharCode(10);
+          const block = tail.split(nl + nl)[0];
+          const m = block.match(/^- /gm);
+          return { label: b ? b.innerText.trim() : '', pressed: b ? b.getAttribute('aria-pressed') : '', refs: m ? m.length : 0, hasBlock: res.includes('[참조 코드 규칙]') };
+        }""")
         report["studio_reco_toggle_390"] = rec_state
         if not (rec_state["label"] == "다시 넣기" and rec_state["pressed"] == "true" and rec_state["refs"] == 3 and rec_state["hasBlock"]):
             report["errors"].append(f"390 추천 코드 빼기 토글 이상: {rec_state}")
