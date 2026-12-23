@@ -132,8 +132,8 @@ def main():
         page.wait_for_timeout(200)
         page.click('[data-testid="studio-save"]'); page.wait_for_timeout(300)
         page.locator('[data-testid="studio-diff-current"]').last.click()
-        page.wait_for_selector('[data-testid="studio-diff-panel"]'); page.wait_for_timeout(300)
-        page.evaluate("document.getElementById('studioDiff')?.scrollIntoView({ block: 'start' })"); page.wait_for_timeout(300)
+        page.wait_for_selector('[data-testid="studio-diff-panel"]'); page.wait_for_timeout(3200)  # 토스트 사라질 때까지 대기
+        page.evaluate("() => { const el = document.getElementById('studioDiff'); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'instant' }); }"); page.wait_for_timeout(400)
         shot = shots / "noah-prompt-lab-v12-live-desktop-studio-diff.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
 
@@ -153,8 +153,8 @@ def main():
         page.fill('[data-testid="img-sheet-outfit"]', "오버핏 베이지 니트, 작은 은색 반지")
         page.fill('[data-testid="img-sheet-background"]', "오후의 조용한 카페 창가, 사람 없음")
         page.fill('[data-testid="img-sheet-style"]', "중립 조명, 필름 사진 느낌의 자연스러운 실사")
-        page.click('[data-testid="img-generate"]'); page.wait_for_selector('[data-testid="img-prompt"]'); page.wait_for_timeout(300)
-        page.evaluate("document.querySelector('[data-testid=\"image-params-card\"]')?.scrollIntoView({ block: 'start' })"); page.wait_for_timeout(300)
+        page.click('[data-testid="img-generate"]'); page.wait_for_selector('[data-testid="img-prompt"]'); page.wait_for_timeout(3200)  # 토스트 사라질 때까지 대기
+        page.evaluate("() => { const el = document.querySelector('[data-testid=\"image-params-card\"]'); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'instant' }); }"); page.wait_for_timeout(400)
         shot = shots / "noah-prompt-lab-v12-live-desktop-image-params.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         ctx.close()
@@ -182,8 +182,8 @@ def main():
         page.wait_for_timeout(200)
         page.click('[data-testid="studio-save"]'); page.wait_for_timeout(300)
         page.locator('[data-testid="studio-diff-current"]').last.click()
-        page.wait_for_selector('[data-testid="studio-diff-panel"]'); page.wait_for_timeout(300)
-        page.evaluate("document.getElementById('studioDiff')?.scrollIntoView({ block: 'start' })"); page.wait_for_timeout(300)
+        page.wait_for_selector('[data-testid="studio-diff-panel"]'); page.wait_for_timeout(3200)  # 토스트 사라질 때까지 대기
+        page.evaluate("() => { const el = document.getElementById('studioDiff'); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 56, behavior: 'instant' }); }"); page.wait_for_timeout(400)
         shot = shots / "noah-prompt-lab-v12-live-studio-diff-390.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         ov = page.evaluate(OVERFLOW_JS)
