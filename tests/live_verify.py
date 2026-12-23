@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""NOAH AI PROMPT LAB v1.1 — GitHub Pages 라이브 검증 + 대표 스크린샷
+"""NOAH AI PROMPT LAB v1.2 — GitHub Pages 라이브 검증 + 대표 스크린샷
 사용:
   LD_LIBRARY_PATH=... python3 tests/live_verify.py [--url https://dth99280-kgh.github.io/noah-prompt-lab/]
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
 검사 항목:
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
   2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성
-  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (주요 화면)
-  4) 대표 스크린샷 4장 저장 (데스크톱 스튜디오·실험 차트, 모바일 대시보드·스튜디오)
+  3) 390×844 · 320×568 · 1280×800 가로 넘침 0 (주요 화면 + v1.2 diff/파라미터 UI)
+  4) 대표 스크린샷 4장 저장 (데스크톱 스튜디오 diff·이미지 파라미터, 모바일 대시보드·스튜디오 diff)
 """
 import argparse
 import hashlib
@@ -25,7 +25,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 
 FILES = [
     "index.html", "manifest.webmanifest", "sw.js", "css/styles.css",
-    "js/app.js", "js/router.js", "js/appearance.js", "js/constants.js", "js/store.js", "js/ui.js", "js/audit.js", "js/idb.js", "js/data-library66.js",
+    "js/app.js", "js/router.js", "js/appearance.js", "js/constants.js", "js/store.js", "js/ui.js", "js/audit.js", "js/idb.js", "js/diff.js", "js/data-library66.js",
     "js/views/dashboard.js", "js/views/studio.js", "js/views/codes.js", "js/views/library.js", "js/views/image.js",
     "js/views/experiment.js", "js/views/research.js", "js/views/history.js", "js/views/settings.js",
     "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
@@ -117,34 +117,45 @@ def main():
         if errs:
             report["errors"].extend([f"desktop {e}" for e in errs])
 
-        # 데스크톱 대표 스크린샷 1: 사이드바 + 스튜디오(조립·검수·조립 근거·항목별 수정)
+        # 데스크톱 대표 스크린샷 1: 스튜디오 버전 비교(diff) — v1 저장 → [제약] 블록 수정 → v2 저장 → 「현재와 비교」
         page.evaluate("location.hash='#/studio'"); page.wait_for_selector('[data-view="studio"]')
         page.fill("#studioRequest", "인스타그램용 인물 화보 4컷 프롬프트 설계")
         page.fill("#studioAudience", "30대 직장인")
-        page.fill("#studioConstraints", "500자 이내, 과장 표현 금지")
+        page.fill("#studioConstraints", "500자 이내")
         page.fill("#studioFormat", "4컷 목록")
         page.click('[data-testid="studio-assemble"]'); page.wait_for_timeout(500)
-        page.click('[data-testid="studio-audit"]'); page.wait_for_timeout(500)
-        page.click('[data-testid="studio-block-toggle"]'); page.wait_for_timeout(300)
-        page.evaluate("document.getElementById('studioResult')?.scrollIntoView({ block: 'start' })"); page.wait_for_timeout(300)
-        shot = shots / "noah-prompt-lab-v11-live-desktop-studio.png"
+        page.click('[data-testid="studio-save"]'); page.wait_for_timeout(300)
+        page.click('[data-testid="studio-block-toggle"]'); page.wait_for_selector('[data-testid="studio-block-editor"]')
+        page.locator('[data-testid="studio-block-editor"] [data-block-idx]').nth(3).fill(
+            "- 300자 이내\n- 입력에 없는 사실을 지어내지 말고, 불확실한 내용은 [추정]으로 표시합니다.\n- 민감한 개인정보(주민번호·계좌·비밀번호 등)를 결과에 포함하지 않습니다."
+        )
+        page.wait_for_timeout(200)
+        page.click('[data-testid="studio-save"]'); page.wait_for_timeout(300)
+        page.locator('[data-testid="studio-diff-current"]').last.click()
+        page.wait_for_selector('[data-testid="studio-diff-panel"]'); page.wait_for_timeout(300)
+        page.evaluate("document.getElementById('studioDiff')?.scrollIntoView({ block: 'start' })"); page.wait_for_timeout(300)
+        shot = shots / "noah-prompt-lab-v12-live-desktop-studio-diff.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
 
-        # 데스크톱 대표 스크린샷 2: Experiment Lab 비교 차트(레이더·막대)·근거 메모
-        page.evaluate("location.hash='#/experiment'"); page.wait_for_selector('[data-view="experiment"]'); page.wait_for_timeout(300)
-        page.click('[data-testid="exp-new"]'); page.wait_for_selector('[data-testid="exp-editor"]')
-        page.fill("#expTitle", "카페 인물 화보 — A/B/C 비교 1차")
-        page.fill("#expRequest", "창가 자연광 카페 인물 화보 4:5")
-        page.click('[data-testid="exp-generate"]'); page.wait_for_timeout(300)
-        for k, vals in (("A", [20, 15, 10, 10, 6, 6, 3]), ("B", [18, 14, 12, 12, 8, 7, 2]), ("C", [24, 18, 13, 13, 8, 9, 4])):
-            inputs = page.locator(f'[data-variant="{k}"] [data-score]')
-            for i, v in enumerate(vals):
-                inputs.nth(i).fill(str(v))
-        page.wait_for_timeout(400)
-        page.fill('[data-testid="exp-evidence-identity"]', "C는 2회 모두 얼굴 유지, B는 2회차에 눈·턱선이 달라짐")
-        page.wait_for_timeout(200)
-        page.evaluate("document.querySelector('[data-testid=\"exp-chart-card\"]')?.scrollIntoView({ block: 'start' })"); page.wait_for_timeout(300)
-        shot = shots / "noah-prompt-lab-v11-live-desktop-experiment.png"
+        # 데스크톱 대표 스크린샷 2: Image Engine 재현·제어 파라미터 + 레퍼런스 시트 4칸
+        page.evaluate("location.hash='#/image'"); page.wait_for_selector('[data-view="image"]'); page.wait_for_timeout(300)
+        page.click('[data-testid="image-new"]'); page.wait_for_selector("#imgTitle")
+        page.fill("#imgTitle", "카페 인물 화보 — 파라미터 기록")
+        page.select_option("#imgPurpose", "portrait"); page.wait_for_timeout(300)
+        page.fill('[data-testid="img-param-seed"]', "4217")
+        page.fill('[data-testid="img-param-model"]', "Midjourney v7")
+        page.fill('[data-testid="img-param-aspect"]', "4:5")
+        page.fill('[data-testid="img-param-resolution"]', "1024×1536")
+        page.fill('[data-testid="img-param-sref"]', "sref 코드 12345::2")
+        page.fill('[data-testid="img-param-cref"]', "face_ref_01.png")
+        page.fill('[data-testid="img-param-cw"]', "80")
+        page.fill('[data-testid="img-sheet-character"]', "둥근 얼굴형, 짙은 눈썹, 어깨 길이 흑발")
+        page.fill('[data-testid="img-sheet-outfit"]', "오버핏 베이지 니트, 작은 은색 반지")
+        page.fill('[data-testid="img-sheet-background"]', "오후의 조용한 카페 창가, 사람 없음")
+        page.fill('[data-testid="img-sheet-style"]', "중립 조명, 필름 사진 느낌의 자연스러운 실사")
+        page.click('[data-testid="img-generate"]'); page.wait_for_selector('[data-testid="img-prompt"]'); page.wait_for_timeout(300)
+        page.evaluate("document.querySelector('[data-testid=\"image-params-card\"]')?.scrollIntoView({ block: 'start' })"); page.wait_for_timeout(300)
+        shot = shots / "noah-prompt-lab-v12-live-desktop-image-params.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         ctx.close()
 
@@ -153,21 +164,30 @@ def main():
         page.goto(base, wait_until="load", timeout=60000)
         page.wait_for_selector('#main [data-view="dashboard"]', timeout=30000)
         page.wait_for_timeout(700)
-        shot = shots / "noah-prompt-lab-v11-live-dashboard-390.png"
+        shot = shots / "noah-prompt-lab-v12-live-dashboard-390.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         ov = page.evaluate(OVERFLOW_JS)
         if ov["scrollWidth"] > ov["innerWidth"] + 1: report["overflow"].append({"route": "dashboard", "w": 390, **ov})
-        # 스튜디오
+        # 스튜디오 버전 diff (390)
         page.evaluate("location.hash='#/studio'"); page.wait_for_selector('[data-view="studio"]')
         page.fill("#studioRequest", "인스타그램용 인물 화보 4컷 프롬프트 설계")
         page.fill("#studioAudience", "30대 직장인")
+        page.fill("#studioConstraints", "500자 이내")
         page.click('[data-testid="studio-assemble"]'); page.wait_for_timeout(500)
-        page.click('[data-testid="studio-audit"]'); page.wait_for_timeout(500)
-        page.evaluate("document.getElementById('studioResult')?.scrollIntoView({ block: 'start' })"); page.wait_for_timeout(300)
-        shot = shots / "noah-prompt-lab-v11-live-studio-390.png"
+        page.click('[data-testid="studio-save"]'); page.wait_for_timeout(300)
+        page.click('[data-testid="studio-block-toggle"]'); page.wait_for_selector('[data-testid="studio-block-editor"]')
+        page.locator('[data-testid="studio-block-editor"] [data-block-idx]').nth(3).fill(
+            "- 300자 이내\n- 입력에 없는 사실을 지어내지 말고, 불확실한 내용은 [추정]으로 표시합니다.\n- 민감한 개인정보(주민번호·계좌·비밀번호 등)를 결과에 포함하지 않습니다."
+        )
+        page.wait_for_timeout(200)
+        page.click('[data-testid="studio-save"]'); page.wait_for_timeout(300)
+        page.locator('[data-testid="studio-diff-current"]').last.click()
+        page.wait_for_selector('[data-testid="studio-diff-panel"]'); page.wait_for_timeout(300)
+        page.evaluate("document.getElementById('studioDiff')?.scrollIntoView({ block: 'start' })"); page.wait_for_timeout(300)
+        shot = shots / "noah-prompt-lab-v12-live-studio-diff-390.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         ov = page.evaluate(OVERFLOW_JS)
-        if ov["scrollWidth"] > ov["innerWidth"] + 1: report["overflow"].append({"route": "studio", "w": 390, **ov})
+        if ov["scrollWidth"] > ov["innerWidth"] + 1 or ov["bodyScroll"] > ov["innerWidth"] + 1 or ov["offenders"]: report["overflow"].append({"route": "studio-diff", "w": 390, **ov})
         # 라이브러리(넘침 점검만)
         page.evaluate("location.hash='#/library'"); page.wait_for_selector('[data-view="library"]'); page.wait_for_timeout(300)
         ov = page.evaluate(OVERFLOW_JS)
@@ -183,6 +203,16 @@ def main():
             page.wait_for_selector(f'#main [data-view="{r}"]'); page.wait_for_timeout(200)
             ov = page.evaluate(OVERFLOW_JS)
             if ov["scrollWidth"] > ov["innerWidth"] + 1: report["overflow"].append({"route": r, "w": 390, **ov})
+        # Image Engine 파라미터 카드 (390)
+        page.evaluate("location.hash='#/image'"); page.wait_for_selector('[data-view="image"]')
+        page.click('[data-testid="image-new"]'); page.wait_for_selector("#imgTitle")
+        page.fill("#imgTitle", "모바일 파라미터 점검"); page.select_option("#imgPurpose", "portrait"); page.wait_for_timeout(300)
+        page.fill('[data-testid="img-param-seed"]', "4217"); page.fill('[data-testid="img-param-sref"]', "sref 코드 12345::2")
+        page.fill('[data-testid="img-param-cref"]', "face_ref_01.png"); page.fill('[data-testid="img-param-cw"]', "80")
+        page.fill('[data-testid="img-sheet-character"]', "둥근 얼굴형, 어깨 길이 흑발"); page.fill('[data-testid="img-sheet-style"]', "중립 조명, 필름 실사")
+        page.click('[data-testid="img-generate"]'); page.wait_for_selector('[data-testid="img-prompt"]'); page.wait_for_timeout(300)
+        ov = page.evaluate(OVERFLOW_JS)
+        if ov["scrollWidth"] > ov["innerWidth"] + 1 or ov["bodyScroll"] > ov["innerWidth"] + 1 or ov["offenders"]: report["overflow"].append({"route": "image-params", "w": 390, **ov})
         fails = page.evaluate(CONTRAST_JS)
         report["contrast_fails_390"] = fails[:5]
         if errs: report["errors"].extend([f"mobile390 {e}" for e in errs])
@@ -197,6 +227,14 @@ def main():
             page.wait_for_selector(f'#main [data-view="{r}"]'); page.wait_for_timeout(200)
             ov = page.evaluate(OVERFLOW_JS)
             if ov["scrollWidth"] > ov["innerWidth"] + 1: report["overflow"].append({"route": r, "w": 320, **ov})
+        # Image Engine 파라미터 카드 (320)
+        page.evaluate("location.hash='#/image'"); page.wait_for_selector('[data-view="image"]')
+        page.click('[data-testid="image-new"]'); page.wait_for_selector("#imgTitle")
+        page.fill("#imgTitle", "320 파라미터 점검"); page.select_option("#imgPurpose", "portrait"); page.wait_for_timeout(300)
+        page.fill('[data-testid="img-param-sref"]', "sref 코드 12345::2"); page.fill('[data-testid="img-sheet-character"]', "둥근 얼굴형, 어깨 길이 흑발")
+        page.click('[data-testid="img-generate"]'); page.wait_for_selector('[data-testid="img-prompt"]'); page.wait_for_timeout(300)
+        ov = page.evaluate(OVERFLOW_JS)
+        if ov["scrollWidth"] > ov["innerWidth"] + 1 or ov["bodyScroll"] > ov["innerWidth"] + 1 or ov["offenders"]: report["overflow"].append({"route": "image-params", "w": 320, **ov})
         if errs: report["errors"].extend([f"mobile320 {e}" for e in errs])
         ctx.close()
         browser.close()

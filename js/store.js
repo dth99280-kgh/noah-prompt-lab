@@ -1,5 +1,5 @@
-// NOAH AI PROMPT LAB v1.1 — 로컬 상태 저장소 (localStorage + 선택적 IndexedDB 이미지 보관)
-export const APP_VERSION = '1.1.0';
+// NOAH AI PROMPT LAB v1.2 — 로컬 상태 저장소 (localStorage + 선택적 IndexedDB 이미지 보관)
+export const APP_VERSION = '1.2.0';
 export const SCHEMA_VERSION = 1;
 export const STORAGE_KEY = 'noah_prompt_lab_v1';
 

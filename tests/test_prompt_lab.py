@@ -1400,6 +1400,288 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
     s.close()
 
 
+# ════════════════ 13. v1.2 신규 기능 (스튜디오 버전 diff / Image Engine 재현·제어 파라미터·레퍼런스 시트 4칸) ════════════════
+
+@test
+def test_13_v12_studio_diff_and_image_params_sheet(browser):
+    s = Session(browser)
+    page = s.page
+    assert page.evaluate("() => window.NOAH_LAB.version") == "1.2.0"
+
+    # ── 순수 함수: 빈 줄·줄 끝 공백만 다른 경우는 변경 없음, 블록/줄 diff 규칙 ──
+    pure = page.evaluate("""async () => {
+      const m = await import('./js/diff.js');
+      const same = m.diffPromptText('a\\n\\nb  \\n', 'a\\nb');
+      const diff = m.diffPromptText('[역할]\\n전문가\\n\\n[제약]\\n- 500자 이내\\n- 과장 금지', '[역할]\\n전문가\\n\\n[제약]\\n- 300자 이내\\n- 과장 금지\\n- 존댓말');
+      const blockAdd = m.diffPromptText('[역할]\\n전문가', '[역할]\\n전문가\\n\\n[검증 절차]\\n1. 점검');
+      return {
+        sameHasChanges: same.hasChanges, sameBlocks: same.sameBlocks,
+        diffHasChanges: diff.hasChanges, changedBlocks: diff.changedBlocks, addedLines: diff.addedLines, removedLines: diff.removedLines,
+        ops: diff.blocks.find(b => b.title === '제약').ops,
+        blockAdd: { addedBlocks: blockAdd.addedBlocks, addedLines: blockAdd.addedLines, statuses: blockAdd.blocks.map(b => [b.title, b.status]) },
+      };
+    }""")
+    assert pure["sameHasChanges"] is False and pure["sameBlocks"] == 1, pure
+    assert pure["diffHasChanges"] is True and pure["changedBlocks"] == 1, pure
+    assert pure["addedLines"] == 2 and pure["removedLines"] == 1, pure
+    removed = [o for o in pure["ops"] if o["type"] == "removed"]
+    added = [o for o in pure["ops"] if o["type"] == "added"]
+    assert len(removed) == 1 and removed[0]["text"] == "- 500자 이내" and removed[0]["paired"] is True, pure["ops"]
+    assert [o["text"] for o in added] == ["- 300자 이내", "- 존댓말"], pure["ops"]
+    assert pure["blockAdd"]["addedBlocks"] == 1 and pure["blockAdd"]["addedLines"] == 1, pure["blockAdd"]
+    assert pure["blockAdd"]["statuses"] == [["역할", "same"], ["검증 절차", "added"]], pure["blockAdd"]["statuses"]
+
+    # ── Prompt Studio: v1 저장 → 블록 수정 → v2 저장 → 버전 diff ──
+    s.goto("studio")
+    page.fill("#studioRequest", "인스타그램용 인물 화보 4컷 프롬프트 설계")
+    page.fill("#studioAudience", "30대 직장인")
+    page.fill("#studioConstraints", "500자 이내")
+    page.fill("#studioFormat", "4컷 목록")
+    page.click('[data-testid="studio-assemble"]')
+    page.wait_for_selector("#studioResult")
+    page.click('[data-testid="studio-save"]')
+    page.wait_for_timeout(250)
+    v1_id = s.state()["promptVersions"][0]["id"]
+    # v1에는 「현재와 비교」만 있고 「이전 버전과 비교」는 없다
+    assert page.locator('[data-testid="studio-diff-prev"]').count() == 0
+
+    # 블록 편집기에서 [제약]만 고쳐 v2 저장 (500자 → 300자)
+    page.click('[data-testid="studio-block-toggle"]')
+    page.wait_for_selector('[data-testid="studio-block-editor"]')
+    blocks = page.locator('[data-testid="studio-block-editor"] [data-block-idx]')
+    blocks.nth(3).fill("- 300자 이내\n- 입력에 없는 사실을 지어내지 말고, 불확실한 내용은 [추정]으로 표시합니다.\n- 민감한 개인정보(주민번호·계좌·비밀번호 등)를 결과에 포함하지 않습니다.")
+    page.wait_for_timeout(200)
+    page.click('[data-testid="studio-save"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    assert len(st["promptVersions"]) == 2
+    v2 = st["promptVersions"][0]
+    v1 = st["promptVersions"][1]
+    assert v2["versionNo"] == 2 and v1["versionNo"] == 1 and v2["baseTitle"] == v1["baseTitle"]
+    assert "- 300자 이내" in v2["content"] and "- 500자 이내" in v1["content"]
+    assert page.locator('[data-testid="studio-diff-prev"]').count() == 1
+
+    # 「현재와 비교」: v1(기준) → 현재 편집 중(대상=v2와 동일 내용)
+    page.click(f'[data-testid="studio-diff-current"][data-diff-base="{v1_id}"]')
+    page.wait_for_selector('[data-testid="studio-diff-panel"]')
+    panel = page.locator('[data-testid="studio-diff-panel"]')
+    panel_txt = panel.inner_text()
+    for key in ["버전 비교", "기준", "대상", "현재 편집 중", "변경된 블록 1", "+1줄 추가", "−1줄 삭제"]:
+        assert key in panel_txt, f"diff 패널에 {key} 누락: {panel_txt[:500]}"
+    # 기본: 바뀐 블록만 표시 → [제약] 변경 1개, [역할] 숨김
+    assert page.locator('[data-testid="studio-diff-blocks"] [data-diff-block]').count() == 1
+    con = page.locator('[data-diff-block="제약"]')
+    assert con.get_attribute("data-status") == "changed"
+    con_txt = con.inner_text()
+    assert "변경" in con_txt and "- 500자 이내" in con_txt and "- 300자 이내" in con_txt
+    assert con.locator(".diff-line-removed").count() == 1 and con.locator(".diff-line-added").count() == 1
+    assert con.locator(".diff-line-removed.is-paired").count() == 1 and con.locator(".diff-line-added.is-paired").count() == 1
+    assert con.locator(".diff-line-removed").inner_text().endswith("- 500자 이내")
+    assert con.locator(".diff-line-added").inner_text().endswith("- 300자 이내")
+    assert con.locator(".diff-line-equal").count() == 2
+    assert "입력에 없는 사실을 지어내지" in con.locator(".diff-line-equal").first.inner_text()
+    assert page.locator('[data-diff-block="역할"]').count() == 0
+    assert "변경 없는 블록 4개는 숨겼습니다" in panel.inner_text()
+
+    # 바뀐 블록만 보기 끄기 → 같음 블록도 표시
+    page.click('[data-testid="studio-diff-toggle-unchanged"]')
+    page.wait_for_timeout(200)
+    assert page.locator('[data-testid="studio-diff-blocks"] [data-diff-block]').count() == 5
+    assert page.locator('[data-diff-block="역할"]').get_attribute("data-status") == "same"
+    assert "1줄 동일" in page.locator('[data-diff-block="역할"]').inner_text()
+
+    # 「이전 버전과 비교」: v1 → v2
+    page.click(f'[data-testid="studio-diff-prev"][data-diff-prev="{v2["id"]}"]')
+    page.wait_for_timeout(200)
+    panel_txt = page.locator('[data-testid="studio-diff-panel"]').inner_text()
+    assert f"v2 · {v2['title']}" in panel_txt and "기준" in panel_txt
+    assert "변경" in page.locator('[data-diff-block="제약"]').inner_text()
+
+    # select로 대상을 '현재 편집 중'으로 바꿔 다시 비교
+    page.select_option('[data-testid="studio-diff-target"]', "current")
+    page.click('[data-testid="studio-diff-run"]')
+    page.wait_for_timeout(200)
+    panel_txt = page.locator('[data-testid="studio-diff-panel"]').inner_text()
+    assert "현재 편집 중" in panel_txt and "변경된 블록 1" in panel_txt
+
+    # 빈 줄·줄 끝 공백만 붙여 v3 저장 → v2 vs 현재: 변경 없음
+    page.click('[data-testid="studio-diff-close"]')
+    page.wait_for_timeout(150)
+    cur = page.input_value("#studioResult")
+    page.fill("#studioResult", cur + "\n\n   \n")
+    page.wait_for_timeout(150)
+    page.click('[data-testid="studio-save"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    assert len(st["promptVersions"]) == 3
+    v2_id = v2["id"]
+    page.click(f'[data-testid="studio-diff-current"][data-diff-base="{v2_id}"]')
+    page.wait_for_selector('[data-testid="studio-diff-panel"]')
+    panel2 = page.locator('[data-testid="studio-diff-panel"]')
+    assert "변경 없음" in panel2.inner_text()
+    assert panel2.locator('[data-testid="studio-diff-unchanged"]').count() == 1
+    assert panel2.locator('.diff-line-added, .diff-line-removed').count() == 0
+
+    # 현재 편집 중 프롬프트가 없으면 비교하지 않고 안내
+    page.click('[data-testid="studio-diff-close"]')
+    page.wait_for_timeout(150)
+    page.click('[data-act="reset"]')
+    page.wait_for_timeout(200)
+    assert page.locator('[data-testid="studio-diff-panel"]').count() == 0
+    page.click(f'[data-testid="studio-diff-current"][data-diff-base="{v1_id}"]')
+    page.wait_for_timeout(200)
+    assert page.locator('[data-testid="studio-diff-panel"]').count() == 0
+    assert "현재 편집 중인 프롬프트가 없습니다" in page.locator("#toast-root").inner_text()
+
+    # ── Image Engine: 재현·제어 파라미터 · 레퍼런스 시트 4칸 ──
+    s.goto("image")
+    page.click('[data-testid="image-new"]')
+    page.wait_for_selector("#imgTitle")
+    page.fill("#imgTitle", "v1.2 파라미터 검증 설계")
+    page.select_option("#imgPurpose", "portrait")
+    page.wait_for_timeout(250)
+    assert page.locator('[data-testid="image-params-card"]').count() == 1
+    assert page.locator('[data-testid="image-sheet-card"]').count() == 1
+    assert page.locator('[data-param]').count() == 7 and page.locator('[data-sheet]').count() == 4
+    page.fill('[data-testid="img-param-seed"]', "4217")
+    page.fill('[data-testid="img-param-model"]', "Midjourney v7")
+    page.fill('[data-testid="img-param-aspect"]', "4:5")
+    page.fill('[data-testid="img-param-resolution"]', "1024×1536")
+    page.fill('[data-testid="img-param-sref"]', "https://example.com/style.png, 12345::2")
+    page.fill('[data-testid="img-param-cref"]', "https://example.com/face.png")
+    page.fill('[data-testid="img-param-cw"]', "80")
+    page.fill('[data-testid="img-sheet-character"]', "둥근 얼굴형, 어깨 길이 흑발")
+    page.fill('[data-testid="img-sheet-outfit"]', "베이지 니트")
+    page.fill('[data-testid="img-sheet-background"]', "카페 창가")
+    page.fill('[data-testid="img-sheet-style"]', "중립 조명, 필름 실사")
+    page.click('[data-testid="img-generate"]')
+    page.wait_for_selector('[data-testid="img-prompt"]')
+    img_prompt = page.input_value('[data-testid="img-prompt"]')
+    for frag in ["[재현·제어 파라미터]", "- 시드: 4217", "- 모델·버전: Midjourney v7", "- 화면 비율: 4:5", "- 해상도: 1024×1536",
+                 "- 스타일 참조(sref): https://example.com/style.png, 12345::2", "- 캐릭터 참조(cref): https://example.com/face.png",
+                 "- 캐릭터 가중치(cw): 80 (0=얼굴만 · 100=얼굴+의상까지)", "모델별 플래그 문법은 외부 AI 문서에서 확인하세요",
+                 "[레퍼런스 시트 4칸]", "- 인물: 둥근 얼굴형, 어깨 길이 흑발", "- 의상: 베이지 니트", "- 배경: 카페 창가", "- 스타일: 중립 조명, 필름 실사"]:
+        assert frag in img_prompt, f"조합 프롬프트에 {frag} 누락: {img_prompt[:900]}"
+
+    page.click('[data-testid="image-save"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    proj = st["imageProjects"][0]
+    assert proj["params"]["seed"] == "4217" and proj["params"]["cw"] == "80" and proj["params"]["aspect"] == "4:5"
+    assert proj["sheet"]["character"].startswith("둥근 얼굴형") and proj["sheet"]["style"] == "중립 조명, 필름 실사"
+
+    # 버전에 파라미터·시트 스냅숏 저장 → 재현 값 변경 → v1 불러오기에서 복원
+    page.click('[data-testid="img-version"]')
+    page.wait_for_timeout(250)
+    ver0 = s.state()["imageProjects"][0]["versions"][0]
+    assert ver0["params"]["seed"] == "4217" and ver0["sheet"]["outfit"] == "베이지 니트"
+    page.fill('[data-testid="img-param-seed"]', "9999")
+    page.click('[data-testid="img-generate"]')
+    page.wait_for_timeout(200)
+    assert "- 시드: 9999" in page.input_value('[data-testid="img-prompt"]')
+    page.locator("[data-loadver]").first.click()
+    page.wait_for_timeout(250)
+    assert page.input_value('[data-testid="img-param-seed"]') == "4217"
+    assert page.input_value('[data-testid="img-sheet-character"]').startswith("둥근 얼굴형")
+    assert "- 시드: 4217" in page.input_value('[data-testid="img-prompt"]')
+
+    # 새로고침 후 저장된 프로젝트에서 필드 복원
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main .view', timeout=15000)
+    s.goto("image")
+    page.wait_for_selector("#imgTitle")
+    assert page.input_value("#imgTitle") == "v1.2 파라미터 검증 설계"
+    assert page.input_value('[data-testid="img-param-seed"]') == "4217"
+    assert page.input_value('[data-testid="img-param-cref"]') == "https://example.com/face.png"
+    assert page.input_value('[data-testid="img-sheet-style"]') == "중립 조명, 필름 실사"
+
+    # v1.1 형식(파라미터·시트 필드 없음) 프로젝트 호환: 기본값으로 채워지고 블록도 생략
+    page.evaluate("""() => {
+      const st = window.NOAH_LAB.getState();
+      const copy = JSON.parse(JSON.stringify(st));
+      const p = copy.imageProjects[0];
+      delete p.params; delete p.sheet;
+      p.versions = (p.versions || []).map((v) => { delete v.params; delete v.sheet; return v; });
+      localStorage.setItem('noah_prompt_lab_v1', JSON.stringify(copy));
+    }""")
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main .view', timeout=15000)
+    s.goto("image")
+    page.wait_for_selector("#imgTitle")
+    assert page.input_value('[data-testid="img-param-seed"]') == ""
+    assert page.input_value('[data-testid="img-sheet-character"]') == ""
+    page.click('[data-testid="img-generate"]')
+    page.wait_for_selector('[data-testid="img-prompt"]')
+    old_prompt = page.input_value('[data-testid="img-prompt"]')
+    assert "[재현·제어 파라미터]" not in old_prompt and "[레퍼런스 시트 4칸]" not in old_prompt, old_prompt[:500]
+    assert "[핵심 기술 태그]" in old_prompt and "[단계별 설계]" in old_prompt
+    # 파라미터 없는 예전 버전 불러오기도 오류 없이 동작
+    page.locator("[data-loadver]").first.click()
+    page.wait_for_timeout(250)
+    assert page.input_value('[data-testid="img-param-seed"]') == ""
+    assert page.locator('[data-testid="img-prompt"]').count() == 1
+
+    s.close()
+
+    # ── 모바일(390·320) 새 UI: 가로 넘칠 0 · 대비 4.5:1 · 터치 44px ──
+    for (w, h, themes) in [(390, 844, ["light", "dark"]), (320, 568, ["light"])]:
+        m = Session(browser, viewport={"width": w, "height": h})
+        mp = m.page
+        for theme in themes:
+            m.goto("settings")
+            mp.click(f'[data-testid="theme-{theme}"]')
+            mp.wait_for_timeout(120)
+            # 스튜디오: 버전 비교(diff) 패널을 띄운 상태
+            m.goto("studio")
+            mp.fill("#studioRequest", "인스타그램용 인물 화보 4컷 프롬프트 설계")
+            mp.fill("#studioConstraints", "500자 이내")
+            mp.click('[data-testid="studio-assemble"]')
+            mp.wait_for_timeout(200)
+            mp.click('[data-testid="studio-save"]')
+            mp.wait_for_timeout(200)
+            mp.click('[data-testid="studio-block-toggle"]')
+            mp.wait_for_selector('[data-testid="studio-block-editor"]')
+            mp.locator('[data-testid="studio-block-editor"] [data-block-idx]').nth(3).fill(
+                "- 300자 이내\n- 입력에 없는 사실을 지어내지 말고, 불확실한 내용은 [추정]으로 표시합니다.\n- 민감한 개인정보(주민번호·계좌·비밀번호 등)를 결과에 포함하지 않습니다."
+            )
+            mp.wait_for_timeout(150)
+            mp.click('[data-testid="studio-save"]')
+            mp.wait_for_timeout(200)
+            mp.locator('[data-testid="studio-diff-current"]').last.click()
+            mp.wait_for_selector('[data-testid="studio-diff-panel"]')
+            mp.click('[data-testid="studio-diff-toggle-unchanged"]')
+            mp.wait_for_timeout(150)
+            ov = mp.evaluate(OVERFLOW_JS)
+            fails = mp.evaluate(CONTRAST_JS)
+            bad = mp.evaluate(TOUCH_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], f"{w}-{theme} studio diff overflow {ov}"
+            assert not fails, f"{w}-{theme} studio diff contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} studio diff touch {bad[:5]}"
+            # 이미지: 재현·제어 파라미터 · 레퍼런스 시트 4칸 + 조합 프롬프트
+            m.goto("image")
+            mp.click('[data-testid="image-new"]')
+            mp.wait_for_selector("#imgTitle")
+            mp.fill("#imgTitle", "모바일 파라미터 점검")
+            mp.select_option("#imgPurpose", "portrait")
+            mp.wait_for_timeout(200)
+            mp.fill('[data-testid="img-param-seed"]', "4217")
+            mp.fill('[data-testid="img-param-model"]', "Midjourney v7")
+            mp.fill('[data-testid="img-param-sref"]', "https://example.com/style.png, 12345::2")
+            mp.fill('[data-testid="img-param-cref"]', "https://example.com/face.png")
+            mp.fill('[data-testid="img-param-cw"]', "80")
+            mp.fill('[data-testid="img-sheet-character"]', "둥근 얼굴형, 어깨 길이 흑발")
+            mp.fill('[data-testid="img-sheet-style"]', "중립 조명, 필름 실사")
+            mp.click('[data-testid="img-generate"]')
+            mp.wait_for_selector('[data-testid="img-prompt"]')
+            ov = mp.evaluate(OVERFLOW_JS)
+            fails = mp.evaluate(CONTRAST_JS)
+            bad = mp.evaluate(TOUCH_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], f"{w}-{theme} image params overflow {ov}"
+            assert not fails, f"{w}-{theme} image params contrast {fails[:5]}"
+            assert not bad, f"{w}-{theme} image params touch {bad[:5]}"
+        m.close()
+
+
 # ════════════════ 실행기 ════════════════
 
 def main():

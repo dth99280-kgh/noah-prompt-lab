@@ -664,3 +664,40 @@ html[data-theme="dark"] .fav-btn.is-on { color: #fbbf24; }
 
 .evidence-grid { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 720px) { .evidence-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ───────────── v1.2: Prompt Studio 버전 비교(diff) ───────────── */
+.diff-panel .card-head { margin-bottom: 8px; }
+.diff-controls { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); align-items: end; }
+@media (min-width: 720px) { .diff-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } }
+.diff-run-row { align-items: end; }
+.diff-summary-text { font-size: 0.78rem; }
+.diff-blocks { display: flex; flex-direction: column; gap: 10px; }
+.diff-block { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); padding: 11px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.diff-block.diff-changed { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); }
+.diff-block.diff-added { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+.diff-block.diff-removed { border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
+.diff-block-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.diff-block-title { font-weight: 800; font-size: 0.86rem; color: var(--ink); overflow-wrap: anywhere; }
+.diff-block-counts { margin-left: auto; font-size: 0.76rem; font-weight: 750; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.diff-lines { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); min-width: 0; }
+.diff-line { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 6px; padding: 5px 9px; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.55; color: var(--ink); border-left: 3px solid transparent; min-width: 0; }
+.diff-line + .diff-line { border-top: 1px solid var(--border); }
+.diff-line-equal { background: var(--surface); color: var(--ink-2); }
+.diff-line-added { background: var(--ok-soft); border-left-color: var(--ok); }
+.diff-line-removed { background: var(--bad-soft); border-left-color: var(--bad); }
+.diff-mark { font-weight: 850; text-align: center; }
+.diff-line-added .diff-mark { color: var(--ok); }
+.diff-line-removed .diff-mark { color: var(--bad); }
+.diff-line-equal .diff-mark { color: var(--muted); }
+.diff-text { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+
+/* ───────────── v1.2: Image Engine 재현·제어 파라미터 · 레퍼런스 시트 4칸 ───────────── */
+.param-summary { display: flex; flex-wrap: wrap; gap: 6px; }
+.sheet-note { border: 1px solid var(--border); border-radius: 11px; background: var(--surface-2); padding: 10px 11px; }
+
+/* v1.2: 스튜디오 저장 버전 목록 — 비교 버튼이 늘어 좁은 화면에서 줄바꿈 허용 */
+@media (max-width: 640px) {
+  .studio-ver-item { flex-wrap: wrap; }
+  .studio-ver-item .li-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; }
+  .studio-ver-item .li-actions .btn { flex: 0 1 auto; }
+}

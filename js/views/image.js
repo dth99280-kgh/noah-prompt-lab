@@ -1,9 +1,40 @@
-// Image Engine — 10개 핵심 기술 태그 · 17단계 정밀 설계 · 레퍼런스(관찰 사실 vs 추정 정보 분리) · 오류 유형 · 조합 프롬프트 · 버전 관리
+// Image Engine — 10개 핵심 기술 태그 · 17단계 정밀 설계 · 재현·제어 파라미터 · 레퍼런스 시트 4칸 메모 · 레퍼런스(관찰 사실 vs 추정 정보 분리) · 오류 유형 · 조합 프롬프트 · 버전 관리
 import { IMAGE_TAGS, IMAGE_STEPS, IMAGE_PURPOSES, IMAGE_ERROR_TYPES } from '../constants.js';
 import { getState, mutate } from '../store.js';
 import { icon, esc, toast, copyText, uid, nowISO, fmtDateTime, confirmModal, clone } from '../ui.js';
 import { idbPutImage, idbGetImage, idbDeleteImage } from '../idb.js';
 import { rerender } from '../router.js';
+
+/** v1.2: 재현·제어 파라미터 전용 필드(선택 · 기록용). 값이 있는 항목만 조합 프롬프트에 들어갑니다. */
+export const IMAGE_PARAM_FIELDS = [
+  { key: 'seed', label: '시드 (seed)', placeholder: '예: 4217' },
+  { key: 'model', label: '모델 · 버전', placeholder: '예: Midjourney v7, Nano Banana 2' },
+  { key: 'aspect', label: '화면 비율', placeholder: '예: 4:5, 1:1, 9:16' },
+  { key: 'resolution', label: '해상도', placeholder: '예: 1024×1536' },
+  { key: 'sref', label: '스타일 참조 (--sref)', placeholder: '예: https://… 또는 sref 코드 (여러 개는 쉼표로)' },
+  { key: 'cref', label: '캐릭터 참조 (--cref)', placeholder: '예: https://… 또는 참조 이미지 이름' },
+  { key: 'cw', label: '캐릭터 가중치 (--cw)', placeholder: '0–100 · 0=얼굴만, 100=얼굴+의상까지' },
+];
+
+/** v1.2: 4패널 레퍼런스 시트 개념 — 인물·의상·배경·스타일을 나눠 적는 4칸 메모 */
+export const IMAGE_SHEET_FIELDS = [
+  { key: 'character', label: '인물', placeholder: '예: 둥근 얼굴형, 짙은 눈썹, 어깨 길이 흑발 — 모든 컷에서 동일' },
+  { key: 'outfit', label: '의상', placeholder: '예: 오버핏 베이지 니트, 작은 은색 반지, 화려한 액세서리 없음' },
+  { key: 'background', label: '배경', placeholder: '예: 오후의 조용한 카페 창가, 배경은 흐리게, 사람 없음' },
+  { key: 'style', label: '스타일', placeholder: '예: 중립 조명, 필름 사진 느낌의 자연스러운 실사, 단색 배경' },
+];
+
+function emptyParams() {
+  const o = {};
+  for (const f of IMAGE_PARAM_FIELDS) o[f.key] = '';
+  return o;
+}
+
+function emptySheet() {
+  const o = {};
+  for (const f of IMAGE_SHEET_FIELDS) o[f.key] = '';
+  return o;
+}
 
 function emptySteps() {
   const o = {};
@@ -12,7 +43,7 @@ function emptySteps() {
 }
 
 function newDraft() {
-  return { title: '', purposeId: '', requestNote: '', tags: [], steps: emptySteps(), references: [], errorTypes: [], errorNote: '', prompt: '', versions: [] };
+  return { title: '', purposeId: '', requestNote: '', tags: [], steps: emptySteps(), params: emptyParams(), sheet: emptySheet(), references: [], errorTypes: [], errorNote: '', prompt: '', versions: [] };
 }
 
 const ui = { editing: false, projectId: null, draft: newDraft(), pending: null, busy: false };
@@ -24,6 +55,9 @@ function fromProject(p) {
     title: p.title || '', purposeId: p.purposeId || '', requestNote: p.requestNote || '',
     tags: Array.isArray(p.tags) ? [...p.tags] : [],
     steps: { ...emptySteps(), ...clone(p.steps || {}) },
+    // v1.1 이전 저장 프로젝트에는 params/sheet가 없으므로 기본값으로 채워 호환합니다.
+    params: { ...emptyParams(), ...(p.params && typeof p.params === 'object' ? clone(p.params) : {}) },
+    sheet: { ...emptySheet(), ...(p.sheet && typeof p.sheet === 'object' ? clone(p.sheet) : {}) },
     references: clone(p.references || []),
     errorTypes: [...(p.errorTypes || [])], errorNote: p.errorNote || '',
     prompt: p.prompt || '', versions: clone(p.versions || []),
@@ -69,6 +103,34 @@ export function buildImagePrompt(draft) {
   if (preset) L.push(`[목적 프리셋] ${preset.label}`);
   if (draft.requestNote.trim()) L.push(`[요청 메모] ${draft.requestNote.trim()}`);
   L.push('');
+  // v1.2: 재현·제어 파라미터(값이 있는 항목만) — 기존 프로젝트처럼 비어 있으면 블록을 넣지 않습니다.
+  const params = draft.params || {};
+  const pv = (k) => String(params[k] ?? '').trim();
+  const paramLines = [];
+  if (pv('seed')) paramLines.push(`- 시드: ${pv('seed')}`);
+  if (pv('model')) paramLines.push(`- 모델·버전: ${pv('model')}`);
+  if (pv('aspect')) paramLines.push(`- 화면 비율: ${pv('aspect')}`);
+  if (pv('resolution')) paramLines.push(`- 해상도: ${pv('resolution')}`);
+  if (pv('sref')) paramLines.push(`- 스타일 참조(sref): ${pv('sref')}`);
+  if (pv('cref')) paramLines.push(`- 캐릭터 참조(cref): ${pv('cref')}`);
+  if (pv('cw')) {
+    const cwNum = Number(pv('cw'));
+    const cwNote = Number.isFinite(cwNum) && cwNum >= 0 && cwNum <= 100 ? '(0=얼굴만 · 100=얼굴+의상까지)' : '(0–100 범위 확인 필요)';
+    paramLines.push(`- 캐릭터 가중치(cw): ${pv('cw')} ${cwNote}`);
+  }
+  if (paramLines.length) {
+    L.push('[재현·제어 파라미터]');
+    for (const line of paramLines) L.push(line);
+    L.push('- 참고: 모델별 플래그 문법은 외부 AI 문서에서 확인하세요. 앱은 값을 기록만 하며 플래그를 자동으로 붙이지 않습니다.');
+    L.push('');
+  }
+  const sheet = draft.sheet || {};
+  const sheetLines = IMAGE_SHEET_FIELDS.map((f) => [f.label, String(sheet[f.key] ?? '').trim()]).filter(([, v]) => v);
+  if (sheetLines.length) {
+    L.push('[레퍼런스 시트 4칸]');
+    for (const [label, v] of sheetLines) L.push(`- ${label}: ${v}`);
+    L.push('');
+  }
   L.push('[핵심 기술 태그]');
   if (tags.length) {
     for (const t of tags) L.push(`- ${t.en} (${t.ko}): ${t.desc}`);
@@ -229,6 +291,22 @@ export function renderImage(root) {
       </div>
     </section>
 
+    <section class="card" data-testid="image-params-card">
+      <div class="card-head"><div><h2 class="card-title">${icon('settings', 19)} 재현·제어 파라미터 <span class="badge badge-neutral">선택 · 기록용</span></h2><p class="card-sub">시드·모델·비율·해상도·스타일/캐릭터 참조를 프롬프트와 별도로 기록합니다. 입력한 값만 조합 프롬프트의 [재현·제어 파라미터] 블록에 들어갑니다.</p></div></div>
+      <div class="grid cols-2">
+        ${IMAGE_PARAM_FIELDS.map((f) => `<div class="field"><label class="field-label" for="imgParam-${f.key}">${esc(f.label)} <span class="opt">선택</span></label><input class="input" id="imgParam-${f.key}" type="text" ${f.key === 'cw' ? 'inputmode="numeric"' : ''} value="${esc(d.params[f.key] || '')}" placeholder="${esc(f.placeholder)}" data-param="${f.key}" data-testid="img-param-${f.key}"></div>`).join('')}
+      </div>
+      <p class="fineprint mt-2">예: Midjourney 계열은 <span class="nowrap">--ar</span> · <span class="nowrap">--sref</span> · <span class="nowrap">--cref</span> · <span class="nowrap">--cw</span> · <span class="nowrap">--seed</span>, 다른 모델은 화면 비율·해상도만 적어도 됩니다. <strong>로컬 규칙 기반 · AI 미연결</strong> — 앱은 값을 기록만 하고 이미지를 생성하거나 플래그를 자동으로 붙이지 않습니다.</p>
+    </section>
+
+    <section class="card" data-testid="image-sheet-card">
+      <div class="card-head"><div><h2 class="card-title">${icon('layers', 19)} 레퍼런스 시트 4칸 메모 <span class="badge badge-neutral">선택</span></h2><p class="card-sub">4패널 레퍼런스 시트(상단 얼굴 클로즈업·하단 전신 등)처럼 <strong>인물·의상·배경·스타일</strong>을 나눠 적어 두면 장면이 바뀌어도 고정할 항목이 흔들리지 않습니다. 채운 칸만 [레퍼런스 시트 4칸] 블록에 들어갑니다.</p></div></div>
+      <div class="grid cols-2">
+        ${IMAGE_SHEET_FIELDS.map((f) => `<div class="field"><label class="field-label" for="imgSheet-${f.key}">${esc(f.label)} <span class="opt">선택</span></label><input class="input" id="imgSheet-${f.key}" type="text" value="${esc(d.sheet[f.key] || '')}" placeholder="${esc(f.placeholder)}" data-sheet="${f.key}" data-testid="img-sheet-${f.key}"></div>`).join('')}
+      </div>
+      <div class="sheet-note mt-2"><p class="hint">우선순위 참고: <strong>정체성(인물) &gt; 의상 &gt; 배경 &gt; 스타일</strong>. 정체성 참조는 '누구인지', 스타일 참조는 '어떻게 그릴지'를 담당하며, 한 장을 기준(앵커)으로 두고 나머지 컷은 그 기준에서 파생합니다. 이 앱은 이미지를 생성하지 않고 메모만 구조화합니다.</p></div>
+    </section>
+
     <section class="card">
       <div class="card-head"><div><h2 class="card-title">${icon('image', 19)} 레퍼런스 이미지 <span class="badge badge-neutral">${d.references.length}장</span></h2><p class="card-sub">이미지는 이 기기에만 저장됩니다(압축 후 IndexedDB, 실패 시 로컬 폴백). <strong>관찰 사실</strong>과 <strong>추정 정보</strong>를 반드시 분리해 입력하세요.</p></div></div>
       <div class="stack">
@@ -333,6 +411,11 @@ export function renderImage(root) {
   $('#imgTitle')?.addEventListener('input', (e) => { ui.draft.title = e.target.value; });
   $('#imgRequest')?.addEventListener('input', (e) => { ui.draft.requestNote = e.target.value; });
   $('#imgErrNote')?.addEventListener('input', (e) => { ui.draft.errorNote = e.target.value; });
+  // v1.2: 재현·제어 파라미터 · 레퍼런스 시트 4칸 메모 (입력 즉시 초안에 반영)
+  if (!ui.draft.params) ui.draft.params = emptyParams();
+  if (!ui.draft.sheet) ui.draft.sheet = emptySheet();
+  root.querySelectorAll('[data-param]').forEach((el) => el.addEventListener('input', () => { ui.draft.params[el.dataset.param] = el.value; }));
+  root.querySelectorAll('[data-sheet]').forEach((el) => el.addEventListener('input', () => { ui.draft.sheet[el.dataset.sheet] = el.value; }));
 
   function applyPreset(pre, labelNote) {
     ui.draft.purposeId = pre.id;
@@ -430,7 +513,7 @@ export function renderImage(root) {
     if (!ui.draft.prompt.trim()) { toast('먼저 조합 프롬프트를 생성하세요.', 'warn'); return; }
     if (!saveProject(true)) return;
     const n = ui.draft.versions.length + 1;
-    ui.draft.versions.unshift({ id: uid('iv'), versionNo: n, prompt: ui.draft.prompt, steps: clone(ui.draft.steps), tags: [...ui.draft.tags], createdAt: nowISO() });
+    ui.draft.versions.unshift({ id: uid('iv'), versionNo: n, prompt: ui.draft.prompt, steps: clone(ui.draft.steps), tags: [...ui.draft.tags], params: clone(ui.draft.params || emptyParams()), sheet: clone(ui.draft.sheet || emptySheet()), createdAt: nowISO() });
     const now = nowISO();
     mutate('image', '이미지 설계 버전 저장', ui.draft.title.trim(), `v${n} · 태그 ${ui.draft.tags.length} · 단계 ${enabledCount}/17`, (st) => {
       const p = st.imageProjects.find((x) => x.id === ui.projectId);
@@ -447,6 +530,8 @@ export function renderImage(root) {
     ui.draft.prompt = v.prompt;
     if (v.steps) ui.draft.steps = { ...emptySteps(), ...clone(v.steps) };
     if (Array.isArray(v.tags)) ui.draft.tags = [...v.tags];
+    if (v.params && typeof v.params === 'object') ui.draft.params = { ...emptyParams(), ...clone(v.params) };
+    if (v.sheet && typeof v.sheet === 'object') ui.draft.sheet = { ...emptySheet(), ...clone(v.sheet) };
     rerender();
     toast(`v${v.versionNo}의 프롬프트와 단계 설정을 불러왔습니다. (저장 전까지 원본 유지)`, 'info');
   }));

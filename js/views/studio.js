@@ -1,16 +1,20 @@
-// Prompt Studio — 자연어 요청 → 목적·유형 분석 → 코드 추천 → 기본형/전문가형 조립 → 규칙 검수 → 저장·버전
+// Prompt Studio — 자연어 요청 → 목적·유형 분석 → 코드 추천 → 기본형/전문가형 조립 → 규칙 검수 → 저장·버전 → 버전 비교(diff)
 import { STUDIO_TYPES, VERIFICATION_LEVELS } from '../constants.js';
 import { getState, mutate, update } from '../store.js';
 import { icon, esc, toast, copyText, uid, nowISO, fmtDateTime } from '../ui.js';
 import { auditPrompt, renderAuditHTML } from '../audit.js';
 import { confirmModal } from '../ui.js';
 import { rerender } from '../router.js';
+import { splitPromptBlocks, joinPromptBlocks, diffPromptText } from '../diff.js';
+
+export { splitPromptBlocks, joinPromptBlocks };
 
 const ui = {
   request: '', audience: '', context: '', constraints: '', format: '',
   mode: 'basic', result: '', edited: false,
   analysis: null, recs: [], audit: null, recUsed: false,
   blocks: [], showBlocks: false, showCode: false,
+  diff: null, // { baseId, targetId, hideUnchanged } — 저장 버전끼리 또는 현재 편집 중인 프롬프트와 비교
 };
 
 const EXAMPLES = [
@@ -53,28 +57,7 @@ export function recommendCodes(request) {
   }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
 }
 
-/* 프롬프트를 [블록] 단위로 나누고 다시 합칩니다. 블록을 고치면 나머지 블록은 그대로 유지됩니다. */
-export function splitPromptBlocks(text) {
-  const lines = String(text || '').split('\n');
-  const raw = [];
-  let cur = null;
-  for (const line of lines) {
-    const m = line.match(/^\[([^\[\]\n]{1,40})\]\s*$/);
-    if (m) { cur = { header: true, title: m[1].trim(), lines: [] }; raw.push(cur); }
-    else if (cur) cur.lines.push(line);
-    else { cur = { header: false, title: '머리말', lines: [line] }; raw.push(cur); }
-  }
-  return raw.map((b) => ({
-    header: b.header,
-    title: b.title,
-    body: b.lines.join('\n').replace(/^\n+/, '').replace(/\n+$/, ''),
-  }));
-}
-
-export function joinPromptBlocks(blocks) {
-  return (blocks || []).map((b) => (b.header ? `[${b.title}]\n${b.body}` : b.body)).join('\n\n');
-}
-
+/* 블록 나누기·합치기(splitPromptBlocks/joinPromptBlocks)는 버전 비교와 함께 쓰도록 js/diff.js로 옮겼습니다. */
 function renderBlockEditors(blocks) {
   if (!blocks.length) return '<p class="hint">나눌 수 있는 블록이 없습니다. 위 편집창에서 직접 수정하세요.</p>';
   return blocks.map((b, i) => {
@@ -219,20 +202,117 @@ export function renderStudio(root) {
       <div class="mt-3" id="studioReason" data-testid="studio-reason">${renderReasonHTML(s)}</div>
     </section>` : ''}
 
+    <div id="studioDiff">${renderDiffPanel(s)}</div>
+
     <section class="card">
-      <div class="card-head"><div><h2 class="card-title">${icon('history', 19)} 저장된 스튜디오 버전</h2><p class="card-sub">저장할 때마다 새 버전이 됩니다. 불러오면 편집창으로 복원됩니다.</p></div><span class="badge badge-neutral">${versions.length}건</span></div>
+      <div class="card-head"><div><h2 class="card-title">${icon('history', 19)} 저장된 스튜디오 버전</h2><p class="card-sub">저장할 때마다 새 버전이 됩니다. 불러오면 편집창으로 복원되고, 「현재와 비교」로 달라진 블록·줄을 확인할 수 있습니다.</p></div><span class="badge badge-neutral">${versions.length}건</span></div>
       ${versions.length ? `<div class="list">${versions.map((v) => `
-        <div class="list-item">
+        <div class="list-item studio-ver-item">
           <div class="list-item-main">
             <div class="list-item-title">${esc(v.title)} <span class="badge badge-neutral">v${v.versionNo}</span> <span class="badge ${v.mode === 'expert' ? 'badge-violet' : 'badge-accent'}">${v.mode === 'expert' ? '전문가형' : '기본형'}</span></div>
             <div class="list-item-sub">${esc(fmtDateTime(v.createdAt))} · ${esc(String(v.content || '').slice(0, 90)).replace(/\n/g, ' ')}…</div>
           </div>
-          <div class="li-actions"><button type="button" class="btn btn-sm btn-ghost" data-load="${v.id}">불러오기</button><button type="button" class="icon-btn" data-del="${v.id}" aria-label="버전 삭제">${icon('trash', 18)}</button></div>
+          <div class="li-actions">
+            <button type="button" class="btn btn-sm btn-ghost" data-diff-base="${v.id}" data-testid="studio-diff-current">현재와 비교</button>
+            ${previousStudioVersion(s, v) ? `<button type="button" class="btn btn-sm btn-ghost" data-diff-prev="${v.id}" data-testid="studio-diff-prev">이전 버전과 비교</button>` : ''}
+            <button type="button" class="btn btn-sm btn-ghost" data-load="${v.id}">불러오기</button><button type="button" class="icon-btn" data-del="${v.id}" aria-label="버전 삭제">${icon('trash', 18)}</button></div>
         </div>`).join('')}</div>` : '<div class="empty"><span class="empty-icon">' + icon('save', 22) + '</span><div class="empty-title">아직 저장된 버전이 없습니다</div><div class="empty-desc">프롬프트를 조립한 뒤 「프롬프트 저장」을 누르면 버전 기록이 여기에 쌓입니다.</div></div>'}
     </section>
   </div>`;
 
   const $ = (sel) => root.querySelector(sel);
+
+  function previousStudioVersion(state, v) {
+    const same = state.promptVersions.filter((x) => x.kind === 'studio' && x.baseTitle === v.baseTitle && x.id !== v.id);
+    const prev = same.find((x) => x.versionNo === v.versionNo - 1) || same.find((x) => new Date(x.createdAt) < new Date(v.createdAt));
+    return prev || null;
+  }
+
+  function resolveDiffSide(state, id) {
+    if (id === 'current') return { id: 'current', label: '현재 편집 중', text: ui.result || '' };
+    const v = state.promptVersions.find((x) => x.id === id && x.kind === 'studio');
+    if (!v) return null;
+    return { id: v.id, label: `v${v.versionNo} · ${v.title}`, text: v.content || '' };
+  }
+
+  function renderDiffRows(ops) {
+    return ops.map((op) => {
+      const mark = op.type === 'added' ? '+' : op.type === 'removed' ? '−' : ' ';
+      const sr = op.type === 'added' ? (op.paired ? '변경(추가된 줄): ' : '추가된 줄: ') : op.type === 'removed' ? (op.paired ? '변경(삭제된 줄): ' : '삭제된 줄: ') : '그대로인 줄: ';
+      return `<div class="diff-line diff-line-${op.type}${op.paired ? ' is-paired' : ''}" role="listitem" data-line-type="${op.type}"><span class="diff-mark" aria-hidden="true">${mark}</span><span class="sr-only">${esc(sr)}</span><span class="diff-text">${esc(op.text)}</span></div>`;
+    }).join('');
+  }
+
+  function renderDiffPanel(state) {
+    if (!ui.diff) return '';
+    const all = state.promptVersions.filter((v) => v.kind === 'studio');
+    if (!all.length) return '';
+    const base = resolveDiffSide(state, ui.diff.baseId);
+    const target = resolveDiffSide(state, ui.diff.targetId);
+    const opts = (selected) => `${all.map((v) => `<option value="${esc(v.id)}" ${selected === v.id ? 'selected' : ''}>${esc(`v${v.versionNo} · ${v.title}`)}</option>`).join('')}<option value="current" ${selected === 'current' ? 'selected' : ''}>현재 편집 중</option>`;
+    const head = `<section class="card card-elev diff-panel" data-testid="studio-diff-panel" aria-label="버전 비교">
+      <div class="card-head">
+        <div><h2 class="card-title">${icon('layers', 19)} 버전 비교 <span class="badge badge-neutral">로컬 diff</span></h2><p class="card-sub">기준에서 대상으로 달라진 블록과 줄을 보여 줍니다. AI가 아니라 로컬 규칙으로 비교합니다.</p></div>
+        <button type="button" class="btn btn-sm btn-ghost" data-act="diff-close" data-testid="studio-diff-close">닫기</button>
+      </div>
+      <div class="diff-controls">
+        <div class="field"><label class="field-label" for="studioDiffBase">기준 (이전)</label><select class="select" id="studioDiffBase" data-testid="studio-diff-base">${opts(ui.diff.baseId)}</select></div>
+        <div class="field"><label class="field-label" for="studioDiffTarget">대상 (이후)</label><select class="select" id="studioDiffTarget" data-testid="studio-diff-target">${opts(ui.diff.targetId)}</select></div>
+        <div class="btn-row diff-run-row"><button type="button" class="btn btn-sm" data-act="diff-run" data-testid="studio-diff-run">${icon('refresh', 16)} 비교하기</button></div>
+      </div>`;
+    if (!base || !target) {
+      return `${head}<div class="notice notice-warn">비교할 버전을 찾지 못했습니다. 버전이 삭제되었으면 다시 선택하세요.</div></section>`;
+    }
+    if (target.id === 'current' && !target.text.trim()) {
+      return `${head}<p class="fineprint">기준: ${esc(base.label)} → 대상: ${esc(target.label)}</p>
+        <div class="notice notice-warn">현재 편집 중인 프롬프트가 없습니다. 먼저 프롬프트를 조립하거나 저장된 버전을 불러온 뒤 다시 비교하세요.</div></section>`;
+    }
+    const diff = diffPromptText(base.text, target.text);
+    const summaryText = diff.hasChanges
+      ? `변경된 블록 ${diff.changedBlocks}개${diff.addedBlocks ? ` · 추가 블록 ${diff.addedBlocks}개` : ''}${diff.removedBlocks ? ` · 삭제 블록 ${diff.removedBlocks}개` : ''} · 추가 ${diff.addedLines}줄 · 삭제 ${diff.removedLines}줄`
+      : '변경 없음';
+    const hiddenSame = ui.diff.hideUnchanged ? diff.sameBlocks : 0;
+    const visibleBlocks = diff.blocks.filter((b) => !ui.diff.hideUnchanged || b.status !== 'same');
+    const statusInfo = { same: ['그대로', 'badge-neutral'], changed: ['변경', 'badge-warn'], added: ['추가', 'badge-ok'], removed: ['삭제', 'badge-bad'] };
+    const blocksHTML = visibleBlocks.length ? visibleBlocks.map((b) => {
+      const [stLabel, stCls] = statusInfo[b.status] || statusInfo.same;
+      const title = b.header ? `[${b.title}]` : b.title;
+      if (b.status === 'same') {
+        return `<div class="diff-block diff-same" data-diff-block="${esc(b.title)}" data-status="same">
+          <div class="diff-block-head"><span class="diff-block-title">${esc(title)}</span><span class="badge ${stCls}">${stLabel}</span><span class="diff-block-counts">${b.afterLineCount}줄 동일</span></div>
+        </div>`;
+      }
+      return `<div class="diff-block diff-${b.status}" data-diff-block="${esc(b.title)}" data-status="${b.status}">
+        <div class="diff-block-head"><span class="diff-block-title">${esc(title)}</span><span class="badge ${stCls}">${stLabel}</span><span class="diff-block-counts">+${b.addedLines} · −${b.removedLines}</span></div>
+        <div class="diff-lines" role="list" aria-label="${esc(title)} 달라진 줄">${renderDiffRows(b.ops)}</div>
+      </div>`;
+    }).join('') : `<div class="notice notice-ok" data-testid="studio-diff-unchanged">두 프롬프트 사이에 의미 있는 차이가 없습니다. (빈 줄·줄 끝 공백 차이는 무시합니다.)</div>`;
+    return `${head}
+      <p class="fineprint">기준 <strong>${esc(base.label)}</strong> → 대상 <strong>${esc(target.label)}</strong> · 빈 줄과 줄 끝 공백만 다른 경우는 변경으로 세지 않습니다.</p>
+      <div class="row row-wrap between mt-2">
+        <div class="row row-wrap" data-testid="studio-diff-summary">
+          ${diff.hasChanges ? `<span class="badge badge-warn">변경된 블록 ${diff.changedBlocks}</span>${diff.addedBlocks ? `<span class="badge badge-ok">추가 블록 ${diff.addedBlocks}</span>` : ''}${diff.removedBlocks ? `<span class="badge badge-bad">삭제 블록 ${diff.removedBlocks}</span>` : ''}<span class="badge badge-ok">+${diff.addedLines}줄 추가</span><span class="badge badge-bad">−${diff.removedLines}줄 삭제</span>` : '<span class="badge badge-ok">변경 없음</span>'}
+          <span class="muted diff-summary-text">${esc(summaryText)}</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost ${ui.diff.hideUnchanged ? 'is-on' : ''}" data-act="diff-toggle-unchanged" data-testid="studio-diff-toggle-unchanged" aria-pressed="${ui.diff.hideUnchanged}">바뀐 블록만 보기</button>
+      </div>
+      ${hiddenSame ? `<p class="hint mt-2">변경 없는 블록 ${hiddenSame}개는 숨겼습니다. 「바뀐 블록만 보기」를 끄면 모두 표시합니다.</p>` : ''}
+      <div class="diff-blocks mt-3" data-testid="studio-diff-blocks">${blocksHTML}</div>
+    </section>`;
+  }
+
+  function openDiff(baseId, targetId) {
+    if (!baseId || !targetId) return;
+    const st = getState();
+    if (!st.promptVersions.some((v) => v.kind === 'studio' && v.id === baseId)) return;
+    if (targetId === 'current' && !ui.result.trim()) {
+      toast('현재 편집 중인 프롬프트가 없습니다. 먼저 조립하거나 불러오세요.', 'warn');
+      return;
+    }
+    ui.diff = { baseId, targetId, hideUnchanged: true };
+    rerender();
+    requestAnimationFrame(() => document.getElementById('studioDiff')?.scrollIntoView({ block: 'start' }));
+  }
 
   function renderReasonHTML(state) {
     if (!ui.analysis || !ui.result) return '';
@@ -284,6 +364,7 @@ export function renderStudio(root) {
     ui.result = buildStudioPrompt(ui, ui.analysis, ui.recs);
     ui.blocks = splitPromptBlocks(ui.result);
     ui.showBlocks = false; ui.showCode = false;
+    ui.diff = null;
     ui.edited = false; ui.audit = null;
     // 코드 사용 이력 기록 (추천된 코드만)
     if (ui.recs.length) {
@@ -341,7 +422,29 @@ export function renderStudio(root) {
     else rerender();
   }));
   $('[data-act="reset"]')?.addEventListener('click', () => {
-    Object.assign(ui, { request: '', audience: '', context: '', constraints: '', format: '', result: '', edited: false, analysis: null, recs: [], audit: null, blocks: [], showBlocks: false, showCode: false });
+    Object.assign(ui, { request: '', audience: '', context: '', constraints: '', format: '', result: '', edited: false, analysis: null, recs: [], audit: null, blocks: [], showBlocks: false, showCode: false, diff: null });
+    rerender();
+  });
+
+  // 버전 비교(diff) 이벤트
+  root.querySelectorAll('[data-diff-base]').forEach((b) => b.addEventListener('click', () => openDiff(b.dataset.diffBase, 'current')));
+  root.querySelectorAll('[data-diff-prev]').forEach((b) => b.addEventListener('click', () => {
+    const v = getState().promptVersions.find((x) => x.id === b.dataset.diffPrev);
+    if (!v) return;
+    const prev = previousStudioVersion(getState(), v);
+    if (prev) openDiff(prev.id, v.id);
+  }));
+  $('[data-act="diff-close"]')?.addEventListener('click', () => { ui.diff = null; rerender(); });
+  $('[data-act="diff-run"]')?.addEventListener('click', () => {
+    if (!ui.diff) return;
+    const baseId = $('#studioDiffBase')?.value || ui.diff.baseId;
+    const targetId = $('#studioDiffTarget')?.value || ui.diff.targetId;
+    if (baseId === targetId) { toast('기준과 대상이 같아 비교할 차이가 없습니다.', 'info'); }
+    openDiff(baseId, targetId);
+  });
+  $('[data-act="diff-toggle-unchanged"]')?.addEventListener('click', () => {
+    if (!ui.diff) return;
+    ui.diff = { ...ui.diff, hideUnchanged: !ui.diff.hideUnchanged };
     rerender();
   });
   $('[data-act="assemble"]')?.addEventListener('click', () => assemble());
@@ -413,7 +516,7 @@ export function renderStudio(root) {
     const v = getState().promptVersions.find((x) => x.id === b.dataset.load);
     if (!v) return;
     ui.result = v.content || ''; ui.mode = v.mode || 'basic'; ui.edited = true; ui.audit = null;
-    ui.blocks = splitPromptBlocks(ui.result); ui.showBlocks = false; ui.showCode = false;
+    ui.blocks = splitPromptBlocks(ui.result); ui.showBlocks = false; ui.showCode = false; ui.diff = null;
     if (v.request) { ui.request = v.request; }
     ui.analysis = v.analysis || analyzeRequest(ui.request || '');
     ui.recs = recommendCodes(ui.request || '');
