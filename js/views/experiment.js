@@ -3,7 +3,7 @@
 import { EXP_CRITERIA, EXP_TOTAL_MAX, EXP_VARIANTS, IMAGE_ERROR_TYPES } from '../constants.js';
 import { getState, mutate, restoreDeletedItem, APP_VERSION } from '../store.js';
 import { icon, esc, toast, toastUndoDelete, uid, nowISO, fmtDateTime, confirmModal, clampNum, downloadFile } from '../ui.js';
-import { rerender } from '../router.js';
+import { rerender, navigate, currentRoute } from '../router.js';
 import { buildCSV, datedFilename } from '../csv.js';
 
 function emptyScores() { const o = {}; for (const c of EXP_CRITERIA) o[c.id] = ''; return o; }
@@ -418,6 +418,15 @@ function openExperiment(id) {
   const e = getState().experiments.find((x) => x.id === id);
   if (!e) return;
   ui.expId = id; ui.draft = fromExperiment(e); ui.editing = true; ui.runLabel = '';
+}
+
+/* v2.2 A안: 홈 최근 작업에서 저장된 실험을 바로 연다. */
+export function openExperimentById(id) {
+  const e = getState().experiments.find((x) => x.id === id);
+  if (!e) return false;
+  openExperiment(id);
+  if (currentRoute() === 'experiment') rerender(); else navigate('experiment');
+  return true;
 }
 
 function startNew() {

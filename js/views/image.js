@@ -3,7 +3,7 @@ import { IMAGE_TAGS, IMAGE_STEPS, IMAGE_PURPOSES, IMAGE_ERROR_TYPES } from '../c
 import { getState, mutate, restoreDeletedItem, APP_VERSION } from '../store.js';
 import { icon, esc, toast, toastUndoDelete, copyText, uid, nowISO, fmtDateTime, confirmModal, clone, downloadFile } from '../ui.js';
 import { idbPutImage, idbGetImage, idbDeleteImage } from '../idb.js';
-import { rerender } from '../router.js';
+import { rerender, navigate, currentRoute } from '../router.js';
 import { buildCSV, datedFilename } from '../csv.js';
 
 /** v1.2: 재현·제어 파라미터 전용 필드(선택 · 기록용). 값이 있는 항목만 조합 프롬프트에 들어갑니다. */
@@ -79,6 +79,15 @@ function openProject(id) {
   const p = getState().imageProjects.find((x) => x.id === id);
   if (!p) return;
   ui.projectId = id; ui.draft = fromProject(p); ui.pending = null; ui.editing = true;
+}
+
+/* v2.2 A안: 홈 최근 작업에서 저장된 이미지 설계를 바로 연다. */
+export function openImageProject(id) {
+  const p = getState().imageProjects.find((x) => x.id === id);
+  if (!p) return false;
+  openProject(id);
+  if (currentRoute() === 'image') rerender(); else navigate('image');
+  return true;
 }
 
 export function analyzeImagePurpose(text) {

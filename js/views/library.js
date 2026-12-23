@@ -4,12 +4,38 @@ import { LIB_CATEGORIES, LIB_LEVELS, DEFAULT_QUESTIONS } from '../constants.js';
 import { getState, mutate, update, restoreDeletedItem } from '../store.js';
 import { icon, esc, toast, toastUndoDelete, copyText, shareText, downloadText, safeFileName, uid, nowISO, fmtDateTime, openModal, confirmModal, debounce } from '../ui.js';
 import { auditPrompt, renderAuditHTML } from '../audit.js';
-import { rerender } from '../router.js';
+import { rerender, navigate, currentRoute } from '../router.js';
 
 const ui = {
   q: '', cat: '전체', level: '전체', favOnly: false, recentOnly: false,
   selId: null, answers: [], extra: '', mode: 'basic', edited: '', audit: null,
 };
+let pendingFocusSearch = false;
+
+/* v2.2 A안: 홈 빠른 실행 칩 「6.6 라이브러리 검색」 → 라이브러리로 이동해 검색창에 바로 포커스 */
+export function focusLibrarySearch() {
+  pendingFocusSearch = true;
+  if (currentRoute() === 'library') {
+    requestAnimationFrame(() => {
+      const el = document.getElementById('libSearch');
+      if (el) { try { el.focus(); el.select(); } catch (e) { /* ignore */ } }
+      pendingFocusSearch = false;
+    });
+  } else {
+    navigate('library');
+  }
+}
+
+/* v2.2 A안: 홈 최근 작업에서 라이브러리 항목을 바로 연다(필터 초기화 + 최근 본 기록 + 상세 열기) */
+export function openLibraryItem(id) {
+  const key = String(id);
+  ui.q = ''; ui.cat = '전체'; ui.level = '전체'; ui.favOnly = false; ui.recentOnly = false;
+  pendingFocusSearch = false;
+  recordRecent(key);
+  loadDetail(/^\d+$/.test(key) ? Number(key) : key);
+  if (currentRoute() === 'library') rerender(); else navigate('library');
+  return true;
+}
 
 /** 검색어와 일치하는 부분을 <mark>로 강조 (나머지는 escape) */
 export function highlightMatch(text, query) {
@@ -415,6 +441,15 @@ export function renderLibrary(root) {
         rerender();
         toast(`「${cp.topic}」을(를) 원래 자리에 되돌렸습니다.`, 'info');
       });
+    });
+  }
+
+  // v2.2: 홈에서 「6.6 라이브러리 검색」으로 들어오면 검색창에 포커스한다.
+  if (pendingFocusSearch) {
+    pendingFocusSearch = false;
+    requestAnimationFrame(() => {
+      const el = document.getElementById('libSearch');
+      if (el) { try { el.focus(); el.select(); } catch (e) { /* ignore */ } }
     });
   }
 }

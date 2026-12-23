@@ -83,6 +83,8 @@ const PATHS = {
   book: '<path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2z"/><path d="M4 17h16"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   chevron: '<path d="M9 6l6 6-6 6"/>',
+  arrowup: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  send: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   back: '<path d="M15 6l-6 6 6 6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   ai: '<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.2M15 12h.2M9 16h6"/>',

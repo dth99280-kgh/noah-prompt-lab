@@ -4,7 +4,7 @@ import { getState, mutate, update, restoreDeletedItem } from '../store.js';
 import { icon, esc, toast, toastUndoDelete, copyText, uid, nowISO, fmtDateTime, initAutoGrow } from '../ui.js';
 import { auditPrompt, renderAuditHTML } from '../audit.js';
 import { confirmModal } from '../ui.js';
-import { rerender } from '../router.js';
+import { rerender, navigate, currentRoute } from '../router.js';
 import { splitPromptBlocks, joinPromptBlocks, diffPromptText } from '../diff.js';
 
 export { splitPromptBlocks, joinPromptBlocks };
@@ -15,7 +15,39 @@ const ui = {
   analysis: null, recs: [], audit: null, recUsed: false,
   blocks: [], showBlocks: false, showCode: false,
   diff: null, // { baseId, targetId, hideUnchanged } — 저장 버전끼리 또는 현재 편집 중인 프롬프트와 비교
+  pendingAssemble: false, // v2.2: 홈 히어로 입력창에서 넘어온 요청을 렌더 직후 자동 분석·조립
 };
+
+/* v2.2 A안(대화·명령 입력 중심): 홈의 입력창·빠른 실행 칩에서 Prompt Studio로 요청을 넘겨 즉시 분석·조립한다. */
+export function stageStudioRequest(text) {
+  const req = String(text || '').trim();
+  if (req.length < 2) return false;
+  ui.request = req;
+  ui.audience = ''; ui.context = ''; ui.constraints = ''; ui.format = '';
+  ui.result = ''; ui.edited = false; ui.analysis = null; ui.recs = []; ui.audit = null;
+  ui.blocks = []; ui.showBlocks = false; ui.showCode = false; ui.diff = null;
+  ui.pendingAssemble = true;
+  if (currentRoute() === 'studio') rerender(); else navigate('studio');
+  return true;
+}
+
+function applyVersionToUi(v) {
+  ui.result = v.content || ''; ui.mode = v.mode || 'basic'; ui.edited = true; ui.audit = null;
+  ui.blocks = splitPromptBlocks(ui.result); ui.showBlocks = false; ui.showCode = false; ui.diff = null;
+  if (v.request) { ui.request = v.request; }
+  ui.analysis = v.analysis || analyzeRequest(ui.request || '');
+  ui.recs = recommendCodes(ui.request || '');
+  ui.pendingAssemble = false;
+}
+
+/* v2.2: 홈 최근 작업에서 저장된 스튜디오 버전을 바로 연다. */
+export function openStudioVersion(id) {
+  const v = getState().promptVersions.find((x) => x.id === id);
+  if (!v) return false;
+  applyVersionToUi(v);
+  if (currentRoute() === 'studio') rerender(); else navigate('studio');
+  return true;
+}
 
 const EXAMPLES = [
   '인스타그램용 인물 화보 4컷 프롬프트 설계',
@@ -525,11 +557,7 @@ export function renderStudio(root) {
   root.querySelectorAll('[data-load]').forEach((b) => b.addEventListener('click', () => {
     const v = getState().promptVersions.find((x) => x.id === b.dataset.load);
     if (!v) return;
-    ui.result = v.content || ''; ui.mode = v.mode || 'basic'; ui.edited = true; ui.audit = null;
-    ui.blocks = splitPromptBlocks(ui.result); ui.showBlocks = false; ui.showCode = false; ui.diff = null;
-    if (v.request) { ui.request = v.request; }
-    ui.analysis = v.analysis || analyzeRequest(ui.request || '');
-    ui.recs = recommendCodes(ui.request || '');
+    applyVersionToUi(v);
     rerender();
     toast(`v${v.versionNo} 「${v.title}」을 불러왔습니다.`, 'info');
   }));
@@ -549,4 +577,13 @@ export function renderStudio(root) {
       toast(`「${v.title}」 v${v.versionNo}을(를) 원래 자리에 되돌렸습니다.`, 'info');
     });
   }));
+
+  // v2.2: 홈에서 넘어온 요청이 있으면 화면이 붙은 직후 바로 분석·조립한다.
+  if (ui.pendingAssemble) {
+    ui.pendingAssemble = false;
+    requestAnimationFrame(() => {
+      if (currentRoute() !== 'studio') return;
+      assemble('요청을 분석해 구조화된 프롬프트로 조립했습니다.');
+    });
+  }
 }

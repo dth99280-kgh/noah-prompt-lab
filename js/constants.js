@@ -1,7 +1,7 @@
 // NOAH AI PROMPT LAB — 정적 상수 정의
 
 export const ROUTES = [
-  { id: 'dashboard', label: '대시보드', short: '홈', title: '대시보드', sub: '자산 현황과 빠른 이동', icon: 'dashboard', group: '작업' },
+  { id: 'dashboard', label: '대시보드', short: '홈', title: '대시보드', sub: '무엇을 설계할까요? — 명령 입력 중심 홈', icon: 'dashboard', group: '작업' },
   { id: 'studio', label: '프롬프트 스튜디오', short: '스튜디오', title: '프롬프트 스튜디오', sub: '자연어 요청을 구조화된 프롬프트로 조립하고 규칙으로 검수합니다', icon: 'studio', group: '작업' },
   { id: 'codes', label: '시크릿 코드 랩', short: '코드 랩', title: 'Secret Code Lab', sub: '비밀코드 수집 · 검증 등급 · 충돌 관리 (원본 607건 미확보)', icon: 'codes', group: '작업' },
   { id: 'library', label: '프롬프트 라이브러리', short: '라이브러리', title: '프롬프트 라이브러리', sub: 'NOAH Prompt Library 6.6 원본 150개 무손실 보존', icon: 'library', group: '작업' },
