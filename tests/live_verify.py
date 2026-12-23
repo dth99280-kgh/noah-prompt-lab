@@ -8,7 +8,7 @@
   2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 2.4.0
   3) 390×844 · 360×800 · 320×568 · 1280×800 가로 넘침 0 (v2.0 Settings 5개 구역·요약·바로가기·위험 구역·좁은 화면 카드 머리 · Esc 최근 토스트 닫기 · 대화상자 포커스 트랩·inert·최상위 모달만 · 대시보드 빠른 이동 모바일 숨김 · 360px 대시보드 줄바꿈(구분점·‘임의 생성 없음’)과 단어 중간 줄바꿈 0)
   4) Service Worker 버전 일관성(v2.0 수정): 캐시 이름 `noah-prompt-lab-v2.4.0-r1` · 캐시 키 31개(쿼리 ?v= 없음) · index.html의 버전 쿼리 자산(`css/styles.css?v=2.4.0`·`js/app.js?v=2.4.0`)이 로컬과 SHA-256 일치
-  5) 대표 스크린샷 9장 저장 (v2.3: noah-prompt-lab-v23-live-desktop-home.png · mobile390-home.png · mobile390-home-dark.png · mobile390-more.png · mobile360-home.png + desktop-settings.png · desktop-settings-danger.png · desktop-research-export.png · mobile390-settings.png)
+  5) 대표 스크린샷 15장 저장 (v2.4: noah-prompt-lab-v24-live-desktop-home.png · desktop-studio.png · desktop-library.png · mobile390-home.png · mobile390-home-dark.png · mobile390-more.png · mobile390-studio.png · mobile390-library.png · mobile390-library-dark.png · mobile360-home.png · mobile360-studio.png + desktop-settings.png · desktop-settings-danger.png · desktop-research-export.png · mobile390-settings.png) + v2.4 위계 점검
   6) v2.1: 링크 미리보기 제목·OG(버전 없음) · 실험·리서치 JSON/CSV 내보내기(다운로드 바이트·파일 이름) · 확인 창 role=alertdialog
   7) v2.2 A안(대화·명령 입력 중심 홈): 히어로 입력창·빠른 실행 칩 7종·최근 작업 빈 상태·컴팩트 상태 요약·접이식 자산 현황·플로팅 하단 내비게이션
   8) v2.3: 배지 중복 정리(홈=히어로 알약 1곳, 다른 화면=상단 바 1곳, 사이드바 배지 0) · 모바일 하단 바 5칸 고정 균등(잘림 0) · 더보기 시트(전체 메뉴 5개·현재 항목 표시·선택 후 닫힘) · 모바일 전 화면 「AI 미연결」 안내 1곳
@@ -320,7 +320,56 @@ def main():
         if not (len(home22.get("badges", [])) == 1 and home22["badges"][0].get("testid") == "ai-disclaimer" and home22.get("sidebarAiBadges") == 0 and home22.get("topbarAiVisible") is False):
             report["errors"].append(f"v2.3 홈 배지 중복 정리 이상: badges={home22.get('badges')} sidebar={home22.get('sidebarAiBadges')} topbar={home22.get('topbarAiVisible')}")
         check_a11y(page, report, "home-v22", 1280, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v23-live-desktop-home.png"
+        shot = shots / "noah-prompt-lab-v24-live-desktop-home.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+
+        # v2.4: Prompt Studio · Prompt Library 「보기 쉽게」 — 결과 우선 위계·접이식·주 버튼 1개 + 대표 스크린샷 2장
+        page.evaluate("location.hash='#/studio'")
+        page.wait_for_selector('#main [data-view="studio"]')
+        page.wait_for_timeout(250)
+        page.fill("#studioRequest", "30대 직장인을 위한 인스타그램 인물 화보 4컷 프롬프트를 설계하고 싶어")
+        page.click('[data-testid="studio-assemble"]')
+        page.wait_for_selector("#studioResult")
+        page.wait_for_timeout(400)
+        wait_toast_gone(page)
+        v24s = page.evaluate("""() => {
+          const top = (s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null; };
+          const filled = (rootSel) => { const root = document.querySelector(rootSel); if (!root) return null; const raw = getComputedStyle(document.documentElement).getPropertyValue('--accent-bg').trim(); const probe = document.createElement('span'); probe.style.backgroundColor = raw; document.body.appendChild(probe); const want = getComputedStyle(probe).backgroundColor; probe.remove(); return [...root.querySelectorAll('.btn')].filter(b => { const r = b.getBoundingClientRect(); const cs = getComputedStyle(b); return r.width > 0 && r.height > 0 && cs.backgroundColor === want; }).map(b => b.dataset.testid || ''); };
+          const opt = document.querySelector('[data-testid="studio-optional"]'); const reason = document.querySelector('[data-testid="studio-reason"]');
+          return { optClosed: !!opt && !opt.hasAttribute('open'), reasonClosed: !!reason && !reason.hasAttribute('open'), resultTop: top('[data-testid="studio-result-card"]'), analysisTop: top('[data-testid="studio-analysis-card"]'), filled: filled('[data-testid="studio-result-card"]') };
+        }""")
+        report["studio_v24"] = v24s
+        if not (v24s["optClosed"] and v24s["reasonClosed"] and v24s["resultTop"] is not None and v24s["analysisTop"] is not None and v24s["resultTop"] < v24s["analysisTop"] and v24s["filled"] == ["studio-copy"]):
+            report["errors"].append(f"v2.4 Studio 위계 이상: {v24s}")
+        page.evaluate("() => { const el = document.getElementById('studioResult'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 96, behavior: 'instant' }); }")
+        page.wait_for_timeout(250)
+        check_a11y(page, report, "studio-v24", 1280)
+        shot = shots / "noah-prompt-lab-v24-live-desktop-studio.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+
+        page.evaluate("location.hash='#/library'")
+        page.wait_for_selector('#main [data-view="library"]')
+        page.wait_for_timeout(300)
+        page.locator('[data-select="1"]').click()
+        page.wait_for_selector('[data-testid="lib-detail"]')
+        page.fill('[data-q="0"]', "20대 후반 여성 프로필")
+        page.click('[data-testid="lib-generate"]')
+        page.wait_for_selector('[data-testid="lib-edited"]')
+        page.wait_for_timeout(400)
+        wait_toast_gone(page)
+        v24l = page.evaluate("""() => {
+          const top = (s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null; };
+          const raw = getComputedStyle(document.documentElement).getPropertyValue('--accent-bg').trim(); const probe = document.createElement('span'); probe.style.backgroundColor = raw; document.body.appendChild(probe); const want = getComputedStyle(probe).backgroundColor; probe.remove();
+          const root = document.querySelector('[data-testid="lib-detail"]');
+          const filled = root ? [...root.querySelectorAll('.btn')].filter(b => { const r = b.getBoundingClientRect(); const cs = getComputedStyle(b); return r.width > 0 && r.height > 0 && cs.backgroundColor === want; }).map(b => b.dataset.testid || '') : null;
+          const card = document.querySelector('.lib-card');
+          return { searchTop: top('[data-testid="lib-search"]'), catsTop: top('.lib-cat-scroll'), filtersTop: top('.lib-filter-row'), countTop: top('[data-testid="lib-count"]'), filled, cardTopChildren: card ? card.querySelector('.lib-card-top').children.length : null };
+        }""")
+        report["library_v24"] = v24l
+        if not (v24l["searchTop"] < v24l["catsTop"] < v24l["filtersTop"] < v24l["countTop"] and v24l["filled"] == ["lib-copy"] and v24l["cardTopChildren"] == 3):
+            report["errors"].append(f"v2.4 Library 위계 이상: {v24l}")
+        check_a11y(page, report, "library-v24", 1280)
+        shot = shots / "noah-prompt-lab-v24-live-desktop-library.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
 
         # Experiment Lab: 반복 실행 집계 · 비교 표
@@ -520,7 +569,7 @@ def main():
         wait_toast_gone(page)
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"research-export-row\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 300); }")
         page.wait_for_timeout(250)
-        shot = shots / "noah-prompt-lab-v23-live-desktop-research-export.png"
+        shot = shots / "noah-prompt-lab-v24-live-desktop-research-export.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # 확인 창: role=alertdialog · aria-describedby · 처음 포커스 「취소」 · Esc 취소 후 호출 버튼으로 복귀
         page.locator("[data-del]").first.click()
@@ -558,7 +607,7 @@ def main():
         check_a11y(page, report, "settings-v20", 1280)
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
-        shot = shots / "noah-prompt-lab-v23-live-desktop-settings.png"
+        shot = shots / "noah-prompt-lab-v24-live-desktop-settings.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; }")
         page.click('[data-jump="settings-sec-danger"]')
@@ -567,7 +616,7 @@ def main():
         report["settings_jump_v20"] = jr
         if not (jr["id"] == "settings-h-danger" and jr["y"] > 200 and 0 <= jr["top"] < jr["ih"]):
             report["errors"].append(f"Settings 바로가기(위험 구역) 이상: {jr}")
-        shot = shots / "noah-prompt-lab-v23-live-desktop-settings-danger.png"
+        shot = shots / "noah-prompt-lab-v24-live-desktop-settings-danger.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(150)
@@ -686,7 +735,7 @@ def main():
         if not (s390["headH"] <= 46 and s390["h2H"] <= 30 and s390["btnTop"] >= s390["headBottom"] - 2 and s390["btnW"] >= (s390["cardW"] - 40) * 0.9 and s390["btnH"] >= 44):
             report["errors"].append(f"390 Settings 카드 머리 배치 이상: {s390}")
         check_a11y(page, report, "settings-v20", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v23-live-mobile390-settings.png"
+        shot = shots / "noah-prompt-lab-v24-live-mobile390-settings.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # v2.0 (390): Dashboard — 하단 메뉴와 중복되는 ‘빠른 이동’ 숨김 + 스크린샷 4
         page.evaluate("location.hash='#/dashboard'")
@@ -700,7 +749,7 @@ def main():
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
         check_a11y(page, report, "dashboard-v20", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v23-live-mobile390-home.png"
+        shot = shots / "noah-prompt-lab-v24-live-mobile390-home.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # v2.3 (390): 하단 바 5칸 고정 균등(잘림 0) + 더보기 시트 열기 → 점검 + 대표 스크린샷
         nav390 = page.evaluate("""() => { const nav = document.getElementById('bottomnav'); const nr = nav.getBoundingClientRect(); const items = [...nav.querySelectorAll('.bn-item')].map(el => { const r = el.getBoundingClientRect(); const lb = el.querySelector('.bn-label'); return { text: (el.innerText || '').trim(), left: Math.round(r.left), right: Math.round(r.right), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, labelScroll: lb ? lb.scrollWidth : 0, labelClient: lb ? lb.clientWidth : 0 }; }); return { navLeft: Math.round(nr.left), navRight: Math.round(nr.right), navScroll: nav.scrollWidth, navClient: nav.clientWidth, iw: window.innerWidth, items }; }""")
@@ -716,7 +765,7 @@ def main():
         if not (sheet390["role"] == "dialog" and sheet390["ariaModal"] == "true" and sheet390["count"] == 5 and sheet390["routes"] == ["image", "experiment", "research", "history", "settings"] and sheet390["h"] <= sheet390["vh"] and sheet390["w"] <= sheet390["vw"] and sheet390["y"] >= 0 and "로컬 규칙 기반 · AI 미연결" in sheet390["badge"]):
             report["errors"].append(f"v2.3 390 더보기 시트 이상: {sheet390}")
         check_a11y(page, report, "more-sheet-v23", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v23-live-mobile390-more.png"
+        shot = shots / "noah-prompt-lab-v24-live-mobile390-more.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.keyboard.press("Escape")
         page.wait_for_timeout(200)
@@ -736,7 +785,7 @@ def main():
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
         check_a11y(page, report, "home-v22-dark", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v23-live-mobile390-home-dark.png"
+        shot = shots / "noah-prompt-lab-v24-live-mobile390-home-dark.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # 라이트 모드로 되돌린다
         page.evaluate("location.hash='#/settings'")
@@ -757,6 +806,13 @@ def main():
         report["sticky_390"] = bar
         if not (bar["h"] >= 44 and bar["bottom"] <= bar["ih"] + 1 and bar["bottom"] <= bar["navTop"] + 2 and bar["top"] >= 0):
             report["errors"].append(f"390 Studio 하단 고정 막대 위치 이상: {bar}")
+        # v2.4 (390): Studio 대표 스크린샷 — 선택 입력·조립 근거는 기본 접힘
+        v24m = page.evaluate("() => { const o = document.querySelector('[data-testid=\"studio-optional\"]'); const r = document.querySelector('[data-testid=\"studio-reason\"]'); return { optClosed: !!o && !o.hasAttribute('open'), reasonClosed: !!r && !r.hasAttribute('open') }; }")
+        report["studio_v24_390"] = v24m
+        if not (v24m["optClosed"] and v24m["reasonClosed"]):
+            report["errors"].append(f"v2.4 390 Studio 접이식 기본값 이상: {v24m}")
+        shot = shots / "noah-prompt-lab-v24-live-mobile390-studio.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # v1.7: 고정 막대가 하단에 붙은 상태에서 실제 포인터로 복사 → 토스트가 글자 수 요약·동작 막대 위에 뜬다
         page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.getElementById('studioResult'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 160); }")
         page.wait_for_timeout(300)
@@ -770,6 +826,49 @@ def main():
             report["errors"].append(f"390 Studio v1.7 토스트·요약·막대 배치 이상: {v17}")
         check_a11y(page, report, "studio-v16", 390, check_overflow=True)
         page.wait_for_timeout(1750)
+
+        # v2.4 (390): Prompt Library 목록 → 상세 → 생성 (라이트·다크 대표 스크린샷 2장)
+        page.evaluate("location.hash='#/library'")
+        page.wait_for_selector('#main [data-view="library"]')
+        page.wait_for_timeout(300)
+        wait_toast_gone(page)
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(150)
+        shot = shots / "noah-prompt-lab-v24-live-mobile390-library.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.locator('[data-select="1"]').click()
+        page.wait_for_selector('[data-testid="lib-detail"]')
+        page.wait_for_timeout(200)
+        page.fill('[data-q="0"]', "20대 후반 여성 프로필")
+        page.click('[data-testid="lib-generate"]')
+        page.wait_for_selector('[data-testid="lib-edited"]')
+        page.wait_for_timeout(400)
+        wait_toast_gone(page)
+        lib390 = page.evaluate("""() => { const raw = getComputedStyle(document.documentElement).getPropertyValue('--accent-bg').trim(); const probe = document.createElement('span'); probe.style.backgroundColor = raw; document.body.appendChild(probe); const want = getComputedStyle(probe).backgroundColor; probe.remove(); const root = document.querySelector('[data-testid="lib-detail"]'); const filled = root ? [...root.querySelectorAll('.btn')].filter(b => { const r = b.getBoundingClientRect(); const cs = getComputedStyle(b); return r.width > 0 && r.height > 0 && cs.backgroundColor === want; }).map(b => b.dataset.testid || '') : null; return { filled }; }""")
+        report["library_v24_390"] = lib390
+        if lib390["filled"] != ["lib-copy"]:
+            report["errors"].append(f"v2.4 390 Library 주 버튼 이상: {lib390}")
+        check_a11y(page, report, "library-v24", 390, check_overflow=True)
+        # 다크 모드 같은 화면
+        page.evaluate("location.hash='#/settings'")
+        page.wait_for_selector('#main [data-view="settings"]')
+        page.wait_for_timeout(200)
+        page.click('[data-testid="theme-dark"]')
+        page.wait_for_timeout(200)
+        wait_toast_gone(page)
+        page.evaluate("location.hash='#/library'")
+        page.wait_for_selector('#main [data-view="library"]')
+        page.wait_for_timeout(300)
+        wait_toast_gone(page)
+        check_a11y(page, report, "library-v24-dark", 390, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v24-live-mobile390-library-dark.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.evaluate("location.hash='#/settings'")
+        page.wait_for_selector('#main [data-view="settings"]')
+        page.wait_for_timeout(200)
+        page.click('[data-testid="theme-light"]')
+        page.wait_for_timeout(150)
+        wait_toast_gone(page)
 
         setup_image_page(page)
         mp_img = page.evaluate("""() => ({ cnt: document.querySelector('[data-testid="img-step-count"]').textContent, prog: document.querySelector('[data-testid="img-step-progress-text"]').textContent })""")
@@ -862,7 +961,21 @@ def main():
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
         check_a11y(page, report, "home-v22", 360, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v23-live-mobile360-home.png"
+        shot = shots / "noah-prompt-lab-v24-live-mobile360-home.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        # v2.4 (360): Prompt Studio 조립 결과 대표 스크린샷
+        page.evaluate("location.hash='#/studio'")
+        page.wait_for_selector('#main [data-view="studio"]')
+        page.wait_for_timeout(250)
+        page.fill("#studioRequest", "인스타그램 인물 화보 4컷 프롬프트 설계")
+        page.click('[data-testid="studio-assemble"]')
+        page.wait_for_selector("#studioResult")
+        page.wait_for_timeout(400)
+        wait_toast_gone(page)
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.getElementById('studioResult'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 96); }")
+        page.wait_for_timeout(250)
+        check_a11y(page, report, "studio-v24", 360, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v24-live-mobile360-studio.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         mid_bad = {}
         for r in ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]:
@@ -882,7 +995,7 @@ def main():
         ctx.close()
         browser.close()
 
-    report["ok"] = not report["errors"] and not report["mismatches"] and not report["overflow"] and len(report["shots"]) == 9
+    report["ok"] = not report["errors"] and not report["mismatches"] and not report["overflow"] and len(report["shots"]) == 15
     pathlib.Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({k: report[k] for k in ["url", "ok", "version", "library_count", "experiments", "sw", "mismatches", "overflow", "errors", "shots"]}, ensure_ascii=False, indent=2))
     print("report:", args.report)
