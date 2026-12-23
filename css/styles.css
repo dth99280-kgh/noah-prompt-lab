@@ -164,20 +164,18 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 .bottomnav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-  display: flex; gap: 2px;
-  overflow-x: auto; overscroll-behavior-x: contain;
-  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  /* v2.3: 모바일 하단 내비 5칸 고정·균등 분할(가로 스크롤 없음) — 4개 기본 + 더보기 */
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px;
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
   background: var(--nav-bg);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   border-top: 1px solid var(--border);
   box-shadow: 0 -6px 24px rgba(13, 24, 48, 0.08);
 }
-.bottomnav::-webkit-scrollbar { display: none; }
 .bn-item {
-  flex: 0 0 auto; min-width: 68px; min-height: 52px;
+  min-width: 0; min-height: 52px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  padding: 6px 8px; border: 0; border-radius: 12px;
+  padding: 6px 3px; border: 0; border-radius: 12px;
   background: transparent; color: var(--muted);
   font-size: 0.7rem; font-weight: 700; line-height: 1.15; text-decoration: none;
   white-space: nowrap;
@@ -950,7 +948,7 @@ body { line-height: 1.6; }
   .main { padding: 28px 34px 48px; }
 }
 
-/* 플로팅 슬림 하단 내비게이션 */
+/* 플로팅 슬림 하단 내비게이션 (v2.3: 5칸 균등 — min-width 제거, 잘림 0) */
 .bottomnav {
   left: 8px; right: 8px; bottom: calc(6px + env(safe-area-inset-bottom));
   padding: 4px 6px;
@@ -959,7 +957,7 @@ body { line-height: 1.6; }
   box-shadow: 0 8px 28px rgba(15, 23, 42, 0.12);
   gap: 2px;
 }
-.bn-item { min-height: 48px; min-width: 62px; padding: 5px 8px; border-radius: 13px; font-size: 0.68rem; }
+.bn-item { min-height: 48px; min-width: 0; padding: 4px 2px; border-radius: 13px; font-size: 0.68rem; }
 .bn-item.is-active { background: var(--accent-soft); }
 
 /* 홈 히어로 */
@@ -1056,3 +1054,102 @@ html[data-theme="dark"] .composer { box-shadow: 0 14px 38px rgba(0, 0, 0, 0.45);
 .dash-quick .quick-title { font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dash-quick .quick-desc { font-size: 0.72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 959px) { .dash-quick { display: none; } }
+
+/* ───────────── v2.3: 배지 중복 정리 · 하단 바 5칸 고정 + 더보기 시트 · 홈/전 화면 다듬기 ───────────── */
+
+/* 1) 상태 배지 중복 제거(one notice per screen)
+      홈(데스크톱): 히어로 알약 1곳만 → 상단 바 배지 숨김(사이드바 배지는 HTML에서 제거)
+      다른 화면(데스크톱): 상단 바 배지 1곳만
+      모바일: 상단 바 배지가 원래 숨겨지므로, 화면 안 공지가 없는 4개 화면에만 슬림 안내 줄 */
+@media (min-width: 960px) {
+  body[data-route="dashboard"] .topbar-ai { display: none; }
+}
+.ai-mobile-note { display: none; }
+@media (max-width: 959px) {
+  .ai-mobile-note { display: inline-flex; align-self: flex-start; margin-bottom: 2px; }
+}
+
+/* 2) 하단 바 5칸 고정 균등 분할 + 더보기 시트 */
+.bn-more { font-family: inherit; cursor: pointer; }
+.bn-more.is-open { background: var(--surface-3); }
+.bn-label { display: block; max-width: 100%; line-height: 1.15; }
+@media (max-width: 359px) {
+  .bottomnav { left: 6px; right: 6px; padding: 4px 4px; }
+  .bn-item { font-size: 0.63rem; padding: 4px 1px; gap: 1px; }
+  .bn-item .ic { width: 19px; height: 19px; }
+}
+
+.modal-sheet { max-width: 520px; }
+@media (max-width: 639px) {
+  .modal-sheet { width: 100%; max-width: 100%; padding-bottom: env(safe-area-inset-bottom); }
+  .modal-sheet .modal-head { padding: 18px 18px 12px; }
+  .modal-sheet .modal-body { padding: 12px 12px 16px; }
+}
+.more-list { display: flex; flex-direction: column; gap: 4px; }
+.more-item { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px; border-radius: 14px; border: 1px solid transparent; color: var(--ink); text-decoration: none; }
+.more-item:hover { background: var(--surface-2); }
+.more-item.is-active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 28%, transparent); }
+.more-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: 0 0 auto; background: var(--surface-2); color: var(--accent); }
+.more-item.is-active .more-ic { background: var(--surface); }
+.more-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.more-label { font-size: 0.94rem; font-weight: 800; letter-spacing: -0.01em; }
+.more-sub { font-size: 0.76rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.more-count { flex: 0 0 auto; font-size: 0.72rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.more-arrow { flex: 0 0 auto; color: var(--muted); display: grid; place-items: center; }
+.more-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 12px 4px 0; border-top: 1px solid var(--border); }
+.more-foot .ai-badge { white-space: normal; }
+.more-ver { font-size: 0.72rem; color: var(--muted); }
+
+/* 3) 홈 컴포저 · 백업 스트립 여백 다듬기 */
+.view-home { gap: 24px; }
+.hero { padding-top: clamp(20px, 6vh, 60px); }
+.hero-sub { margin-top: 12px; line-height: 1.6; }
+.hero-pill-row { margin-top: 16px; gap: 8px 12px; }
+.hero-note { line-height: 1.55; }
+.composer { margin-top: 20px; padding: 8px 8px 8px 20px; }
+.composer-hint { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; font-size: 0.75rem; line-height: 1.55; color: var(--muted); }
+.composer-hint .hint-part { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
+.composer-hint .hint-sep { color: var(--muted); }
+.kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 21px; height: 21px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-2); font-family: var(--font-mono); font-size: 0.67rem; font-weight: 700; line-height: 1; white-space: nowrap; }
+html[data-theme="dark"] .kbd { background: var(--surface-2); }
+.qa-row { margin-top: 18px; }
+@media (max-width: 420px) {
+  .composer { padding-left: 16px; }
+  .composer-hint { gap: 6px 8px; font-size: 0.74rem; }
+}
+
+.backup-strip { padding: 13px 15px; border-radius: 16px; gap: 10px 14px; font-size: 0.85rem; }
+.backup-strip > .ic { margin-top: 1px; }
+.backup-strip-text { gap: 3px; line-height: 1.5; }
+.backup-strip-text strong { letter-spacing: -0.01em; }
+.backup-strip-text span { font-size: 0.78rem; line-height: 1.55; }
+@media (max-width: 560px) {
+  .backup-strip { align-items: flex-start; padding: 13px 14px; }
+  .backup-strip-text { flex: 1 1 150px; }
+  .backup-strip .btn { flex: 1 1 100%; width: 100%; margin-left: 0; }
+}
+
+/* 4) 전 화면 A안 톤 미세 다듬기 — 화면 맨 위 공지 경량화 · 카드·필터 위계 · 중첩 보더 정리 */
+/* 화면 맨 위 설명 공지(.notice-top)는 배지가 아니라 설명이므로 경량한 중립 스트립으로(앰버 배지는 상단 바/히어로 1곳에만) */
+.notice-top { padding: 10px 13px; border-radius: 13px; font-size: 0.8rem; line-height: 1.55; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--border); }
+html[data-theme="dark"] .notice-top { background: var(--surface-2); color: var(--ink-2); border-color: var(--border); }
+.notice-top strong { font-weight: 800; color: var(--ink); }
+
+[data-view="studio"] .card-elev { box-shadow: var(--shadow); }
+[data-view="studio"] .stack { gap: 14px; }
+[data-view="studio"] .field { gap: 7px; }
+[data-view="studio"] .field-label { font-size: 0.81rem; }
+[data-view="studio"] .chip-scroll { gap: 8px; padding-bottom: 6px; }
+[data-view="studio"] .card-sub,
+[data-view="library"] .card-sub { line-height: 1.55; }
+
+[data-view="library"] .lib-toolbar { gap: 12px; }
+[data-view="library"] .lib-list { gap: 9px; }
+[data-view="library"] .lib-card { padding: 13px 14px; border-radius: 14px; box-shadow: none; }
+[data-view="library"] .lib-card.is-active { box-shadow: none; }
+[data-view="library"] .lib-card-title { font-size: 0.94rem; margin-top: 4px; }
+[data-view="library"] .lib-card-desc { line-height: 1.5; margin-top: 3px; }
+[data-view="library"] .lib-detail-empty .empty { border-style: dashed; }
+
+[data-view="image"] .card-sub,
+[data-view="experiment"] .card-sub { line-height: 1.55; }

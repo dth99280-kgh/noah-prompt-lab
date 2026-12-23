@@ -5,12 +5,13 @@
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
 검사 항목:
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
-  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 2.2.0
+  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 2.3.0
   3) 390×844 · 360×800 · 320×568 · 1280×800 가로 넘침 0 (v2.0 Settings 5개 구역·요약·바로가기·위험 구역·좁은 화면 카드 머리 · Esc 최근 토스트 닫기 · 대화상자 포커스 트랩·inert·최상위 모달만 · 대시보드 빠른 이동 모바일 숨김 · 360px 대시보드 줄바꿈(구분점·‘임의 생성 없음’)과 단어 중간 줄바꿈 0)
-  4) Service Worker 버전 일관성(v2.0 수정): 캐시 이름 `noah-prompt-lab-v2.2.0-r1` · 캐시 키 30개(쿼리 ?v= 없음) · index.html의 버전 쿼리 자산(`css/styles.css?v=2.2.0`·`js/app.js?v=2.2.0`)이 로컬과 SHA-256 일치
-  5) 대표 스크린샷 8장 저장 (v2.2 A안 홈 4장: noah-prompt-lab-v22-live-desktop-home.png · mobile390-home.png · mobile390-home-dark.png · mobile360-home.png + desktop-settings.png · desktop-settings-danger.png · desktop-research-export.png · mobile390-settings.png)
+  4) Service Worker 버전 일관성(v2.0 수정): 캐시 이름 `noah-prompt-lab-v2.3.0-r1` · 캐시 키 31개(쿼리 ?v= 없음) · index.html의 버전 쿼리 자산(`css/styles.css?v=2.3.0`·`js/app.js?v=2.3.0`)이 로컬과 SHA-256 일치
+  5) 대표 스크린샷 9장 저장 (v2.3: noah-prompt-lab-v23-live-desktop-home.png · mobile390-home.png · mobile390-home-dark.png · mobile390-more.png · mobile360-home.png + desktop-settings.png · desktop-settings-danger.png · desktop-research-export.png · mobile390-settings.png)
   6) v2.1: 링크 미리보기 제목·OG(버전 없음) · 실험·리서치 JSON/CSV 내보내기(다운로드 바이트·파일 이름) · 확인 창 role=alertdialog
   7) v2.2 A안(대화·명령 입력 중심 홈): 히어로 입력창·빠른 실행 칩 7종·최근 작업 빈 상태·컴팩트 상태 요약·접이식 자산 현황·플로팅 하단 내비게이션
+  8) v2.3: 배지 중복 정리(홈=히어로 알약 1곳, 다른 화면=상단 바 1곳, 사이드바 배지 0) · 모바일 하단 바 5칸 고정 균등(잘림 0) · 더보기 시트(전체 메뉴 5개·현재 항목 표시·선택 후 닫힘) · 모바일 전 화면 「AI 미연결」 안내 1곳
 """
 import argparse
 import hashlib
@@ -191,13 +192,13 @@ def main():
         if status == 200 and not same:
             report["mismatches"].append(f)
 
-    # 1b) v2.0: 라이브 index.html이 참조하는 버전 쿼리 자산(?v=2.2.0)이 최신 파일과 SHA-256 일치하는지
+    # 1b) v2.0: 라이브 index.html이 참조하는 버전 쿼리 자산(?v=2.3.0)이 최신 파일과 SHA-256 일치하는지
     idx_live = bodies.get("index.html", b"").decode("utf-8", "ignore")
-    report["index_versioned_refs"] = {"css": 'href="css/styles.css?v=2.2.0"' in idx_live, "app": 'src="js/app.js?v=2.2.0"' in idx_live}
+    report["index_versioned_refs"] = {"css": 'href="css/styles.css?v=2.3.0"' in idx_live, "app": 'src="js/app.js?v=2.3.0"' in idx_live}
     if not (report["index_versioned_refs"]["css"] and report["index_versioned_refs"]["app"]):
         report["errors"].append(f"index.html 버전 쿼리 자산 누락: {report['index_versioned_refs']}")
     for f in ["css/styles.css", "js/app.js"]:
-        qurl = base + f + "?v=2.2.0"
+        qurl = base + f + "?v=2.3.0"
         try:
             qstatus, qheaders, qbody = fetch(qurl)
         except Exception as e:
@@ -205,11 +206,11 @@ def main():
             continue
         local = (APP_DIR / f).read_bytes()
         qsame = hashlib.sha256(qbody).hexdigest() == hashlib.sha256(local).hexdigest()
-        report["http"][f + "?v=2.2.0"] = {"status": qstatus, "bytes": len(qbody), "same_as_local": qsame}
+        report["http"][f + "?v=2.3.0"] = {"status": qstatus, "bytes": len(qbody), "same_as_local": qsame}
         if qstatus != 200:
-            report["errors"].append(f"HTTP {qstatus}: {f}?v=2.2.0")
+            report["errors"].append(f"HTTP {qstatus}: {f}?v=2.3.0")
         if qstatus == 200 and not qsame:
-            report["mismatches"].append(f + "?v=2.2.0")
+            report["mismatches"].append(f + "?v=2.3.0")
 
     # 2) 브라우저 검증
     with sync_playwright() as p:
@@ -234,8 +235,8 @@ def main():
             report["errors"].append(f"라이브러리 150개 아님: {lib_len}")
         ver = page.evaluate("() => window.NOAH_LAB && window.NOAH_LAB.version")
         report["version"] = ver
-        if ver != "2.2.0":
-            report["errors"].append(f"앱 버전이 2.2.0이 아님: {ver}")
+        if ver != "2.3.0":
+            report["errors"].append(f"앱 버전이 2.3.0이 아님: {ver}")
         # v2.1 (최우선): 링크 미리보기 고착 수정 — 문서 제목·OG·manifest에 버전이 없다
         man_live = bodies.get("manifest.webmanifest", b"").decode("utf-8", "ignore")
         preview = {
@@ -254,6 +255,11 @@ def main():
             page.evaluate("(r) => { location.hash = '#/' + r; }", r)
             page.wait_for_selector(f'#main [data-view="{r}"]', timeout=15000)
             page.wait_for_timeout(200)
+            # v2.3: 다른 화면(데스크톱)은 상단 바 배지 1곳이 「로컬 규칙 기반 · AI 미연결」을 알린다
+            if r != "dashboard":
+                tb = page.locator("#topbar .topbar-ai").is_visible()
+                if not tb:
+                    report["errors"].append(f"v2.3 상단 바 AI 배지가 보이지 않음: {r}")
             if r == "dashboard":
                 page.click('[data-act="backup"]')
                 page.wait_for_timeout(400)
@@ -273,8 +279,8 @@ def main():
             report["sw"] = sw
             if not sw.get("active") or not sw.get("cached"):
                 report["errors"].append(f"Service Worker 캐시 확인 실패: {sw}")
-            if "noah-prompt-lab-v2.2.0-r1" not in sw.get("caches", []):
-                report["errors"].append(f"SW 캐시 이름이 v2.2.0-r1이 아님: {sw.get('caches')}")
+            if "noah-prompt-lab-v2.3.0-r1" not in sw.get("caches", []):
+                report["errors"].append(f"SW 캐시 이름이 v2.3.0-r1이 아님: {sw.get('caches')}")
             if not (sw.get("cached") == 31 and sw.get("hasCss") and sw.get("hasApp") and sw.get("queryKeys") == 0 and sw.get("ctrl")):
                 report["errors"].append(f"SW 캐시 키 정규화 이상(?v= 없는 31개) : {sw}")
         except Exception as e:
@@ -303,13 +309,18 @@ def main():
             form: fr ? { w: Math.round(fr.width), h: Math.round(fr.height) } : null, input: !!document.querySelector('[data-testid="command-input"]'),
             send: !!document.querySelector('[data-testid="command-send"]'), chips: document.querySelectorAll('.qa-row .qa-chip').length,
             detailsOpen: details ? details.hasAttribute('open') : null, statVisible: !!(stat && stat.checkVisibility && stat.checkVisibility()),
-            strip: strip ? strip.innerText : '', empty: !!document.querySelector('[data-testid="recent-empty"]'), quickDisplay: (() => { const q = document.querySelector('.dash-quick'); return q ? getComputedStyle(q).display : 'missing'; })() };
+            strip: strip ? strip.innerText : '', empty: !!document.querySelector('[data-testid="recent-empty"]'), quickDisplay: (() => { const q = document.querySelector('.dash-quick'); return q ? getComputedStyle(q).display : 'missing'; })(),
+            badges: [...document.querySelectorAll('#app .ai-badge, #app .ai-pill')].filter(el => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0; }).map(el => ({ cls: String(el.className), testid: el.dataset.testid || '', text: (el.innerText || '').trim() })),
+            sidebarAiBadges: document.querySelectorAll('#sidebar .ai-badge').length, topbarAiVisible: (() => { const t = document.querySelector('#topbar .topbar-ai'); return !!(t && t.getBoundingClientRect().width > 0 && getComputedStyle(t).display !== 'none'); })() };
         }""")
         report["home_v22_desktop"] = home22
         if not (home22["hero"] == "무엇을 설계할까요?" and "로컬 규칙 기반 · AI 미연결" in home22["pill"] and home22["pillH"] <= 36 and home22["form"] and home22["form"]["w"] >= 600 and home22["form"]["h"] >= 56 and home22["input"] and home22["send"] and home22["chips"] == 7 and home22["detailsOpen"] is False and home22["statVisible"] is False and "150 / 150" in home22["strip"] and "원본 607건 미확보" in home22["strip"] and home22["empty"] and home22["quickDisplay"] != "none"):
             report["errors"].append(f"v2.2 홈 A안 구조 이상: {home22}")
+        # v2.3: 홈 데스크톱 배지 1곳(히어로 알약)만 — 사이드바 배지 0, 상단 바 배지 숨김
+        if not (len(home22.get("badges", [])) == 1 and home22["badges"][0].get("testid") == "ai-disclaimer" and home22.get("sidebarAiBadges") == 0 and home22.get("topbarAiVisible") is False):
+            report["errors"].append(f"v2.3 홈 배지 중복 정리 이상: badges={home22.get('badges')} sidebar={home22.get('sidebarAiBadges')} topbar={home22.get('topbarAiVisible')}")
         check_a11y(page, report, "home-v22", 1280, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v22-live-desktop-home.png"
+        shot = shots / "noah-prompt-lab-v23-live-desktop-home.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
 
         # Experiment Lab: 반복 실행 집계 · 비교 표
@@ -509,7 +520,7 @@ def main():
         wait_toast_gone(page)
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"research-export-row\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 300); }")
         page.wait_for_timeout(250)
-        shot = shots / "noah-prompt-lab-v22-live-desktop-research-export.png"
+        shot = shots / "noah-prompt-lab-v23-live-desktop-research-export.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # 확인 창: role=alertdialog · aria-describedby · 처음 포커스 「취소」 · Esc 취소 후 호출 버튼으로 복귀
         page.locator("[data-del]").first.click()
@@ -547,7 +558,7 @@ def main():
         check_a11y(page, report, "settings-v20", 1280)
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
-        shot = shots / "noah-prompt-lab-v22-live-desktop-settings.png"
+        shot = shots / "noah-prompt-lab-v23-live-desktop-settings.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; }")
         page.click('[data-jump="settings-sec-danger"]')
@@ -556,7 +567,7 @@ def main():
         report["settings_jump_v20"] = jr
         if not (jr["id"] == "settings-h-danger" and jr["y"] > 200 and 0 <= jr["top"] < jr["ih"]):
             report["errors"].append(f"Settings 바로가기(위험 구역) 이상: {jr}")
-        shot = shots / "noah-prompt-lab-v22-live-desktop-settings-danger.png"
+        shot = shots / "noah-prompt-lab-v23-live-desktop-settings-danger.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(150)
@@ -675,7 +686,7 @@ def main():
         if not (s390["headH"] <= 46 and s390["h2H"] <= 30 and s390["btnTop"] >= s390["headBottom"] - 2 and s390["btnW"] >= (s390["cardW"] - 40) * 0.9 and s390["btnH"] >= 44):
             report["errors"].append(f"390 Settings 카드 머리 배치 이상: {s390}")
         check_a11y(page, report, "settings-v20", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v22-live-mobile390-settings.png"
+        shot = shots / "noah-prompt-lab-v23-live-mobile390-settings.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # v2.0 (390): Dashboard — 하단 메뉴와 중복되는 ‘빠른 이동’ 숨김 + 스크린샷 4
         page.evaluate("location.hash='#/dashboard'")
@@ -689,8 +700,28 @@ def main():
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
         check_a11y(page, report, "dashboard-v20", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v22-live-mobile390-home.png"
+        shot = shots / "noah-prompt-lab-v23-live-mobile390-home.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        # v2.3 (390): 하단 바 5칸 고정 균등(잘림 0) + 더보기 시트 열기 → 점검 + 대표 스크린샷
+        nav390 = page.evaluate("""() => { const nav = document.getElementById('bottomnav'); const nr = nav.getBoundingClientRect(); const items = [...nav.querySelectorAll('.bn-item')].map(el => { const r = el.getBoundingClientRect(); const lb = el.querySelector('.bn-label'); return { text: (el.innerText || '').trim(), left: Math.round(r.left), right: Math.round(r.right), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, labelScroll: lb ? lb.scrollWidth : 0, labelClient: lb ? lb.clientWidth : 0 }; }); return { navLeft: Math.round(nr.left), navRight: Math.round(nr.right), navScroll: nav.scrollWidth, navClient: nav.clientWidth, iw: window.innerWidth, items }; }""")
+        report["bottomnav_v23_390"] = nav390
+        _ws = [it["w"] for it in nav390["items"]]
+        if not (len(nav390["items"]) == 5 and [it["text"] for it in nav390["items"]] == ["홈", "스튜디오", "코드 랩", "라이브러리", "더보기"] and nav390["navScroll"] <= nav390["navClient"] + 1 and max(_ws) - min(_ws) <= 2.0 and all(it["left"] >= 0 and it["right"] <= nav390["iw"] + 1 and it["h"] >= 43.5 and it["labelScroll"] <= it["labelClient"] + 1 for it in nav390["items"])):
+            report["errors"].append(f"v2.3 390 하단 바 5칸 고정 이상: {nav390}")
+        page.click("#bnMore")
+        page.wait_for_selector('[data-testid="more-sheet-list"]', timeout=5000)
+        page.wait_for_timeout(350)
+        sheet390 = page.evaluate("""() => { const m = document.querySelector('#modal-root .modal'); const links = [...document.querySelectorAll('#modal-root [data-more-route]')]; const sb = m.getBoundingClientRect(); return { role: m.getAttribute('role'), ariaModal: m.getAttribute('aria-modal'), title: (document.querySelector('#modal-root .modal-title') || {}).textContent || '', count: links.length, routes: links.map(a => a.getAttribute('data-more-route')), h: Math.round(sb.height), w: Math.round(sb.width), y: Math.round(sb.y), vh: window.innerHeight, vw: window.innerWidth, badge: (() => { const b = document.querySelector('#modal-root .ai-badge'); return b ? b.innerText.trim() : ''; })() }; }""")
+        report["more_sheet_v23_390"] = sheet390
+        if not (sheet390["role"] == "dialog" and sheet390["ariaModal"] == "true" and sheet390["count"] == 5 and sheet390["routes"] == ["image", "experiment", "research", "history", "settings"] and sheet390["h"] <= sheet390["vh"] and sheet390["w"] <= sheet390["vw"] and sheet390["y"] >= 0 and "로컬 규칙 기반 · AI 미연결" in sheet390["badge"]):
+            report["errors"].append(f"v2.3 390 더보기 시트 이상: {sheet390}")
+        check_a11y(page, report, "more-sheet-v23", 390, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v23-live-mobile390-more.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(200)
+        if page.locator("#modal-root .modal").count() != 0 or page.locator("#bnMore").get_attribute("aria-expanded") != "false":
+            report["errors"].append("v2.3 390 더보기 시트 Esc 닫힘·aria-expanded 복구 실패")
         # v2.2 (390 다크): 같은 홈 화면 다크 모드 — 대비·넘침 점검 + 대표 스크린샷
         page.evaluate("location.hash='#/settings'")
         page.wait_for_selector('#main [data-view="settings"]')
@@ -705,7 +736,7 @@ def main():
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
         check_a11y(page, report, "home-v22-dark", 390, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v22-live-mobile390-home-dark.png"
+        shot = shots / "noah-prompt-lab-v23-live-mobile390-home-dark.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # 라이트 모드로 되돌린다
         page.evaluate("location.hash='#/settings'")
@@ -831,7 +862,7 @@ def main():
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
         check_a11y(page, report, "home-v22", 360, check_overflow=True)
-        shot = shots / "noah-prompt-lab-v22-live-mobile360-home.png"
+        shot = shots / "noah-prompt-lab-v23-live-mobile360-home.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         mid_bad = {}
         for r in ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]:
@@ -851,7 +882,7 @@ def main():
         ctx.close()
         browser.close()
 
-    report["ok"] = not report["errors"] and not report["mismatches"] and not report["overflow"] and len(report["shots"]) == 8
+    report["ok"] = not report["errors"] and not report["mismatches"] and not report["overflow"] and len(report["shots"]) == 9
     pathlib.Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({k: report[k] for k in ["url", "ok", "version", "library_count", "experiments", "sw", "mismatches", "overflow", "errors", "shots"]}, ensure_ascii=False, indent=2))
     print("report:", args.report)

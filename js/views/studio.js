@@ -170,7 +170,7 @@ export function renderStudio(root) {
   const xml = (x) => esc(x);
 
   root.innerHTML = `<div class="view" data-view="studio">
-    <div class="notice notice-warn"><strong>로컬 규칙 기반 · AI 미연결</strong> — 이 화면은 규칙으로 프롬프트를 조립하고 점검만 합니다. AI가 답변을 생성하거나 결과를 보장하지 않습니다.</div>
+    <div class="notice notice-top"><strong>이 화면은 규칙으로 프롬프트를 조립하고 점검만 합니다</strong> — AI가 답변을 생성하거나 결과를 보장하지 않습니다. 모든 처리는 이 기기 안에서만 합니다.</div>
 
     <section class="card card-elev">
       <div class="card-head">

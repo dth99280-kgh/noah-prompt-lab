@@ -443,7 +443,7 @@ export function renderImage(root) {
     </section>`;
 
   root.innerHTML = `<div class="view" data-view="image">
-    <div class="notice notice-warn"><strong>로컬 규칙 기반 · AI 미연결</strong> — 이미지를 생성·분석·검증하지 않습니다. 이 화면은 프롬프트 설계를 구조화해 저장할 뿐입니다.</div>
+    <div class="notice notice-top"><strong>이미지를 생성·분석·검증하지 않습니다</strong> — 이 화면은 프롬프트 설계를 구조화해 저장할 뿐입니다. AI 모델에 연결하지 않습니다.</div>
 
     <section class="card">
       <div class="card-head"><div><h2 class="card-title">${icon('layers', 19)} 저장된 이미지 설계 <span class="badge badge-neutral">${projects.length}건</span></h2><p class="card-sub">프로젝트는 이 브라우저에만 저장됩니다. JSON 백업은 설정에서 할 수 있습니다.</p></div><button type="button" class="btn btn-sm" data-act="new" data-testid="image-new-top">${icon('plus', 16)} 새 설계</button></div>

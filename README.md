@@ -1,4 +1,4 @@
-# 🧪 NOAH AI PROMPT LAB v2.2
+# 🧪 NOAH AI PROMPT LAB v2.3
 
 무료 · 오프라인 · 로컬 우선 **프롬프트 연구 도구** (무빌드 정적 웹앱 / PWA).
 HTML + CSS + Vanilla ES Modules + localStorage(+IndexedDB 이미지 보관) + Service Worker로 만들었으며, 빌드 도구(Node.js 등) 없이 GitHub Pages에서 그대로 동작합니다.
@@ -104,10 +104,10 @@ LD_LIBRARY_PATH=/workspace/pwlibs/usr/lib/x86_64-linux-gnu:/workspace/.libs/usr/
 python3 tests/test_prompt_lab.py
 ```
 
-`tests/test_prompt_lab.py`는 로컬 서버를 띄워 Playwright Chromium으로 18개 테스트를 실행합니다.
+`tests/test_prompt_lab.py`는 로컬 서버를 띄워 Playwright Chromium으로 24개 테스트를 실행합니다.
 
 1. `test_01_data_lossless_150` — 원본 6.6 `DATA` 150개와 추출 데이터 필드별 100% 일치, 15분야·60/45/45 확인
-2. `test_02_navigation_all_menus` — 데스크톱 사이드바 / 모바일 하단 내비게이션으로 9개 메뉴 이동
+2. `test_02_navigation_all_menus` — 데스크톱 사이드바 / 모바일 하단 내비게이션(5칸 고정: 홈·스튜디오·코드 랩·라이브러리·더보기 + 더보기 시트)으로 9개 메뉴 이동, 배지 1곳(사이드바 배지 0·홈은 상단 바 배지 숨김)
 3. `test_03_studio_flow` — 분석·조립(기본/전문가)·검수·클립보드 복사·수정·버전 저장/불러오기·수동 복사 폴백·새로고침 유지
 4. `test_04_secret_code_lab` — 빈 상태·수동 추가·중복 차단·별칭 충돌·JSON/CSV 미리보기·승인 병합·필터·수정·삭제·스튜디오 코드 추천·사용 이력
 5. `test_05_library_flow` — 150개 로드·분야/난이도/검색/즐겨찾기·스마트 입력·기본/전문가 생성·편집·검수·복사·TXT 다운로드·공유 폴백·설명서·나만의 프롬프트 CRUD·초안 유지
@@ -136,6 +136,8 @@ python3 tests/test_prompt_lab.py
 20. `test_20_v19_version_cleanup_codes_csv_export_and_toast_pause` — v1.9 회귀 검증(버전 검사는 현재 `APP_VERSION` 2.1.0 · `sw.js` 캐시 `noah-prompt-lab-v2.1.0-r1` 기준): 소스 전체에 낡은 `v1.0`·파일 머리 `NOAH AI PROMPT LAB v1.x —` 문구 0건, 설정 AI 연동 배지 `기본 비활성 · 미지원`·스위치 `aria-label="AI 연동"`(상태를 이름에 넣지 않음)·앱 정보 `v2.1.0`, 순수 함수 `formulaGuard`(앞 공백·탭·전각 포함)·`unguardFormula`·`csvCell`·`exportCodesCSV`(BOM·CRLF·헤더·인용·중화)·`exportFilename`·`parseCSV` 왕복 비교, 0건이면 다운로드 0회+안내 토스트, 코드 추가 → 다운로드 바이트(EF BB BF·CRLF·인용·보호 `'`) → 삭제 → 내보낸 CSV를 가져오기로 왕복해 필드 전부 일치, 토스트 hover 1.1초 초과 유지(남은 시간으로 재개)·포커스 유지·포인터+포커스 동시 hold 후 한쪽만 떠나면 유지·터치 pointerenter는 일시정지 안 함, 모바일 390·320에서 내보내기 버튼 44px↑·안내 줄바꿈·넘침 0·대비 4.5:1↑·터치 44px↑
 21. `test_21_v20_settings_ia_esc_toast_and_dialog_keyboard` — v2.0 신규 기능: 앱 버전 2.1.0(`APP_VERSION` 한 곳)·`sw.js` 캐시 `noah-prompt-lab-v2.1.0-r1`·manifest·index.html, **Settings 5개 구역**(화면→데이터→AI 연동→앱 정보→위험 구역 순서·문서상 맨 마지막·진짜 `h2` 5개·카드 제목 `h3`·위험 구역 경고 아이콘/배지/“(2단계 확인)”·`(md)` 표기 제거)·현재 설정 요약(테마 바꾸면 요약도 따라옴)·구역 바로가기 5개(누르면 스크롤 + 제목으로 포커스)·초기화 모달 첫 포커스 「취소」와 Esc 후 호출 버튼 복귀, **Esc로 최근 토스트 하나만 닫기**(A·B 중 B만 → 포커스가 든 C만 → A → 없음이어도 오류 없음 · 모달이 열려 있으면 모달만 닫고 토스트 유지 · 입력 칸 안에서도 토스트만 닫고 글자는 유지), **대화상자 키보드**(열림 중 `#app` inert · 마지막→Tab→처음(닫기 버튼) · 처음→Shift+Tab→마지막 · Tab 14회 내내 안에 머무름 · Esc 닫힘 후 inert 해제·호출 버튼 포커스 복귀 · 겹친 모달 2개에서 Esc는 위 모달 하나만), **UX/UI 점검 패스**(390·320에서 설정 카드 제목 한 줄·버튼 아래 줄 전체 너비 44px↑·위험 구역 제목 폭·넘침 0·대비 4.5:1↑·터치 44px↑ / 모바일 대시보드 빠른 이동 `display:none`·1280에서는 표시), **SW 버전 뒤섞임 회귀 검사**(sw.js 소스에 `cache: 'reload'` install·`fetch(req, { cache: 'no-cache' })` network-first·`searchParams.delete('v')`·옛 `cache-first` 분기 없음 / index.html의 `css/styles.css?v=2.0.0`·`js/app.js?v=2.0.0` / app.js·index.html의 `updateViaCache: 'none'`·`reg.update()`·`controllerchange`·`__swReloaded` / 브라우저에서 SW 활성화 후 캐시 이름·키 30개(쿼리 없는 정규 주소)·버전 요청 200·**오프라인 새로고침에서도 열림**), **360×800(사용자 휴대폰 폭) 점검**(대시보드 `초급 60 · 중급 45 · 고급 45` 토막이 `· 중급 45`처럼 구분점을 다음 토막에 붙임·`임의 생성 없음` 한 덩어리·한 줄 높이≤24px·9개 메뉴 넘침 0·대비 4.5:1↑·터치 44px↑·라이트/다크 **단어 중간 줄바꿈 0**)
 22. `test_22_v21_link_preview_csv_module_exports_and_alertdialog` — v2.1 신규: **링크 미리보기 고착 수정**(`<title>NOAH AI PROMPT LAB</title>`·`document.title`에 버전 없음, `og:type/title/description/image`·`twitter:card`, `manifest.name` 버전 없음, 사이드바·설정 앱 정보에는 `v2.1.0` 그대로), **공용 `js/csv.js`** 순수 함수(`buildCSV` BOM·CRLF·텍스트 수식 중화·**숫자 칸은 중화 안 함**·RFC 4180 인용, `parseCSVTable` 왕복, `datedFilename`, `codes.js` re-export), **실험·리서치·이미지 설계 JSON/CSV 내보내기**(봉투 `kind`·`count`·`items`·`imageDataOmitted`, 이미지 JSON에 `dataUrl` 없음, CSV 헤더·보호 `'`), **Research CSV·JSON 왕복 가져오기**(내보내기 → 삭제 → 「템플릿·가져오기」에 CSV 붙여넣기 → 값 그대로 복원), UI 0건 안내(다운로드 0회+토스트), 실제 다운로드 파일 이름(`noah-research-YYYYMMDD.json/csv`·`noah-experiments-…`·`noah-image-designs-…`)·BOM 바이트, **`role="alertdialog"`**(확인 창·전체 초기화 모달: `aria-describedby` 본문 연결, 처음 포커스 「취소」, 단계별 설명 교체, Esc 복귀, 도움말 모달은 `dialog` 유지), 390·360·320 × 라이트/다크에서 세 화면 내보내기 버튼 44px↑·가로 넘침 0·대비 4.5:1↑·터치 44px↑·단어 중간 줄바꿈 0
+23. `test_23_v22_command_first_redesign` — v2.2 A안(대화·명령 입력 중심 홈) 전면 개편: 히어로 입력창 + 보내기 버튼 → Prompt Studio 즉시 분석·조립·저장 → 홈 최근 작업 리스트 노출, 빠른 실행 칩 7종, 접이식 「전체 자산 현황」, 컴팩트 상태 요약·백업 스트립, 390·360·320·1280 × 라이트/다크 넘침 0·대비·터치·단어 중간 줄바꿈 0·콘솔 오류 0
+24. `test_24_v23_badge_dedup_and_bottom_nav` — v2.3 신규: **배지 중복 정리**(홈 데스크톱은 히어로 알약 1곳만·상단 바 배지 숨김·사이드바 배지 0, 다른 8개 화면은 상단 바 배지 1곳만, 화면 맨 위 설명 공지는 배지 문구를 반복하지 않음, 모바일은 홈=히어로 알약·나머지 8개 화면=슬림 안내 줄 1곳 → 보이는 배지가 어느 화면에서든 정확히 1개), **모바일 하단 바 5칸 고정 균등**(라벨 `홈·스튜디오·코드 랩·라이브러리·더보기`, 가로 스크롤 없음·칸 폭 차 2px 이하·모든 칸 뷰포트 안·라벨 잘림 0·터치 44px↑ — 390·360·320), **더보기 시트**(`role=dialog`·`aria-modal`·`aria-expanded`·전체 메뉴 5개 링크·현재 항목 `aria-current`·선택 시 닫힘 후 실험 랩 이동·더보기 칸 활성·Esc 닫기·포커스 복귀), **360·390·320·1280 × 라이트/다크 전 화면** 넘침 0·대비 4.5:1↑·터치 44px↑·단어 중간 줄바꿈 0·콘솔 오류 0 + 시트 열린 상태 점검, 버전 `2.3.0`·자산 쿼리 `?v=2.3.0`·SW 캐시 `noah-prompt-lab-v2.3.0-r1`·`<title>` 버전 없음
 
 라이브 배포 검증(HTTP 200 · 로컬과 SHA-256 일치 · Service Worker 캐시 · 넘침 · 콘솔 오류 · 스크린샷):
 
@@ -404,10 +406,28 @@ localStorage 키 `noah_prompt_lab_v1`에 아래 상태를 JSON으로 저장합�
 - **버전**: 앱 `2.2.0`(`js/store.js`), `index.html` 자산 쿼리 `?v=2.2.0`, `sw.js` 캐시 `noah-prompt-lab-v2.2.0-r1`(셸 31개, `schemaVersion: 1` 유지 → 기존 백업 호환). `<title>`·`og:*`·`manifest.name`은 버전 없음 유지. 신규 테스트 `test_23_v22_command_first_redesign` 추가(총 23개).
 - **한계**: Command Composer는 로컬 규칙 기반 Prompt Studio로 연결될 뿐 실제 AI 모델과 대화하지 않는다(「로컬 규칙 기반 · AI 미연결」 그대로 표시). 최근 작업은 이 브라우저 저장소 기준이며 다른 기기·브라우저와 공유되지 않는다. 빠른 실행 칩 중 「이미지 17단계」·「A/B/C 실험」은 해당 화면으로 이동만 한다.
 
+## 7-13. v2.3 변경 사항 (2026-12-23)
+
+v2.2 라이브 스크린샷에서 직접 잡은 결함 3가지(데스크톱 중복 배지 3곳 · 모바일 하단 바 6번째 칸 잘림 · 홈 컴포저 안내·백업 스트립 빽빽함)를 고치고 전 화면 톤을 한 겹 다듬음.
+
+- **상태 배지 중복 제거 — 화면마다 「로컬 규칙 기반 · AI 미연결」 배지 정확히 1곳** (`js/app.js`·`js/views/*.js`·`css/styles.css`)
+  - 홈(데스크톱): 히어로 알약(`data-testid="ai-disclaimer"`) 1곳만. `body[data-route="dashboard"]`로 상단 바 배지(`.topbar-ai`)를 홈에서만 숨김. 사이드바 하단 `.ai-badge` 제거(메타 줄 `v2.3.0 · schema v1 · ? 도움말`은 유지).
+  - 다른 화면(데스크톱): 상단 바 배지 1곳만. 화면 맨 위 공지(스튜디오·라이브러리·이미지·실험)는 배지가 아니라 설명이므로 `.notice-top` 중립 스트립으로 가볍게 다듬고, 「로컬 규칙 기반 · AI 미연결」 문구를 반복하지 않고 설명만 남김(예: 스튜디오 「이 화면은 규칙으로 프롬프트를 조립하고 점검만 합니다 — AI가 답변을 생성하거나 결과를 보장하지 않습니다.」).
+  - 모바일(<960px, 상단 바 배지가 원래 숨겨짐): 홈은 히어로 알약, **나머지 8개 화면은 화면 맨 위에 슬림 안내 줄**(`data-testid="ai-mobile-note"`, `.ai-pill.ai-mobile-note`)을 붙여 모든 화면에서 최소 1곳이 항상 보이게 함. 더보기 시트 하단에도 같은 배지 + 버전 메타.
+- **모바일 하단 내비 5칸 고정 균등 분할 + 「더보기」 시트** (`js/app.js`·`css/styles.css`·`js/ui.js`)
+  - 하단 바를 `grid-template-columns: repeat(5, minmax(0, 1fr))` 5칸 고정으로 바꾸고 가로 스크롤·`scrollIntoView` 제거. 칸은 `홈 · 스튜디오 · 코드 랩 · 라이브러리 · 더보기`(맨 오른쪽 `<button id="bnMore" aria-haspopup="dialog" aria-expanded>`). ≤359px에서는 라벨 0.63rem·패딩 축소로 320px에서도 잘림 0.
+  - 더보기 시트는 기존 `openModal` 재사용(`size:'sheet'`, `role="dialog"`, `aria-modal`, 포커스 트랩·배경 inert·Esc·바깥 클릭·포커스 복귀). 제목 「전체 메뉴」, 부제 「이미지 · 실험 · 리서치 · 히스토리 · 설정」, `<nav aria-label="전체 메뉴">` 안에 5개 링크(아이콘·이름·한 줄 설명·개수) — 현재 화면 항목은 `aria-current="page"`와 강조색. 항목을 고르면 시트를 먼저 닫고(`api.close()`) 해시 이동, 화면이 시트 안 항목이면 「더보기」 칸에 `.is-active`·`aria-current="page"`. `openModal`에 `onClose` 콜백 추가(닫힘 시 `aria-expanded="false"` 동기화).
+- **홈 컴포저·백업 스트립 여백 + 전 화면 톤 미세 다듬기** (`js/views/dashboard.js`·`css/styles.css`)
+  - 컴포저 안내를 키캡(`<kbd class="kbd">Enter</kbd> · 「↑」 · Shift+Enter`)으로 분리하고 줄 간격·여백 확대(390에서 한 줄, 320에서 자연스럽게 두 줄). 히어로·섹션 간격 24px, 컴포저 라운드/패딩 확대.
+  - 백업 스트립: 패딩 13–15px·라운드 16px·제목·설명 간격 확보, ≤560px에서는 버튼을 아래 전체 폭 한 줄로 내려 글자 영역을 넓힘(높이 44px 유지).
+  - Prompt Studio·Library·Image·Experiment: 상단 설명 공지 경량화(중립 스트립), Studio 필드 간격·예시 칩 간격, Library 목록 카드 그림자 제거·라운드/패딩·제목 위계 조정.
+- **버전**: 앱 `2.3.0`(`js/store.js`), `index.html` 자산 쿼리 `?v=2.3.0`, `sw.js` 캐시 `noah-prompt-lab-v2.3.0-r1`(셸 31개 유지, `schemaVersion: 1`·기존 백업·8종 임포터 호환 — 신규 상태 필드 없음). `<title>`·`og:*`·`manifest.name`은 버전 없음 유지. 신규 테스트 `test_24_v23_badge_dedup_and_bottom_nav` 추가(총 24개). `test_02` 모바일 내비게이션 단언은 5칸+더보기 시트 구조에 맞게 정직하게 갱신.
+- **한계**: 더보기 시트는 Esc·바깥 클릭·X·항목 선택으로만 닫힌다(스와이프 제스처 없음). 하단 탭 사용자 커스터마이즈 없음(9개 고정). 모바일의 「AI 미연결」 안내 줄은 화면 맨 위 한 줄이라 스크롤을 내리면 화면 밖으로 지나간다(상단 바처럼 sticky는 아님). 홈 빠른 실행 칩 줄은 v2.2와 같이 가로 스크롤.
+
 ## 8. 접근성 · 반응형
 
-- 모바일(기본): 상단 바 + **하단 내비게이션**(가로 스크롤 9개 메뉴), 카드형 레이아웃
-- 데스크톱(≥960px): **고정 사이드바**(그룹형 9개 메뉴 · 개수 배지 · AI 미연결 배지)
+- 모바일(기본): 상단 바 + **하단 내비게이션 5칸 고정 균등**(v2.3: 홈·스튜디오·코드 랩·라이브러리·더보기 — 가로 스크롤 없음, 나머지 5개는 더보기 시트), 카드형 레이아웃
+- 데스크톱(≥960px): **고정 사이드바**(그룹형 9개 메뉴 · 개수 배지 · AI 미연결 배지는 상단 바 1곳에만)
 - 라이트/다크 테마, 글자 크기 4단계, 본문 대비 4.5:1 이상, 터치 타깃 44px 이상, 키보드 포커스 링, 스킵 링크, `prefers-reduced-motion` 대응
 - 키보드 단축키(v1.5): `?` / `Ctrl·⌘+/` 도움말 · `/` 현재 화면 검색창 · `g` 다음 `1~9` 메뉴 이동 · `Esc` 모달 닫기. 입력 칸 안에서는 동작하지 않음
 - 모바일 긴 프롬프트 편집(v1.6): 자동 높이 textarea(상한 520/220/200px) · Studio 결과 동작 줄 sticky(하단 내비게이션 위) · 복사 성공 시 버튼 「복사됨」 1.6초 전환 · Image 17단계 진행 막대(`role=progressbar`, `aria-valuenow`)와 완료/비어 있음 배지
@@ -423,3 +443,4 @@ localStorage 키 `noah_prompt_lab_v1`에 아래 상태를 JSON으로 저장합�
 - 링크 미리보기·버전 표기(v2.1): 문서 제목·`og:title`·`manifest.name`에 버전 없음(채팅 앱 미리보기 고착 방지) · 앱 안(사이드바 footer·설정 앱 정보·`window.NOAH_LAB.version`)에서만 `v2.1.0` 표시 · `og:image`는 `icons/icon-512.png`
 - 묶음 내보내기(v2.1): 실험·리서치·이미지 설계 저장 목록 카드에 JSON·CSV 버튼 한 줄 · 0건이면 다운로드 0회+안내 토스트 · UTF-8 BOM·CRLF·수식 중화(숫자 칸 제외)·날짜 파일 이름 · Research CSV·JSON 왕복 가져오기
 - alertdialog(v2.1): 확인 창·전체 초기화 모달 `role="alertdialog"` · `aria-describedby` 본문 연결 · 처음 포커스 「취소」 · 배경 클릭·Esc·X는 모두 취소 · 도움말·상세·IO 모달은 `dialog` 유지
+- 배지 1곳·하단 바 5칸(v2.3): 화면마다 「로컬 규칙 기반 · AI 미연결」 배지 정확히 1곳(홈=히어로 알약, 타 화면=상단 바, 모바일=상단 바 대신 화면 맨 위 슬림 안내 줄) · 사이드바 배지 제거 · 하단 바 `repeat(5, 1fr)` 균등(320·360·390에서 잘림 0·스크롤 0·44px↑) · 더보기 시트 `role="dialog"`·`aria-haspopup="dialog"`·`aria-expanded`·`aria-current="page"`·Esc 닫기·포커스 복귀

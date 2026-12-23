@@ -144,7 +144,7 @@ function openGuide() {
       <div class="step-guide-item"><span class="step-guide-num">6</span><div><strong>전달</strong> — 복사(안 되면 수동 복사 창), 공유(미지원 시 복사 대체), TXT 저장을 제공합니다. 기기·브라우저마다 동작이 다를 수 있습니다.</div></div>
       <div class="step-guide-item"><span class="step-guide-num">7</span><div><strong>나만의 프롬프트</strong> — 직접 만든 프롬프트를 추가·수정·삭제하고 같은 방식으로 생성·검수·저장합니다.</div></div>
     </div>
-    <div class="notice notice-warn"><strong>로컬 규칙 기반 · AI 미연결</strong> — 이 앱은 프롬프트를 조립·점검만 하며 실제 AI 답변을 생성하지 않습니다. 개인정보(주민번호·계좌·비밀번호)는 입력하지 마세요.</div>`,
+    <div class="notice notice-warn"><strong>이 앱은 프롬프트를 조립·점검만 합니다</strong> — 실제 AI 답변을 생성하지 않습니다. 개인정보(주민번호·계좌·비밀번호)는 입력하지 마세요.</div>`,
   });
 }
 
@@ -302,7 +302,7 @@ export function renderLibrary(root) {
   })() : `<div class="lib-detail lib-detail-empty"><div class="empty"><span class="empty-icon">${icon('book', 24)}</span><div class="empty-title">프롬프트를 선택하세요</div><div class="empty-desc">왼쪽 목록에서 주제를 고르면 스마트 입력 질문과 조립 도구가 여기에 표시됩니다.</div></div></div>`;
 
   root.innerHTML = `<div class="view" data-view="library">
-    <div class="notice notice-warn"><strong>로컬 규칙 기반 · AI 미연결</strong> — 6.6 원본 150개를 한 글자도 바꾸지 않고 보존했습니다. 생성·검수는 로컬 규칙으로만 동작합니다.</div>
+    <div class="notice notice-top"><strong>6.6 원본 150개를 한 글자도 바꾸지 않고 보존했습니다</strong> — 생성·검수는 로컬 규칙으로만 동작합니다. AI 모델에 연결하지 않습니다.</div>
 
     <section class="card">
       <div class="lib-toolbar">

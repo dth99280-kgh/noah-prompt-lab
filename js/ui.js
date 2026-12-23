@@ -281,7 +281,7 @@ function trapTabInside(e, wrap) {
   else if (!e.shiftKey && act === last) { e.preventDefault(); first.focus(); }
 }
 
-export function openModal({ title, subtitle = '', body, size = 'md', onMount = null, dismissible = true, role = 'dialog', describedBy = '', initialFocus = null }) {
+export function openModal({ title, subtitle = '', body, size = 'md', onMount = null, onClose = null, dismissible = true, role = 'dialog', describedBy = '', initialFocus = null }) {
   const root = document.getElementById('modal-root');
   const prevFocus = document.activeElement;
   const token = {};
@@ -308,6 +308,7 @@ export function openModal({ title, subtitle = '', body, size = 'md', onMount = n
     document.body.classList.toggle('modal-open', anyOpen);
     setBackgroundInert(anyOpen);
     if (prevFocus && typeof prevFocus.focus === 'function') { try { prevFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    if (typeof onClose === 'function') { try { onClose(result); } catch (e) { /* ignore */ } }
     if (typeof wrap._resolve === 'function') wrap._resolve(result);
   }
   function onKey(e) {

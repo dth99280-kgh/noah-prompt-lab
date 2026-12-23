@@ -667,7 +667,7 @@ export function renderExperiment(root) {
   })() : '';
 
   root.innerHTML = `<div class="view" data-view="experiment">
-    <div class="notice notice-warn"><strong>로컬 규칙 기반 · AI 미연결</strong> — 실험 점수는 사용자가 직접 관찰해 입력한 값만 사용합니다. 가상의 점수·연구 결과는 생성하지 않습니다.</div>
+    <div class="notice notice-top"><strong>실험 점수는 사용자가 직접 관찰해 입력한 값만 사용합니다</strong> — 가상의 점수·연구 결과는 생성하지 않습니다. AI 모델에 연결하지 않습니다.</div>
     <section class="card">
       <div class="card-head"><div><h2 class="card-title">${icon('experiment', 19)} 비교 실험 목록 <span class="badge badge-neutral">${experiments.length}건</span></h2><p class="card-sub">A / B / C 변형의 점수와 반복 실행을 한 실험으로 묶어 보관합니다. 여러 실험을 검색·필터하고 표로 나란히 비교할 수 있습니다.</p></div><button type="button" class="btn btn-sm" data-act="new" data-testid="exp-new-top">${icon('plus', 16)} 새 실험</button></div>
       ${listHTML}

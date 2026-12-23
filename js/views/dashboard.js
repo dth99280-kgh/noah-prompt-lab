@@ -156,7 +156,11 @@ export function renderDashboard(root) {
         <textarea id="commandInput" class="composer-input autogrow" data-testid="command-input" rows="1" data-autogrow-max="160" placeholder="예: 인스타그램 인물 화보 4컷 프롬프트 설계" enterkeyhint="send" spellcheck="false"></textarea>
         <button type="submit" class="composer-send" data-testid="command-send" aria-label="설계 시작 — Prompt Studio에서 분석하고 조립">${icon('arrowup', 22)}</button>
       </form>
-      <p class="composer-hint">Enter 또는 「↑」로 Prompt Studio에서 바로 분석·조립 · Shift+Enter 줄바꿈</p>
+      <p class="composer-hint">
+        <span class="hint-part"><kbd class="kbd">Enter</kbd> 또는 <kbd class="kbd">↑</kbd>로 바로 분석·조립</span>
+        <span class="hint-sep" aria-hidden="true">·</span>
+        <span class="hint-part"><kbd class="kbd">Shift</kbd>+<kbd class="kbd">Enter</kbd> 줄바꿈</span>
+      </p>
       <div class="qa-row" role="group" aria-label="빠른 실행">${quickActionsHTML}</div>
     </section>
 
