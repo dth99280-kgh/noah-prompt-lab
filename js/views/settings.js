@@ -1,0 +1,278 @@
+// Settings — 다크/라이트 · 글자 크기 · JSON 전체 백업 · 복원 미리보기(병합/덮어쓰기) · 6.6 localStorage 임포터 · 2단계 초기화 · AI 연동 분리 구역
+import { getState, update, validateBackup, applyBackup, scanLegacyKeys, previewLegacy66, applyLegacy66, resetAll, STORAGE_KEY, SCHEMA_VERSION, APP_VERSION, LEGACY_KEYS } from '../store.js';
+import { icon, esc, toast, fmtDateTime, openModal, confirmModal, downloadFile } from '../ui.js';
+import { applyAppearance, FONT_LABELS } from '../appearance.js';
+import { doBackup } from './dashboard.js';
+import { rerender } from '../router.js';
+
+const ui = { restoreText: '', restorePreview: null, restoreError: '', legacyScan: null, legacyPreview: null, legacyError: '', legacyPaste: '' };
+
+function previewRestore() {
+  ui.restoreError = ''; ui.restorePreview = null;
+  const text = ui.restoreText.trim();
+  if (!text) { ui.restoreError = '복원할 JSON 백업 내용을 붙여넣거나 파일을 선택하세요.'; return; }
+  let obj;
+  try { obj = JSON.parse(text); } catch (e) { ui.restoreError = `JSON 문법 오류: ${e.message}`; return; }
+  const v = validateBackup(obj);
+  if (!v.ok) { ui.restoreError = v.errors.join(' / '); return; }
+  ui.restorePreview = v;
+}
+
+function parseLegacyPaste() {
+  ui.legacyError = ''; ui.legacyPreview = null;
+  const text = ui.legacyPaste.trim();
+  if (!text) { ui.legacyError = '붙여넣은 JSON 내용이 없습니다.'; return; }
+  let obj;
+  try { obj = JSON.parse(text); } catch (e) { ui.legacyError = `JSON 문법 오류: ${e.message}`; return; }
+  const rawMap = {};
+  const known = new Set(LEGACY_KEYS.map((k) => k.key));
+  if (Array.isArray(obj)) rawMap['noah_66_custom'] = obj;
+  else if (obj && typeof obj === 'object') {
+    for (const k of Object.keys(obj)) if (known.has(k)) rawMap[k] = obj[k];
+    if (!Object.keys(rawMap).length) {
+      if ('custom' in obj || 'tests' in obj || 'workspace' in obj) {
+        if (Array.isArray(obj.custom)) rawMap['noah_66_custom'] = obj.custom;
+        if (obj.tests && typeof obj.tests === 'object') rawMap['noah_66_tests'] = obj.tests;
+        if (obj.workspace && typeof obj.workspace === 'object') rawMap['noah_66_workspace'] = obj.workspace;
+      } else if ('favorites' in obj || 'drafts' in obj) rawMap['noah-prompt-library-v4'] = obj;
+      else if ('accuracy' in obj || 'utility' in obj) rawMap['noah_prompt_test_records_v6'] = obj;
+    }
+  }
+  if (!Object.keys(rawMap).length) { ui.legacyError = '6.6 저장 데이터로 인식되는 키가 없습니다. (예: noah_66_custom, noah-prompt-library-v4 등)'; return; }
+  ui.legacyPreview = previewLegacy66(rawMap);
+}
+
+function openResetModal() {
+  const s = getState();
+  const step1 = `<div class="stack">
+    <p class="modal-msg">이 브라우저에 저장된 모든 앱 데이터를 초기화합니다. 라이브러리 원본 150개(코드 내장)는 그대로 남습니다.</p>
+    <div class="notice notice-warn"><strong>삭제될 항목:</strong> 비밀코드 ${s.codes.length}건 · 나만의 프롬프트 ${s.customPrompts.length}개 · 이미지 설계 ${s.imageProjects.length}건 · 실험 ${s.experiments.length}건 · 리서치 ${s.research.length}건 · 프롬프트 버전 ${s.promptVersions.length}건 · 히스토리 ${s.history.length}건 · 즐겨찾기 ${s.libraryFavorites.length}개 · 라이브러리 초안 ${Object.keys(s.libraryDrafts).length}건</div>
+    <div class="modal-actions"><button type="button" class="btn btn-ghost" id="rsCancel">취소</button><button type="button" class="btn btn-danger" id="rsNext" data-testid="reset-next">1단계 확인 → 다음</button></div>
+  </div>`;
+  const step2 = `<div class="stack">
+    <div class="notice notice-danger"><strong>2단계 · 마지막 확인</strong><br>이 작업은 되돌릴 수 없습니다. 필요한 데이터는 먼저 JSON 백업으로 내려받았는지 확인하세요.</div>
+    <label class="checkbox-row"><input type="checkbox" id="rsAgree"> 백업 없이 초기화한다는 것을 이해했습니다</label>
+    <div class="modal-actions"><button type="button" class="btn btn-ghost" id="rsBack">이전 단계</button><button type="button" class="btn btn-danger" id="rsGo" data-testid="reset-confirm" disabled>초기화 실행</button></div>
+  </div>`;
+  const api = openModal({ title: '전체 데이터 초기화 (2단계 확인)', size: 'sm', body: step1, dismissible: true });
+  function bindStep1() {
+    api.body.innerHTML = step1;
+    api.body.querySelector('#rsCancel').addEventListener('click', () => api.close());
+    api.body.querySelector('#rsNext').addEventListener('click', () => bindStep2());
+  }
+  function bindStep2() {
+    api.body.innerHTML = step2;
+    const agree = api.body.querySelector('#rsAgree'); const go = api.body.querySelector('#rsGo');
+    agree.addEventListener('change', () => { go.disabled = !agree.checked; });
+    api.body.querySelector('#rsBack').addEventListener('click', () => bindStep1());
+    go.addEventListener('click', () => {
+      if (!agree.checked) return;
+      resetAll();
+      ui.restorePreview = null; ui.restoreText = ''; ui.restoreError = ''; ui.legacyPreview = null; ui.legacyScan = null;
+      applyAppearance(getState());
+      api.close();
+      toast('모든 데이터를 초기화했습니다. (원본 라이브러리 150개는 유지)', 'success');
+      rerender();
+    });
+  }
+  bindStep1();
+}
+
+export function renderSettings(root) {
+  const s = getState();
+  const rp = ui.restorePreview;
+  const lp = ui.legacyPreview;
+
+  root.innerHTML = `<div class="view" data-view="settings">
+    <div class="notice notice-warn"><strong>브라우저 저장 데이터 경고</strong> — 모든 데이터는 이 브라우저의 로컬 저장소(localStorage · IndexedDB)에만 있습니다. 브라우저 데이터 삭제·비공개 모드·기기 변경 시 사라지므로, 중요한 내용은 <strong>JSON 전체 백업</strong>을 내려받아 보관하세요.</div>
+
+    <section class="card">
+      <div class="card-head"><div><h2 class="card-title">${icon('sun', 19)} 화면 설정</h2><p class="card-sub">테마와 글자 크기는 이 기기에 저장됩니다.</p></div></div>
+      <div class="setting-row">
+        <div class="setting-info"><div class="setting-name">테마</div><div class="setting-desc">라이트·다크 모두 본문 대비 4.5:1 이상을 유지합니다.</div></div>
+        <div class="segmented" role="group" aria-label="테마">
+          <button type="button" class="seg-btn ${s.settings.theme === 'light' ? 'is-active' : ''}" data-theme="light" aria-pressed="${s.settings.theme === 'light'}" data-testid="theme-light">${icon('sun', 15)} 라이트</button>
+          <button type="button" class="seg-btn ${s.settings.theme === 'dark' ? 'is-active' : ''}" data-theme="dark" aria-pressed="${s.settings.theme === 'dark'}" data-testid="theme-dark">${icon('moon', 15)} 다크</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info"><div class="setting-name">글자 크기</div><div class="setting-desc">현재: ${esc(FONT_LABELS[s.settings.fontSize] || '보통')} (${esc(s.settings.fontSize)})</div></div>
+        <div class="segmented" role="group" aria-label="글자 크기">
+          ${['sm', 'md', 'lg', 'xl'].map((f) => `<button type="button" class="seg-btn ${s.settings.fontSize === f ? 'is-active' : ''}" data-font="${f}" aria-pressed="${s.settings.fontSize === f}" data-testid="font-${f}">${esc(FONT_LABELS[f])}</button>`).join('')}
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h2 class="card-title">${icon('download', 19)} JSON 전체 백업</h2><p class="card-sub">스키마 v${SCHEMA_VERSION} · 마지막 백업: ${s.meta.lastBackupAt ? esc(fmtDateTime(s.meta.lastBackupAt)) : '없음'}</p></div><button type="button" class="btn" data-act="backup" data-testid="settings-backup">${icon('download', 17)} JSON 전체 백업 다운로드</button></div>
+      <p class="hint">백업 파일에는 비밀코드 ${s.codes.length} · 나만의 프롬프트 ${s.customPrompts.length} · 이미지 설계 ${s.imageProjects.length}(레퍼런스 이미지는 IndexedDB에만 있어 백업에 포함되지 않음) · 실험 ${s.experiments.length} · 리서치 ${s.research.length} · 프롬프트 버전 ${s.promptVersions.length} · 스튜디오 세션 ${s.studioSessions.length} · 히스토리 ${s.history.length} · 즐겨찾기 ${s.libraryFavorites.length} · 초안 ${Object.keys(s.libraryDrafts).length}이 들어 있습니다.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h2 class="card-title">${icon('upload', 19)} 백업 복원</h2><p class="card-sub">JSON을 불러와 검증·중복을 확인한 뒤 병합 또는 덮어쓰기를 선택합니다.</p></div></div>
+      <div class="stack">
+        <div class="row row-wrap">
+          <label class="btn btn-ghost btn-sm" style="cursor:pointer">${icon('file', 16)} 백업 파일 선택<input type="file" id="restoreFile" accept=".json,application/json" style="display:none" data-testid="restore-file"></label>
+          <span class="hint">또는 아래에 백업 JSON을 붙여넣으세요.</span>
+        </div>
+        <textarea class="textarea mono" id="restoreText" rows="4" spellcheck="false" placeholder='{"app":"noah-ai-prompt-lab","schemaVersion":1,"data":{...}}' aria-label="백업 JSON">${esc(ui.restoreText)}</textarea>
+        ${ui.restoreError ? `<div class="notice notice-danger" data-testid="restore-error">${esc(ui.restoreError)}</div>` : ''}
+        <div class="btn-row"><button type="button" class="btn btn-soft" data-act="preview-restore" data-testid="restore-preview-btn">${icon('eye', 17)} 복원 미리보기</button>${rp ? '<button type="button" class="btn btn-ghost" data-act="cancel-restore">지우기</button>' : ''}</div>
+        ${rp ? `<div class="card card-flat" data-testid="restore-preview">
+          <div class="card-head"><div><h3 class="card-title">${icon('shield', 18)} 복원 미리보기 <span class="badge badge-ok">검증 통과</span></h3><p class="card-sub">내보낸 시각: ${esc(rp.exportedAt ? fmtDateTime(rp.exportedAt) : '기록 없음')} · 파일 스키마 v${esc(rp.schemaVersion ?? '?')}</p></div></div>
+          <div class="stat-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+            ${Object.entries(rp.counts).map(([k, n]) => `<div class="summary-cell"><div class="k">${esc(k)}</div><div class="v">${n}</div></div>`).join('')}
+          </div>
+          ${rp.warnings.length ? `<div class="notice notice-warn mt-2">${rp.warnings.map(esc).join('<br>')}</div>` : ''}
+          <div class="notice notice-info mt-2" data-testid="restore-dups">
+            <strong>현재 데이터와 겹치는 항목</strong><br>
+            비밀코드 ${rp.duplicates.codes.length}건${rp.duplicates.codes.length ? ` (${esc(rp.duplicates.codes.slice(0, 5).join(', '))})` : ''} · 나만의 프롬프트 ${rp.duplicates.customPrompts.length}개 · 리서치 ${rp.duplicates.research.length}건 · 실험 ${rp.duplicates.experiments.length}건 · 이미지 설계 ${rp.duplicates.imageProjects.length}건 · 즐겨찾기 ${rp.duplicates.favoritesOverlap}개 · 초안 ${rp.duplicates.draftsOverlap}건
+            ${rp.duplicates.internalCodeDup ? `<br>백업 내부 코드 중복 ${rp.duplicates.internalCodeDup}건(첫 항목만 병합됩니다)` : ''}
+          </div>
+          <div class="btn-row mt-3">
+            <button type="button" class="btn" data-act="restore-merge" data-testid="restore-merge">${icon('layers', 17)} 병합으로 복원 (중복 건너뜀)</button>
+            <button type="button" class="btn btn-danger" data-act="restore-overwrite" data-testid="restore-overwrite">${icon('alert', 17)} 덮어쓰기로 복원</button>
+          </div>
+          <p class="fineprint mt-2">병합: 현재 데이터를 유지하고 백업의 새 항목만 추가합니다. 덮어쓰기: 현재 데이터를 모두 백업 내용으로 교체합니다(교체 전 상태는 히스토리에 스냅숏으로 남음).</p>
+        </div>` : ''}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h2 class="card-title">${icon('clock', 19)} 6.6 기존 localStorage 가져오기</h2><p class="card-sub">NOAH Prompt Library 6.6이 같은 브라우저(같은 출처)에 남긴 저장 데이터를 읽어 옵니다.</p></div></div>
+      <div class="stack">
+        <div class="row row-wrap">
+          <button type="button" class="btn btn-soft" data-act="legacy-scan" data-testid="legacy-scan">${icon('search', 17)} 현재 브라우저의 8종 키 읽기</button>
+          <span class="hint">원본 6.6은 파일로 열었다면 출처가 달라 키가 보이지 않을 수 있습니다. 그때는 6.6에서 내보낸 JSON을 붙여넣으세요.</span>
+        </div>
+        ${ui.legacyScan ? `<div class="card card-flat" data-testid="legacy-keys">
+          ${ui.legacyScan.map((k) => `<div class="key-status"><code>${esc(k.key)}</code><span class="grow muted">${esc(k.label)}</span><span class="badge ${k.present ? 'badge-ok' : 'badge-neutral'}">${k.present ? `있음 · ${k.size.toLocaleString()}자` : '없음'}</span></div>`).join('')}
+        </div>` : `<div class="card card-flat"><div class="key-status"><code>8종 키</code><span class="grow muted">${LEGACY_KEYS.map((k) => k.key).join(' · ')}</span><span class="badge badge-neutral">스캔 전</span></div></div>`}
+        <div class="field"><label class="field-label" for="legacyPaste">6.6 내보내기 JSON 붙여넣기 <span class="opt">선택</span></label><textarea class="textarea mono" id="legacyPaste" rows="3" spellcheck="false" placeholder='{"noah_66_custom":[...],"noah_66_workspace":{...}} 또는 6.6 추가 기록 JSON' aria-label="6.6 JSON">${esc(ui.legacyPaste)}</textarea></div>
+        ${ui.legacyError ? `<div class="notice notice-danger" data-testid="legacy-error">${esc(ui.legacyError)}</div>` : ''}
+        <div class="btn-row"><button type="button" class="btn btn-ghost btn-sm" data-act="legacy-paste-read" data-testid="legacy-paste-read">${icon('file', 16)} 붙여넣기 데이터 읽기</button></div>
+        ${lp ? `<div class="card card-flat" data-testid="legacy-preview">
+          <div class="card-head"><div><h3 class="card-title">${icon('eye', 18)} 6.6 가져오기 미리보기</h3><p class="card-sub">발견된 키 ${lp.summary.importedKeys}종${lp.errors.length ? ` · 읽기 실패 ${lp.errors.length}종` : ''}</p></div></div>
+          <dl class="kv">
+            <dt>즐겨찾기</dt><dd>${lp.summary.favorites}개 ${lp.additions.favorites.length ? `(${lp.additions.favorites.slice(0, 8).join(', ')}${lp.additions.favorites.length > 8 ? '…' : ''})` : ''}</dd>
+            <dt>초안</dt><dd>${lp.summary.drafts}건 → 라이브러리 초안으로 변환${lp.summary.workspace ? ` · 6.6 임시 작업: ${lp.summary.workspace.at ? esc(fmtDateTime(lp.summary.workspace.at)) : '시각 없음'} (선택 #${esc(String(lp.summary.workspace.selected ?? '-'))})` : ''}</dd>
+            <dt>나만의 프롬프트</dt><dd>${lp.summary.customPrompts}개 (제목·내용을 라이브러리 나만의 프롬프트로 변환)</dd>
+            <dt>테스트 기록</dt><dd>6.6 체크리스트 ${lp.summary.testRecords66}건 · 6.6 테스트 기록 ${lp.summary.promptTests}항목 (원본은 가져오기 기록에 보관)</dd>
+            <dt>6.4 연구 도구</dt><dd>${lp.summary.lab64 ? `사용 ${lp.summary.lab64.usage} · 개정 ${lp.summary.lab64.revisions} · A/B ${lp.summary.lab64.ab}` : '없음'}</dd>
+            <dt>6.5 도구</dt><dd>${lp.summary.lab65 ? `워크플로우 ${lp.summary.lab65.flows} · 품질 ${lp.summary.lab65.quality} · 사례 ${lp.summary.lab65.cases} · 버전 ${lp.summary.lab65.versions}` : '없음'}</dd>
+            <dt>UI 설정</dt><dd>${lp.summary.ui ? `테마 ${esc(String(lp.summary.ui.theme))} · 글자 ${esc(String(lp.summary.ui.font))}` : '없음'}</dd>
+          </dl>
+          ${lp.errors.length ? `<div class="notice notice-warn mt-2">${lp.errors.map(esc).join('<br>')}</div>` : ''}
+          <p class="hint mt-2">원본 키·값은 새 앱의 6.4/6.5 도구 기록을 제외하고 실제 변환 가능한 항목만 반영되며, 읽은 원본은 「가져오기 기록(imports66)」에 보관됩니다.</p>
+          <div class="btn-row mt-3"><button type="button" class="btn" data-act="legacy-apply" data-testid="legacy-apply">${icon('check', 17)} 가져오기 적용</button><button type="button" class="btn btn-ghost" data-act="legacy-cancel">취소</button></div>
+        </div>` : ''}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h2 class="card-title">${icon('trash', 19)} 데이터 초기화</h2><p class="card-sub">2단계 확인 후 모든 로컬 데이터를 삭제합니다. 원본 6.6 라이브러리 150개는 코드 내장이라 유지됩니다.</p></div><button type="button" class="btn btn-danger" data-act="reset" data-testid="settings-reset">${icon('trash', 17)} 전체 데이터 초기화</button></div>
+    </section>
+
+    <section class="card" style="border-style:dashed">
+      <div class="card-head"><div><h2 class="card-title">${icon('ai', 19)} AI 연동 <span class="badge badge-neutral">기본 비활성 · v1.0 미지원</span></h2><p class="card-sub">별도 구역으로 분리해 둔 설정입니다.</p></div>
+        <button type="button" class="switch" role="switch" aria-checked="false" aria-label="AI 연동 (비활성)" disabled></button>
+      </div>
+      <div class="notice notice-info">이 버전은 실제 AI 모델과 연결하지 않습니다. API 키·비용 결제 정보를 입력받거나 저장하지 않으며, 어떤 프롬프트도 외부 서버로 전송하지 않습니다. AI 연동이 필요하면 별도 모듈로 분리해 키는 사용자 기기 밖으로 나가지 않도록 설계해야 하며, 요금이 발생할 수 있습니다.</div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h2 class="card-title">${icon('info', 19)} 앱 정보</h2></div></div>
+      <dl class="kv">
+        <dt>앱 버전</dt><dd>NOAH AI PROMPT LAB v${esc(APP_VERSION)}</dd>
+        <dt>스키마 버전</dt><dd>schemaVersion: ${SCHEMA_VERSION}</dd>
+        <dt>저장 위치</dt><dd>localStorage「${esc(STORAGE_KEY)}」 · 이미지 IndexedDB「noah_prompt_lab_media」</dd>
+        <dt>원본 보존</dt><dd>NOAH Prompt Library 6.6 DATA 150개 (무손실) · 기존 localStorage 8종 읽기 임포터</dd>
+        <dt>미확보 자산</dt><dd>비밀코드 607건 · 기존 NOAH IMAGE ENGINE 연구 자료 — 임의 생성 없음</dd>
+        <dt>가져오기 기록</dt><dd>${s.imports66.length ? s.imports66.slice(0, 3).map((x) => `${esc(fmtDateTime(x.at))} · ${esc(x.source)}`).join(' / ') : '없음'}</dd>
+      </dl>
+    </section>
+  </div>`;
+
+  const $ = (sel) => root.querySelector(sel);
+
+  root.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => {
+    update((st) => { st.settings.theme = b.dataset.theme; });
+    applyAppearance(getState()); rerender();
+    toast(b.dataset.theme === 'dark' ? '다크 모드로 전환했습니다.' : '라이트 모드로 전환했습니다.', 'info');
+  }));
+  root.querySelectorAll('[data-font]').forEach((b) => b.addEventListener('click', () => {
+    update((st) => { st.settings.fontSize = b.dataset.font; });
+    applyAppearance(getState()); rerender();
+    toast(`글자 크기: ${FONT_LABELS[b.dataset.font]}`, 'info');
+  }));
+
+  $('[data-act="backup"]')?.addEventListener('click', () => {
+    const name = doBackup();
+    toast(`JSON 전체 백업을 내려받았습니다: ${name}`, 'success');
+    rerender();
+  });
+
+  const restoreTextEl = $('#restoreText');
+  restoreTextEl?.addEventListener('input', () => { ui.restoreText = restoreTextEl.value; });
+  $('#restoreFile')?.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0]; if (!file) return;
+    const fr = new FileReader();
+    fr.onload = () => { ui.restoreText = String(fr.result || ''); ui.restorePreview = null; ui.restoreError = ''; rerender(); toast(`「${file.name}」을 불러왔습니다. 복원 미리보기를 눌러 확인하세요.`, 'info'); };
+    fr.onerror = () => toast('파일을 읽지 못했습니다.', 'danger');
+    fr.readAsText(file);
+  });
+  $('[data-act="preview-restore"]')?.addEventListener('click', () => {
+    ui.restoreText = restoreTextEl ? restoreTextEl.value : ui.restoreText;
+    previewRestore(); rerender();
+    if (ui.restorePreview) toast('복원 미리보기를 만들었습니다. 중복과 병합/덮어쓰기를 확인하세요.', 'info');
+  });
+  $('[data-act="cancel-restore"]')?.addEventListener('click', () => { ui.restorePreview = null; ui.restoreError = ''; ui.restoreText = ''; rerender(); });
+
+  async function doRestore(mode) {
+    const v = ui.restorePreview; if (!v) return;
+    const label = mode === 'overwrite' ? '덮어쓰기로 복원' : '병합으로 복원';
+    const ok = await confirmModal({
+      title: label,
+      message: mode === 'overwrite' ? '현재 데이터를 모두 백업 내용으로 덮어씁니다. 계속할까요?' : '현재 데이터는 유지하고 백업의 새 항목만 추가합니다. 계속할까요?',
+      confirmLabel: label, danger: mode === 'overwrite',
+    });
+    if (!ok) return;
+    const res = applyBackup(v, mode);
+    ui.restorePreview = null; ui.restoreError = ''; ui.restoreText = '';
+    applyAppearance(getState());
+    rerender();
+    if (!res.ok) { toast('복원에 실패했습니다.', 'danger'); return; }
+    if (mode === 'overwrite') toast('백업 내용으로 덮어쓰기 복원했습니다.', 'success');
+    else toast(`병합 복원 완료 — 코드 +${res.added.codes} · 나만의 프롬프트 +${res.added.customPrompts} · 리서치 +${res.added.research} · 실험 +${res.added.experiments} · 이미지 +${res.added.imageProjects} · 즐겨찾기 +${res.added.libraryFavorites}`, 'success');
+  }
+  $('[data-act="restore-merge"]')?.addEventListener('click', () => doRestore('merge'));
+  $('[data-act="restore-overwrite"]')?.addEventListener('click', () => doRestore('overwrite'));
+
+  $('[data-act="legacy-scan"]')?.addEventListener('click', () => {
+    const scan = scanLegacyKeys();
+    ui.legacyScan = scan.map(({ raw, ...rest }) => rest);
+    const rawMap = {}; for (const k of scan) if (k.present) rawMap[k.key] = k.raw;
+    ui.legacyError = '';
+    if (!Object.keys(rawMap).length) { ui.legacyPreview = null; ui.legacyError = '현재 브라우저에서 6.6 저장 키 8종을 찾지 못했습니다. 6.6을 같은 주소에서 사용했거나, 내보낸 JSON을 붙여넣어 주세요.'; rerender(); toast('6.6 저장 데이터를 찾지 못했습니다.', 'info'); return; }
+    ui.legacyPreview = previewLegacy66(rawMap);
+    rerender();
+    toast(`6.6 저장 데이터 ${ui.legacyPreview.summary.importedKeys}종을 찾았습니다. 미리보기를 확인하세요.`, 'info');
+  });
+  $('#legacyPaste')?.addEventListener('input', (e) => { ui.legacyPaste = e.target.value; });
+  $('[data-act="legacy-paste-read"]')?.addEventListener('click', () => {
+    ui.legacyPaste = $('#legacyPaste') ? $('#legacyPaste').value : ui.legacyPaste;
+    parseLegacyPaste(); rerender();
+    if (ui.legacyPreview) toast('붙여넣은 6.6 데이터를 해석했습니다. 미리보기를 확인하세요.', 'info');
+  });
+  $('[data-act="legacy-cancel"]')?.addEventListener('click', () => { ui.legacyPreview = null; ui.legacyError = ''; ui.legacyPaste = ''; rerender(); });
+  $('[data-act="legacy-apply"]')?.addEventListener('click', () => {
+    if (!ui.legacyPreview) return;
+    const res = applyLegacy66(ui.legacyPreview);
+    ui.legacyPreview = null; ui.legacyError = ''; ui.legacyPaste = '';
+    applyAppearance(getState());
+    rerender();
+    toast(`6.6 데이터 가져오기 완료 — 즐겨찾기 +${res.favoritesAdded} · 초안 +${res.draftsAdded} · 나만의 프롬프트 +${res.customAdded}`, 'success');
+  });
+
+  $('[data-act="reset"]')?.addEventListener('click', openResetModal);
+}

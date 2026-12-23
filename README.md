@@ -1,0 +1,156 @@
+# 🧪 NOAH AI PROMPT LAB v1.0
+
+무료 · 오프라인 · 로컬 우선 **프롬프트 연구 도구** (무빌드 정적 웹앱 / PWA).
+HTML + CSS + Vanilla ES Modules + localStorage(+IndexedDB 이미지 보관) + Service Worker로 만들었으며, 빌드 도구(Node.js 등) 없이 GitHub Pages에서 그대로 동작합니다.
+
+> **로컬 규칙 기반 · AI 미연결** — 이 앱은 실제 AI 모델과 연결되어 있지 않습니다. 모든 분석·조립·검수는 기기 안의 로컬 규칙으로만 수행하며, 어떤 데이터도 외부 서버로 전송하지 않습니다.
+
+- 라이브: https://dth99280-kgh.github.io/noah-prompt-lab/
+- 원본 자산: `NOAH_Prompt_Library_6.6` 단일 HTML의 `const DATA` **150개**를 한 글자도 바꾸지 않고 무손실 이식
+
+---
+
+## 1. 9개 메뉴 기능
+
+| 메뉴 | 주요 기능 |
+|---|---|
+| **Dashboard** | 원본 150개 무결성 표시, 시크릿 코드 0건(원본 607건 미확보) 배지, 검증 등급 분포, 이미지 설계·실험·리서치 수, 마지막 백업 시각 알림과 백업 버튼, 빠른 이동, 최근 활동 |
+| **Prompt Studio** | 자연어 요청 → 목적·유형 분석(키워드 규칙) → 등록 코드 중 최대 3개 자동 추천(0건이면 「코드 미확보 · 코드 없이 규칙 조립」 안내) → 역할·맥락·작업·제약·출력 형식 조립(기본형/전문가형) → 규칙 기반 검수(12개 항목: 길이·역할·맥락·작업·제약·출력형식·검증·스마트입력·구체성·중복·모순·개인정보·주장·자리표시자) → 복사(폴백·수동 복사 모달) · 저장 · 직접 수정 · 버전 불러오기/삭제 |
+| **Secret Code Lab** | 빈 상태(「원본 607건 미확보 · 임의 생성 없음」), 코드 수동 추가/수정/삭제, **JSON·CSV 가져오기**(미리보기 → 중복·충돌 후보·형식 오류 탐지 → 체크한 항목만 사용자 승인 후 병합), 검색·분류·검증 등급 4단계(검증 완료/정의 확인/의미 추정/검증 대기)·별칭(aliases)·출처·충돌 감지·사용 이력 |
+| **Prompt Library** | 6.6 원본 **150개 무손실** + 분야 15종 필터 + 난이도·검색 + 즐겨찾기 + 스마트 입력 질문(`questions`) + 기본형/전문가형 생성 + 직접 편집 + 자동 검수 + 복사/공유/TXT 저장 + 사용 설명서 모달 + 나만의 프롬프트 추가·수정·삭제 |
+| **Image Engine** | **10개 핵심 기술 태그**(Reverse Prompting, Identity Lock, Structured Prompting, Constraint Prompting, Visual Anchoring, Negative Prompting, Iterative Refinement, Signature Branding, Character Consistency, Prompt Optimization), **17단계 정밀 설계**(목적별 자동 추천·선택 단계만 활성, 전부 필수 아님), 레퍼런스 이미지 로컬 등록(1280px JPEG 압축 → IndexedDB, 실패 시 인라인 폴백), **관찰 사실 vs 추정 정보 분리 입력**, 오류 유형 기록, 조합 프롬프트 생성·복사·버전 관리 |
+| **Experiment Lab** | A(간결 일반형) / B(외부 상세 원본형) / C(NOAH 최적화형) 비교 실험, 7개 항목 **100점 배점**(인물 정체성 25 · 명령 준수율 20 · 자연스러움/해부학 15 · 시각적 완성도 15 · 디테일 10 · 반복 일관성 10 · 효율성 5), 합계·평균·표준편차 실시간 자동 계산, 반복 결과·실패 원인 기록. **초기 가상 실험·점수 0건** |
+| **Research Center** | 외부 자료(프롬프트·이미지·PDF·강의·문서) 등록·수정·삭제, 출처/수집일/핵심 기술/중복 여부/검증 수준/가치/비용/판정(도입·부분 도입·보류·불필요) |
+| **History** | 프롬프트·코드·이미지 설계·실험·리서치·설정 변경 이력 조회, 유형/검색 필터, 최근 30건 **스냅숏 복원**(복원 직전 상태도 스냅숏으로 남아 재복원 가능), 이력 비우기 |
+| **Settings** | 다크/라이트 모드, 글자 크기 4단계, **JSON 전체 백업 다운로드**, **복원 미리보기**(스키마 검증·항목 수·현재 데이터와 중복 확인 → 병합/덮어쓰기 선택), **6.6 기존 localStorage 8종 읽기 임포터**(붙여넣기 경로 포함), 데이터 초기화(2단계 확인), `schemaVersion: 1`, AI 연동 분리 구역(기본 비활성·키/비용 입력·저장 없음 안내), 브라우저 저장 데이터 백업 경고 |
+
+### 실험 점수 계산식 (Experiment Lab)
+- 변형 합계 = 7개 항목 점수 합 (최대 100, 항목별 상한으로 자동 보정)
+- 변형 평균 = 합계 ÷ 7
+- 전체 평균 = 점수가 1개 이상 입력된 변형들의 모든 항목 점수 산술평균 (μ)
+- 표준편차 = √(Σ(x − μ)² ÷ N) — **모표준편차**
+- 최고 점수 변형 = 합계가 가장 큰 변형
+
+모든 계산은 브라우저에서 즉시 이루어지며 서버로 전송되지 않습니다.
+
+---
+
+## 2. 원본 6.6 보존 범위 (무손실)
+
+- 대상: `NOAH_Prompt_Library_6.6-*.html` 안의 `const DATA = [...]` **정확히 150개**
+  - 15개 분야 × 10개, 난이도 초급 60 / 중급 45 / 고급 45, id 1~150
+  - 항목 필드: `id, cat, topic, level, fields, rule, format, questions[{label,key}], task, check[]`
+- 추출 방법: `scripts/extract_66.py` — 원본 HTML에서 `const DATA=[...];` 구간을 JSON으로 그대로 파싱해
+  `js/data-library66.json`과 `js/data-library66.js`(ES Module)로 기록합니다. 값 변형·요약·재작성 없음.
+- 자동 검증: `tests/test_prompt_lab.py::test_01_data_lossless_150`이 원본 HTML의 `DATA`와
+  앱이 로드한 `LIBRARY66`을 **필드별 100% 동일**한지 비교합니다.
+- 기존 localStorage 키 8종 읽기 임포터: `noah-prompt-library-v4`, `noah_prompt_test_records_v6`,
+  `noah_prompt_lab64`, `noah_prompt_lab65`, `noah_ui_651`, `noah_66_custom`, `noah_66_tests`, `noah_66_workspace`
+  - 변환: 즐겨찾기 → 라이브러리 즐겨찾기, 초안(v4·66 workspace) → 라이브러리 초안, `noah_66_custom` → 나만의 프롬프트,
+    `noah_ui_651` → 테마·글자 크기. 테스트 기록·6.4/6.5 도구 데이터는 원본 그대로 `imports66`(가져오기 기록)에 보관합니다.
+
+### 의도적으로 만들지 않은 것 (미확보 자산)
+- **비밀코드 607건**과 기존 **NOAH IMAGE ENGINE 연구 자료**는 제공되지 않았으므로 **0건의 빈 상태**로 시작합니다.
+- 임의의 607개 코드, 가상 실험 점수·연구 결과·예시 데이터는 생성하지 않았습니다. (초기 상태: 코드 0 · 실험 0 · 리서치 0)
+
+---
+
+## 3. 한계 (정직한 범위)
+
+- **AI 미연결**: 프롬프트 조립·검수·추천은 모두 키워드·정규식·규칙 기반입니다. 실제 AI 답변 품질·정확도·안전성을 보증하지 않으며, AI 호출·이미지 생성은 하지 않습니다.
+- **6.6 localStorage 임포터**: 브라우저 보안 정책상 다른 출처(예: 파일로 연 6.6 HTML)의 localStorage는 직접 읽을 수 없습니다. 같은 주소에서 6.6을 사용한 경우에만 「현재 브라우저의 8종 키 읽기」가 보이며, 그 외에는 6.6에서 내보낸 JSON을 붙여넣어 가져옵니다.
+- **백업 범위**: JSON 백업에는 상태 전체가 들어가지만, IndexedDB에 보관된 레퍼런스 이미지(압축 JPEG)는 백업 파일에 포함되지 않습니다.
+- **실기기 검증**: 자동 검증은 데스크톱/모바일 뷰포트를 에뮬레이션한 Chromium(Playwright)에서 수행했습니다. 실제 안드로이드 기기의 클립보드·공유·다운로드 동작은 브라우저·OS에 따라 다를 수 있으며, 별도 실기기 검증은 하지 않았습니다.
+- **저장 위치**: 모든 데이터는 현재 브라우저의 localStorage(`noah_prompt_lab_v1`)와 IndexedDB(`noah_prompt_lab_media`)에만 있습니다. 브라우저 데이터를 지우면 사라집니다.
+
+---
+
+## 4. 실행 방법
+
+빌드 과정은 없습니다. 저장소 루트를 정적 HTTP 서버로 열면 됩니다.
+
+```bash
+python3 -m http.server 8080
+# http://localhost:8080/
+```
+
+ES Modules와 Service Worker를 사용하므로 `file://`이 아닌 HTTP(S)에서 여는 것을 권장합니다.
+GitHub Pages에서는 저장소 루트를 그대로 배포합니다.
+
+## 5. 테스트 방법
+
+```bash
+# 필요: Python 3.12 + playwright (Chromium)
+export NOAH_66_SRC=/path/to/NOAH_Prompt_Library_6.6.html   # 원본 6.6 HTML (무손실 대조용)
+LD_LIBRARY_PATH=/workspace/pwlibs/usr/lib/x86_64-linux-gnu:/workspace/.libs/usr/lib/x86_64-linux-gnu \
+python3 tests/test_prompt_lab.py
+```
+
+`tests/test_prompt_lab.py`는 로컬 서버를 띄워 Playwright Chromium으로 11개 테스트를 실행합니다.
+
+1. `test_01_data_lossless_150` — 원본 6.6 `DATA` 150개와 추출 데이터 필드별 100% 일치, 15분야·60/45/45 확인
+2. `test_02_navigation_all_menus` — 데스크톱 사이드바 / 모바일 하단 내비게이션으로 9개 메뉴 이동
+3. `test_03_studio_flow` — 분석·조립(기본/전문가)·검수·클립보드 복사·수정·버전 저장/불러오기·수동 복사 폴백·새로고침 유지
+4. `test_04_secret_code_lab` — 빈 상태·수동 추가·중복 차단·별칭 충돌·JSON/CSV 미리보기·승인 병합·필터·수정·삭제·스튜디오 코드 추천·사용 이력
+5. `test_05_library_flow` — 150개 로드·분야/난이도/검색/즐겨찾기·스마트 입력·기본/전문가 생성·편집·검수·복사·TXT 다운로드·공유 폴백·설명서·나만의 프롬프트 CRUD·초안 유지
+6. `test_06_image_engine` — 10태그·17단계·목적 프리셋 자동 추천·레퍼런스 압축 등록(관찰/추정 분리)·오류 유형·조합 프롬프트·복사·버전·IndexedDB 썸네일 복원
+7. `test_07_experiment_lab_math` — A/B/C 초안·21점 입력·합계/평균/표준편차 수학 검증·최대값 보정·반복 결과·실패 원인·저장/재열기
+8. `test_08_research_center` — 등록·판정 필터·검색·수정·삭제·새로고침 유지
+9. `test_09_history_restore` — 이력 필터·스냅숏 복원·복원 취소·이력 비우기
+10. `test_10_settings_backup_restore_reset_legacy` — 테마/글자 크기·JSON 백업 다운로드·2단계 초기화·복원 미리보기(병합/덮어쓰기)·잘못된 백업 오류·6.6 localStorage 8종 임포터·붙여넣기 경로
+11. `test_11_responsive_overflow_contrast_touch` — 390×844 · 320×568 · 1280×800에서 9개 메뉴 가로 넘침 0, 라이트/다크 대비 4.5:1(작은 글씨 3:1) 검사, 44px 터치 타깃, 콘솔 오류 0
+
+라이브 배포 검증(HTTP 200 · 로컬과 SHA-256 일치 · Service Worker 캐시 · 넘침 · 콘솔 오류 · 스크린샷):
+
+```bash
+python3 tests/live_verify.py --url https://dth99280-kgh.github.io/noah-prompt-lab/
+```
+
+## 6. 파일 구조
+
+```
+index.html                 앱 셸
+manifest.webmanifest       PWA 매니페스트
+sw.js                      Service Worker (v1.0.0 셸 캐시, navigation network-first)
+css/styles.css             디자인 시스템 · 반응형 · 다크/라이트 · 글자 크기
+icons/                     icon.svg · icon-192.png · icon-512.png
+js/
+  app.js                   셸 · 해시 라우터 · 테마/글자 크기 · SW 등록
+  router.js                해시 라우터 헬퍼
+  appearance.js            테마·글자 크기 적용
+  constants.js             메뉴 · 10태그 · 17단계 · 6목적 프리셋 · 실험 7항목 · 분석 규칙
+  store.js                 상태 스키마(v1) · localStorage · 히스토리/스냅숏 · 백업/복원 · 6.6 임포터
+  audit.js                 규칙 기반 검수 · 개인정보/주장 탐지
+  idb.js                   IndexedDB 이미지 래퍼
+  ui.js                    DOM 헬퍼 · 아이콘 · 모달 · 토스트 · 복사(폴백) · 다운로드
+  data-library66.js/.json  6.6 DATA 150개 무손실 데이터
+  views/                   dashboard · studio · codes · library · image · experiment · research · history · settings
+scripts/extract_66.py      6.6 HTML → data-library66 추출 스크립트
+scripts/make_icons.py      PNG 아이콘 생성 스크립트
+tests/test_prompt_lab.py   로컬 자동 검증 11종 (Playwright)
+tests/live_verify.py       라이브 검증 + 대표 스크린샷
+```
+
+## 7. 데이터 스키마 (`schemaVersion: 1`)
+
+localStorage 키 `noah_prompt_lab_v1`에 아래 상태를 JSON으로 저장합니다.
+
+```
+{ schemaVersion: 1,
+  meta: { appVersion, createdAt, updatedAt, lastBackupAt },
+  settings: { theme: 'light'|'dark', fontSize: 'sm'|'md'|'lg'|'xl', aiIntegration: false },
+  libraryFavorites: number[], libraryDrafts: { [libraryId]: { answers, extra, mode, edited } },
+  customPrompts: [...], codes: [...], studioSessions: [...], promptVersions: [...],
+  imageProjects: [...], experiments: [...], research: [...],
+  history: [{ id, at, kind, action, target, summary, snapshot|null }],
+  imports66: [...] }
+```
+
+- 레퍼런스 이미지는 IndexedDB `noah_prompt_lab_media`(store `images`)에 압축 JPEG dataURL로 보관합니다(실패 시 상태에 인라인 폴백).
+- 히스토리는 최근 30건만 스냅숏을 보관하고, 오래된 기록은 활동 로그만 남깁니다(최대 250건).
+
+## 8. 접근성 · 반응형
+
+- 모바일(기본): 상단 바 + **하단 내비게이션**(가로 스크롤 9개 메뉴), 카드형 레이아웃
+- 데스크톱(≥960px): **고정 사이드바**(그룹형 9개 메뉴 · 개수 배지 · AI 미연결 배지)
+- 라이트/다크 테마, 글자 크기 4단계, 본문 대비 4.5:1 이상, 터치 타깃 44px 이상, 키보드 포커스 링, 스킵 링크, `prefers-reduced-motion` 대응

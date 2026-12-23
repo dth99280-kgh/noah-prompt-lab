@@ -1,0 +1,173 @@
+// NOAH AI PROMPT LAB v1.0 — 앱 셸 · 해시 라우터 · 테마/글자 크기 · PWA 등록
+import { ROUTES } from './constants.js';
+import { getState, subscribe, update, getLoadProblem } from './store.js';
+import { applyAppearance, FONT_LABELS } from './appearance.js';
+import { icon, esc, toast } from './ui.js';
+import { parseHash, setRouteHandler, setCurrentRoute } from './router.js';
+import { renderDashboard } from './views/dashboard.js';
+import { renderStudio } from './views/studio.js';
+import { renderCodes } from './views/codes.js';
+import { renderLibrary } from './views/library.js';
+import { renderImage } from './views/image.js';
+import { renderExperiment } from './views/experiment.js';
+import { renderResearch } from './views/research.js';
+import { renderHistory } from './views/history.js';
+import { renderSettings } from './views/settings.js';
+
+const VIEWS = {
+  dashboard: renderDashboard,
+  studio: renderStudio,
+  codes: renderCodes,
+  library: renderLibrary,
+  image: renderImage,
+  experiment: renderExperiment,
+  research: renderResearch,
+  history: renderHistory,
+  settings: renderSettings,
+};
+
+const FONT_ORDER = ['sm', 'md', 'lg', 'xl'];
+let lastRoute = null;
+
+function navCount(routeId) {
+  const s = getState();
+  switch (routeId) {
+    case 'library': return `${150 + s.customPrompts.length}`;
+    case 'codes': return s.codes.length ? `${s.codes.length}` : null;
+    case 'experiment': return s.experiments.length ? `${s.experiments.length}` : null;
+    case 'research': return s.research.length ? `${s.research.length}` : null;
+    case 'history': return s.history.length ? `${s.history.length}` : null;
+    default: return null;
+  }
+}
+
+function sidebarHTML() {
+  const groups = [...new Set(ROUTES.map((r) => r.group))];
+  const nav = groups.map((g) => `<div class="side-group"><div class="side-group-label">${esc(g)}</div>${ROUTES.filter((r) => r.group === g).map((r) => {
+    const c = navCount(r.id);
+    return `<a class="nav-item" href="#/${r.id}" data-route="${r.id}">${icon(r.icon, 19)}<span class="grow">${esc(r.label)}</span><span class="nav-count" data-count-for="${r.id}" ${c === null ? 'hidden' : ''}>${c ?? ''}</span></a>`;
+  }).join('')}</div>`).join('');
+  return `<div class="side-brand">
+      <div class="brand-mark">${icon('spark', 20)}</div>
+      <div class="side-brand-text"><div class="side-brand-name">NOAH PROMPT LAB</div><div class="side-brand-sub">AI Prompt Research Tool</div></div>
+    </div>
+    <nav aria-label="주 메뉴">${nav}</nav>
+    <div class="side-foot">
+      <span class="ai-badge">${icon('alert', 15)} 로컬 규칙 기반 · AI 미연결</span>
+      <div class="side-foot-meta">v1.0.0 · schema v1<br>데이터는 이 브라우저에만 저장</div>
+    </div>`;
+}
+
+function bottomNavHTML() {
+  return ROUTES.map((r) => `<a class="bn-item" href="#/${r.id}" data-route="${r.id}">${icon(r.icon, 20)}<span>${esc(r.short)}</span></a>`).join('');
+}
+
+function topbarHTML() {
+  return `<div class="topbar-brand">
+      <div class="brand-mark">${icon('spark', 19)}</div>
+      <div class="topbar-title-wrap"><h1 class="topbar-title" id="pageTitle">대시보드</h1><p class="topbar-sub" id="pageSub"></p></div>
+    </div>
+    <div class="topbar-actions">
+      <span class="ai-badge topbar-ai">${icon('alert', 14)} 로컬 규칙 기반 · AI 미연결</span>
+      <button type="button" class="icon-btn" id="btnTheme" aria-label="다크·라이트 모드 전환" title="테마 전환"></button>
+      <button type="button" class="icon-btn" id="btnFont" aria-label="글자 크기 변경" title="글자 크기 변경"><span aria-hidden="true" style="font-weight:850;font-size:1.05rem">가</span></button>
+    </div>`;
+}
+
+function updateNavCounts() {
+  document.querySelectorAll('[data-count-for]').forEach((el) => {
+    const c = navCount(el.dataset.countFor);
+    if (c === null) { el.hidden = true; el.textContent = ''; } else { el.hidden = false; el.textContent = c; }
+  });
+}
+
+function updateThemeButton() {
+  const btn = document.getElementById('btnTheme');
+  if (!btn) return;
+  const dark = getState().settings.theme === 'dark';
+  btn.innerHTML = icon(dark ? 'sun' : 'moon', 20);
+}
+
+function renderRoute() {
+  const routeId = parseHash();
+  const route = ROUTES.find((r) => r.id === routeId) || ROUTES[0];
+  setCurrentRoute(route.id);
+  const titleEl = document.getElementById('pageTitle');
+  const subEl = document.getElementById('pageSub');
+  if (titleEl) titleEl.textContent = route.title;
+  if (subEl) subEl.textContent = route.sub;
+  document.title = `${route.title} · NOAH AI PROMPT LAB v1.0`;
+
+  document.querySelectorAll('[data-route]').forEach((a) => {
+    const on = a.dataset.route === route.id;
+    a.classList.toggle('is-active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    if (on && a.classList.contains('bn-item') && typeof a.scrollIntoView === 'function') {
+      try { a.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* ignore */ }
+    }
+  });
+
+  const main = document.getElementById('main');
+  const view = VIEWS[route.id] || renderDashboard;
+  view(main);
+  updateNavCounts();
+  updateThemeButton();
+  if (lastRoute !== route.id) {
+    lastRoute = route.id;
+    window.scrollTo(0, 0);
+    try { main.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+}
+
+function bindTopbar() {
+  document.getElementById('btnTheme')?.addEventListener('click', () => {
+    update((st) => { st.settings.theme = st.settings.theme === 'dark' ? 'light' : 'dark'; });
+    applyAppearance(getState());
+    renderRoute();
+    toast(getState().settings.theme === 'dark' ? '다크 모드로 전환했습니다.' : '라이트 모드로 전환했습니다.', 'info');
+  });
+  document.getElementById('btnFont')?.addEventListener('click', () => {
+    const cur = getState().settings.fontSize;
+    const next = FONT_ORDER[(FONT_ORDER.indexOf(cur) + 1) % FONT_ORDER.length];
+    update((st) => { st.settings.fontSize = next; });
+    applyAppearance(getState());
+    renderRoute();
+    toast(`글자 크기: ${FONT_LABELS[next]}`, 'info');
+  });
+}
+
+function boot() {
+  applyAppearance(getState());
+  document.getElementById('sidebar').innerHTML = sidebarHTML();
+  document.getElementById('bottomnav').innerHTML = bottomNavHTML();
+  document.getElementById('topbar').innerHTML = topbarHTML();
+  bindTopbar();
+  if (!location.hash) { try { history.replaceState(null, '', '#/dashboard'); } catch (e) { location.hash = '#/dashboard'; } }
+  setRouteHandler(renderRoute);
+
+  subscribe((reason) => {
+    if (reason === 'quota') { toast('브라우저 저장 공간이 부족해 저장하지 못했습니다. 설정에서 JSON 백업 후 데이터를 정리하세요.', 'danger'); return; }
+    updateNavCounts();
+    updateThemeButton();
+    if (reason === 'restore' || reason === 'reset' || reason === 'import') applyAppearance(getState());
+  });
+
+  renderRoute();
+  const problem = getLoadProblem();
+  if (problem) toast(problem, 'warn');
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').then((reg) => { window.__swReg = reg; }).catch(() => { /* 오프라인 캐시는 선택 기능 */ });
+    });
+  }
+
+  // 테스트·진단용 읽기 전용 핸들 (상태를 직접 수정하지 않음)
+  window.NOAH_LAB = {
+    version: '1.0.0',
+    routes: ROUTES.map((r) => r.id),
+    getState: () => getState(),
+  };
+}
+
+boot();

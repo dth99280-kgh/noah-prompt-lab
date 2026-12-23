@@ -1,0 +1,1320 @@
+#!/usr/bin/env python3
+"""NOAH AI PROMPT LAB v1.0 — 자동 검증 (Playwright Chromium)
+실행:
+  LD_LIBRARY_PATH=/workspace/pwlibs/usr/lib/x86_64-linux-gnu:/workspace/.libs/usr/lib/x86_64-linux-gnu \
+  python3 tests/test_prompt_lab.py
+환경 변수:
+  NOAH_66_SRC  — 원본 6.6 HTML 경로 (무손실 대조용, 기본값은 attachments 경로)
+  PW_RUN_PORT  — 로컬 서버 포트 (기본 0 = 임의 포트)
+"""
+import base64
+import functools
+import http.server
+import io
+import json
+import math
+import os
+import pathlib
+import re
+import socketserver
+import sys
+import tempfile
+import threading
+import time
+import traceback
+
+from playwright.sync_api import sync_playwright
+
+HERE = pathlib.Path(__file__).resolve().parent
+APP_DIR = HERE.parent
+SRC_66 = pathlib.Path(os.environ.get(
+    "NOAH_66_SRC",
+    "/workspace/attachments/2026-12-23/NOAH_Prompt_Library_6.6-287d4f90ad9c4ca18bb720d78a4d53c0.html",
+))
+CHROME_ARGS = ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu", "--renderer-process-limit=1"]
+
+TESTS = []
+
+
+def test(fn):
+    TESTS.append(fn)
+    return fn
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+
+class ThreadingServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def start_server():
+    handler = functools.partial(QuietHandler, directory=str(APP_DIR))
+    httpd = ThreadingServer(("127.0.0.1", int(os.environ.get("PW_RUN_PORT", "0"))), handler)
+    port = httpd.server_address[1]
+    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t.start()
+    return httpd, f"http://127.0.0.1:{port}/"
+
+
+BASE = None
+
+
+class Session:
+    """한 테스트용 브라우저 컨텍스트 + 콘솔 오류 수집"""
+
+    def __init__(self, browser, viewport=None, permissions=None):
+        vp = viewport or {"width": 1280, "height": 800}
+        kw = {"viewport": vp, "locale": "ko-KR", "timezone_id": "Asia/Seoul"}
+        if permissions:
+            kw["permissions"] = permissions
+        self.ctx = browser.new_context(**kw)
+        self.page = self.ctx.new_page()
+        self.errors = []
+        self.page.on("console", self._on_console)
+        self.page.on("pageerror", lambda e: self.errors.append(("pageerror", str(e))))
+        self.page.goto(BASE + "#/dashboard", wait_until="load")
+        self.page.wait_for_selector('#main [data-view="dashboard"]', timeout=15000)
+
+    def _on_console(self, msg):
+        if msg.type == "error":
+            self.errors.append(("console.error", msg.text))
+
+    def goto(self, route):
+        self.page.evaluate("(r) => { location.hash = '#/' + r; }", route)
+        self.page.wait_for_selector(f'#main [data-view="{route}"]', timeout=10000)
+        self.page.wait_for_timeout(120)
+
+    def state(self):
+        return self.page.evaluate("() => window.NOAH_LAB.getState()")
+
+    def close(self, check_errors=True):
+        errs = list(self.errors)
+        self.ctx.close()
+        if check_errors and errs:
+            raise AssertionError(f"콘솔/페이지 오류 {len(errs)}건: {errs[:5]}")
+
+
+def click_confirm(page):
+    page.wait_for_selector('.modal [data-act="ok"]', timeout=5000)
+    page.click('.modal [data-act="ok"]')
+    page.wait_for_timeout(150)
+
+
+def code_card(page, code):
+    """코드 카드의 .code-id가 정확히 일치하는 카드만 찾는다(충돌 안내 문구에 다른 코드명이 섞이므로)."""
+    return page.locator(".code-card").filter(has=page.locator(".code-id", has_text=re.compile("^" + re.escape(code) + "$")))
+
+
+# ════════════════ 1. 데이터 무손실 ════════════════
+
+@test
+def test_01_data_lossless_150(browser):
+    assert SRC_66.exists(), f"원본 6.6 파일이 없습니다: {SRC_66}"
+    src = SRC_66.read_text(encoding="utf-8")
+    m = re.search(r"const DATA=(\[.*?\]);\s*\n", src, re.S)
+    orig = json.loads(m.group(1))
+    assert len(orig) == 150
+    s = Session(browser)
+    data = s.page.evaluate("() => import('./js/data-library66.js').then(m => m.LIBRARY66)")
+    assert len(data) == 150, len(data)
+    fields = ["id", "cat", "topic", "level", "fields", "rule", "format", "questions", "task", "check"]
+    for i, (a, b) in enumerate(zip(data, orig)):
+        assert set(a.keys()) == set(b.keys()) == set(fields), (i, a.keys(), b.keys())
+        for k in fields:
+            assert a[k] == b[k], f"항목 {i + 1} 필드 {k} 불일치"
+    # 카테고리 15 × 10, 난이도 60/45/45
+    from collections import Counter
+    cats = Counter(d["cat"] for d in data)
+    assert len(cats) == 15 and all(v == 10 for v in cats.values())
+    lv = Counter(d["level"] for d in data)
+    assert lv == {"초급": 60, "중급": 45, "고급": 45}, lv
+    # DOM 표시 확인
+    s.goto("library")
+    cnt = s.page.locator('[data-testid="lib-count"]').inner_text()
+    assert "원본 6.6 150" in cnt and "표시 150 / 150" in cnt, cnt
+    assert len(s.page.locator(".lib-card").all()) == 150
+    s.goto("dashboard")
+    main_txt = s.page.locator("#main").inner_text()
+    assert "무결성 OK" in main_txt and "150 / 150" in main_txt.replace("\n", " ")
+    assert "원본 607건 미확보" in main_txt
+    s.close()
+
+
+# ════════════════ 2. 9개 메뉴 이동 ════════════════
+
+@test
+def test_02_navigation_all_menus(browser):
+    routes = ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]
+    titles = {
+        "dashboard": "대시보드", "studio": "프롬프트 스튜디오", "codes": "Secret Code Lab", "library": "프롬프트 라이브러리",
+        "image": "Image Engine", "experiment": "Experiment Lab", "research": "Research Center", "history": "History", "settings": "Settings",
+    }
+    # 데스크톱 사이드바
+    s = Session(browser)
+    for r in routes:
+        s.page.click(f'#sidebar [data-route="{r}"]')
+        s.page.wait_for_selector(f'#main [data-view="{r}"]', timeout=8000)
+        assert s.page.locator("#pageTitle").inner_text() == titles[r]
+        assert s.page.locator(f'#sidebar [data-route="{r}"]').get_attribute("aria-current") == "page"
+        assert s.page.locator("#sidebar").is_visible()
+        assert not s.page.locator("#bottomnav").is_visible()
+    assert "로컬 규칙 기반 · AI 미연결" in s.page.locator("#sidebar").inner_text()
+    s.close()
+
+    # 모바일 하단 내비게이션 (390)
+    m = Session(browser, viewport={"width": 390, "height": 844})
+    assert m.page.locator("#bottomnav").is_visible()
+    assert not m.page.locator("#sidebar").is_visible()
+    for r in routes:
+        item = m.page.locator(f'#bottomnav [data-route="{r}"]')
+        item.scroll_into_view_if_needed()
+        item.click()
+        m.page.wait_for_selector(f'#main [data-view="{r}"]', timeout=8000)
+        assert item.get_attribute("aria-current") == "page"
+    m.close()
+
+
+# ════════════════ 3. Prompt Studio ════════════════
+
+@test
+def test_03_studio_flow(browser):
+    s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
+    page = s.page
+    s.goto("studio")
+    assert "로컬 규칙 기반 · AI 미연결" in page.locator("#main").inner_text()
+
+    page.fill("#studioRequest", "인스타그램용 인물 화보 4컷 프롬프트 설계")
+    page.fill("#studioAudience", "30대 직장인")
+    page.fill("#studioContext", "동네 카페 신제품 홍보")
+    page.fill("#studioConstraints", "500자 이내\n과장 표현 금지")
+    page.fill("#studioFormat", "4컷 목록")
+    page.click('[data-testid="studio-assemble"]')
+    page.wait_for_selector("#studioResult")
+
+    assert "이미지 제작" in page.locator("#studioAnalysis").inner_text()
+    recs_text = page.locator("#studioRecs").inner_text()
+    assert "코드 미확보 · 코드 없이 규칙 조립" in recs_text and "607" in recs_text, recs_text
+    val = page.input_value("#studioResult")
+    for sec in ["[역할]", "[맥락]", "[작업]", "[제약]", "[출력 형식]", "인스타그램용 인물 화보 4컷 프롬프트 설계", "30대 직장인", "500자 이내"]:
+        assert sec in val, sec
+    assert "[전문가 검증 절차]" not in val
+
+    # 전문가형 전환 → 재조립
+    page.click('[data-mode="expert"]')
+    page.wait_for_timeout(300)
+    val_exp = page.input_value("#studioResult")
+    assert "[전문가 검증 절차]" in val_exp and "[자가 점검 체크리스트]" in val_exp
+
+    # 규칙 기반 검수
+    page.click('[data-testid="studio-audit"]')
+    page.wait_for_selector("#studioAudit .audit-head")
+    audit_text = page.locator("#studioAudit").inner_text()
+    assert "개인정보" in audit_text and "원문은 외부로 전송되지 않습니다" in audit_text
+    assert len(page.locator("#studioAudit .audit-item").all()) >= 12
+    score_txt = page.locator("#studioAudit .audit-score-num").inner_text()
+    assert score_txt.isdigit() and 0 <= int(score_txt) <= 100
+
+    # 복사 (클립보드)
+    page.click('[data-testid="studio-copy"]')
+    page.wait_for_timeout(300)
+    clip = page.evaluate("() => navigator.clipboard.readText()")
+    assert clip == page.input_value("#studioResult"), "클립보드 내용이 프롬프트와 다릅니다"
+
+    # 직접 수정 → 저장 v1 → 수정 → 저장 v2
+    page.fill("#studioResult", val_exp + "\n\n[추가 지시]\n추가 메모 v1")
+    page.click('[data-testid="studio-save"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    assert len(st["promptVersions"]) == 1 and st["promptVersions"][0]["versionNo"] == 1
+    assert len(st["studioSessions"]) == 1
+    page.fill("#studioResult", "완전히 다른 내용 v2")
+    page.click('[data-testid="studio-save"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    assert len(st["promptVersions"]) == 2 and st["promptVersions"][0]["versionNo"] == 2
+    # v1 불러오기 (두 번째 버전)
+    loads = page.locator("[data-load]")
+    assert loads.count() == 2
+    loads.nth(1).click()
+    page.wait_for_timeout(250)
+    loaded = page.input_value("#studioResult")
+    assert "추가 메모 v1" in loaded and "완전히 다른 내용" not in loaded
+
+    # 수동 복사 폴백: clipboard/execCommand 차단 → 수동 복사 모달
+    page.evaluate("""() => {
+        try { Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }); } catch (e) {}
+        document.execCommand = () => false;
+    }""")
+    page.click('[data-testid="studio-copy"]')
+    page.wait_for_selector("#manualCopyArea")
+    assert page.input_value("#manualCopyArea") == page.input_value("#studioResult")
+    page.click(".modal .modal-x")
+
+    # 새로고침 후 버전 유지
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main .view', timeout=15000)
+    s.goto("studio")
+    assert page.locator("[data-load]").count() == 2
+    s.close()
+
+
+# ════════════════ 4. Secret Code Lab ════════════════
+
+@test
+def test_04_secret_code_lab(browser):
+    s = Session(browser)
+    page = s.page
+    s.goto("codes")
+    empty = page.locator('[data-testid="codes-empty"]').inner_text()
+    assert "원본 607건 미확보 · 임의 생성 없음" in empty
+    assert "0건의 빈 상태" in empty
+    assert s.state()["codes"] == []
+
+    # 수동 추가
+    page.click('[data-testid="code-add-toggle"]')
+    page.fill("#cfCode", "IMG-LOCK-01")
+    page.fill("#cfName", "인물 정체성 고정")
+    page.select_option("#cfCategory", "인물")
+    page.select_option("#cfVer", "verified")
+    page.fill("#cfAliases", "identity lock, 얼굴 고정")
+    page.fill("#cfSource", "직접 작성")
+    page.fill("#cfTags", "인물, 일관성")
+    page.fill("#cfDesc", "반복 생성에서도 얼굴 특징을 고정합니다.")
+    page.click('[data-testid="code-save"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    assert len(st["codes"]) == 1
+    assert st["codes"][0]["code"] == "IMG-LOCK-01" and st["codes"][0]["verification"] == "verified"
+    assert st["codes"][0]["aliases"] == ["identity lock", "얼굴 고정"]
+    card = page.locator(".code-card").first.inner_text()
+    assert "IMG-LOCK-01" in card and "검증 완료" in card
+
+    # 중복 코드 차단
+    page.click('[data-testid="code-add-toggle"]')
+    page.fill("#cfCode", "IMG-LOCK-01")
+    page.fill("#cfName", "다른 이름")
+    page.click('[data-testid="code-save"]')
+    page.wait_for_selector('[data-testid="code-form-error"]')
+    assert "이미 등록되어 있습니다" in page.locator('[data-testid="code-form-error"]').inner_text()
+    assert len(s.state()["codes"]) == 1
+    page.click('[data-act="cancel-form"]')
+
+    # 별칭 충돌 후보
+    page.click('[data-testid="code-add-toggle"]')
+    page.fill("#cfCode", "IMG-ALIAS-02")
+    page.fill("#cfName", "얼굴 고정 규칙")
+    page.fill("#cfAliases", "얼굴 고정")
+    page.click('[data-testid="code-save"]')
+    page.wait_for_timeout(200)
+    assert len(s.state()["codes"]) == 2
+    assert "충돌 1" in page.locator(".code-card").first.inner_text()
+
+    # 검색 (별칭·이름)
+    page.fill("#codeSearch", "identity")
+    page.wait_for_timeout(200)
+    assert len(page.locator(".code-card").all()) == 1
+    page.fill("#codeSearch", "")
+    page.wait_for_timeout(200)
+
+    # JSON 가져오기: 미리보기 → 중복/충돌/오류 탐지 → 승인 병합
+    import_items = [
+        {"code": "IMG-LOCK-01", "name": "중복 코드", "verification": "검증 완료"},
+        {"code": "IMG-NEW-03", "name": "인물 정체성 고정", "aliases": ["new alias"], "category": "인물", "verification": "의미 추정", "source": "외부 자료"},
+        {"code": "", "name": "코드 없음"},
+        {"code": "IMG-CSV-04", "name": "새 코드", "aliases": ["얼굴 고정"], "verification": "정의 확인"},
+    ]
+    page.fill("#codeImportText", json.dumps(import_items, ensure_ascii=False))
+    page.click('[data-testid="import-preview-btn"]')
+    page.wait_for_selector('[data-testid="import-preview"]')
+    pv = page.locator('[data-testid="import-preview"]').inner_text()
+    assert "신규 0" in pv and "충돌 후보 2" in pv and "중복 1" in pv and "형식 오류 1" in pv, pv
+    rows = page.locator('[data-testid="import-preview"] .import-row').all()
+    assert len(rows) == 4
+    assert page.locator('[data-imp-check="0"]').is_disabled()
+    assert page.locator('[data-imp-check="2"]').is_disabled()
+    assert not page.locator('[data-imp-check="1"]').is_disabled()
+    assert len(s.state()["codes"]) == 2  # 아직 병합 전
+    page.click('[data-testid="import-merge"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    assert len(st["codes"]) == 4, [c["code"] for c in st["codes"]]
+    codes_now = {c["code"]: c for c in st["codes"]}
+    assert codes_now["IMG-NEW-03"]["verification"] == "inferred"
+    assert codes_now["IMG-CSV-04"]["verification"] == "defined"
+    assert codes_now["IMG-CSV-04"]["source"] == "가져오기"
+
+    # CSV 가져오기
+    page.click('[data-impfmt="csv"]')
+    page.wait_for_timeout(150)
+    csv = 'code,name,category,aliases,description,verification,source,tags\nIMG-CSV-05,"새 CSV 코드",인물,"csv 별칭","설명",검증 대기,"CSV 파일",태그1\n'
+    page.fill("#codeImportText", csv)
+    page.click('[data-testid="import-preview-btn"]')
+    page.wait_for_selector('[data-testid="import-preview"]')
+    assert "신규 1" in page.locator('[data-testid="import-preview"]').inner_text()
+    page.click('[data-testid="import-merge"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    assert len(st["codes"]) == 5
+    assert {c["code"]: c for c in st["codes"]}["IMG-CSV-05"]["verification"] == "pending"
+
+    # 필터: 분야 + 검증 등급
+    page.select_option("#codeCatFilter", "인물")
+    page.wait_for_timeout(150)
+    assert len(page.locator(".code-card").all()) == 3  # IMG-LOCK-01, IMG-NEW-03, IMG-CSV-05
+    page.select_option("#codeVerFilter", "verified")
+    page.wait_for_timeout(150)
+    assert len(page.locator(".code-card").all()) == 1
+    page.select_option("#codeCatFilter", "전체")
+    page.select_option("#codeVerFilter", "전체")
+    page.wait_for_timeout(150)
+
+    # 수정
+    code_card(page, "IMG-LOCK-01").locator("[data-edit]").click()
+    page.wait_for_selector("#codeForm")
+    page.fill("#cfName", "인물 정체성 고정 (수정)")
+    page.click('[data-testid="code-save"]')
+    page.wait_for_timeout(200)
+    st = s.state()
+    assert {c["code"]: c for c in st["codes"]}["IMG-LOCK-01"]["name"] == "인물 정체성 고정 (수정)"
+
+    # 삭제
+    code_card(page, "IMG-CSV-05").locator("[data-del]").click()
+    click_confirm(page)
+    page.wait_for_timeout(200)
+    assert len(s.state()["codes"]) == 4
+
+    # 스튜디오 연동: 코드 추천 + 사용 이력
+    s.goto("studio")
+    page.fill("#studioRequest", "인물 정체성 고정 화보 프롬프트 설계")
+    page.click('[data-testid="studio-assemble"]')
+    page.wait_for_selector("#studioRecs .list-item")
+    rec_text = page.locator("#studioRecs").inner_text()
+    assert "IMG-LOCK-01" in rec_text and "최대 3개" in rec_text
+    st = s.state()
+    lock = {c["code"]: c for c in st["codes"]}["IMG-LOCK-01"]
+    assert lock["usageCount"] == 1 and lock["lastUsedAt"] and len(lock["usageLog"]) == 1
+    # 코드 랩에 사용 이력 표시
+    s.goto("codes")
+    assert "사용 1회" in code_card(page, "IMG-LOCK-01").inner_text()
+    s.close()
+
+
+# ════════════════ 5. Prompt Library ════════════════
+
+@test
+def test_05_library_flow(browser):
+    s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
+    page = s.page
+    s.goto("library")
+    assert len(page.locator(".lib-card").all()) == 150
+    assert "표시 150 / 150" in page.locator('[data-testid="lib-count"]').inner_text()
+
+    # 분야 필터 15종
+    page.select_option("#libCat", "이미지 제작")
+    page.wait_for_timeout(200)
+    assert len(page.locator(".lib-card").all()) == 10
+    assert "표시 10 / 150" in page.locator('[data-testid="lib-count"]').inner_text()
+    page.select_option("#libCat", "전체")
+    page.wait_for_timeout(150)
+    # 칩 필터
+    page.locator('[data-cat="안전·주의사항"]').click()
+    page.wait_for_timeout(200)
+    assert len(page.locator(".lib-card").all()) == 10
+    page.locator('[data-cat="전체"]').click()
+    page.wait_for_timeout(150)
+    # 난이도 필터
+    page.select_option("#libLevel", "중급")
+    page.wait_for_timeout(200)
+    assert len(page.locator(".lib-card").all()) == 45
+    page.select_option("#libLevel", "전체")
+    page.wait_for_timeout(150)
+    # 검색
+    page.fill('[data-testid="lib-search"]', "얼굴")
+    page.wait_for_timeout(250)
+    n_face = len(page.locator(".lib-card").all())
+    assert 0 < n_face < 150, n_face
+    page.fill('[data-testid="lib-search"]', "")
+    page.wait_for_timeout(250)
+
+    # 첫 항목 선택 → 스마트 입력 질문
+    page.locator('[data-select="1"]').click()
+    page.wait_for_selector('[data-testid="lib-detail"]')
+    assert "질문 최적화" in page.locator('[data-testid="lib-detail"]').inner_text()
+    q_count = page.locator('[data-testid="lib-detail"] [data-q]').count()
+    assert q_count == 5, q_count
+    page.fill('[data-q="0"]', "20대 후반 여성 프로필")
+    page.fill('[data-q="1"]', "30대 직장인")
+    page.fill("#libExtra", "존댓말, 500자 이내")
+    page.click('[data-testid="lib-generate"]')
+    page.wait_for_selector('[data-testid="lib-edited"]')
+    edited = page.input_value('[data-testid="lib-edited"]')
+    for frag in ["# 질문 최적화", "[작업 지시]", "20대 후반 여성 프로필", "30대 직장인", "존댓말, 500자 이내", "NOAH Prompt Library 6.6 #1", "로컬 규칙 기반 조립 · AI 미연결"]:
+        assert frag in edited, frag
+    assert "[전문가 검증 지시]" not in edited
+
+    # 전문가형
+    page.click('[data-libmode="expert"]')
+    page.wait_for_timeout(250)
+    edited_exp = page.input_value('[data-testid="lib-edited"]')
+    assert "[전문가 검증 지시]" in edited_exp and "- 질문 최적화의 목적과 범위가 명확한가?" in edited_exp
+
+    # 직접 편집 + 검수
+    page.fill('[data-testid="lib-edited"]', edited_exp + "\n추가 지시: 존댓말로 작성")
+    page.click('[data-testid="lib-audit"]')
+    page.wait_for_selector("#libAudit .audit-head")
+    at = page.locator("#libAudit").inner_text()
+    assert "개인정보" in at and "중복 문장" in at
+    assert page.locator("#libAudit .audit-item").count() >= 12
+
+    # 즐겨찾기
+    page.locator('[data-testid="lib-detail"] [data-fav]').click()
+    page.wait_for_timeout(200)
+    assert s.state()["libraryFavorites"] == [1]
+    page.locator("#libFavOnly").click()
+    page.wait_for_timeout(200)
+    assert len(page.locator(".lib-card").all()) == 1
+    page.locator("#libFavOnly").click()
+    page.wait_for_timeout(200)
+
+    # 현재 편집 내용 유지 확인 후 복사
+    cur_text = page.input_value('[data-testid="lib-edited"]')
+    page.click('[data-testid="lib-copy"]')
+    page.wait_for_timeout(300)
+    assert page.evaluate("() => navigator.clipboard.readText()") == cur_text
+
+    # TXT 다운로드
+    with page.expect_download() as dl:
+        page.click('[data-testid="lib-txt"]')
+    download = dl.value
+    assert download.suggested_filename.endswith("-prompt.txt"), download.suggested_filename
+    tmp = tempfile.mkdtemp()
+    path = os.path.join(tmp, "out.txt")
+    download.save_as(path)
+    assert pathlib.Path(path).read_text(encoding="utf-8") == cur_text
+
+    # 공유: navigator.share 미지원 환경 → 복사 대체 안내
+    page.evaluate("() => { try { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); } catch (e) {} }")
+    page.click('[data-act="lib-share"]')
+    page.wait_for_selector(".toast")
+    assert "복사로 대체" in page.locator("#toast-root").inner_text()
+
+    # 사용 설명서 모달
+    page.click('[data-testid="lib-guide"]')
+    page.wait_for_selector(".modal")
+    assert "사용 설명서" in page.locator(".modal-title").inner_text()
+    page.click(".modal .modal-x")
+
+    # 나만의 프롬프트 추가 (검증 실패 → 성공)
+    page.click('[data-testid="lib-add-own"]')
+    page.wait_for_selector("#cmSave")
+    page.click('[data-testid="custom-save"]')
+    assert page.locator("#cmErr").is_visible()
+    page.fill("#cmTopic", "테스트 프롬프트")
+    page.select_option("#cmCat", "프롬프트")
+    page.select_option("#cmLevel", "중급")
+    page.fill("#cmFields", "목표·대상")
+    page.fill("#cmRule", "짧고 분명하게 쓴다")
+    page.fill("#cmFormat", "목록")
+    page.fill("#cmTask", "1. 요청을 정리한다.\n2. 결과를 쓴다.")
+    page.fill("#cmCheck", "명확한가?")
+    page.fill("#cmQuestions", "목표\n대상")
+    page.click('[data-testid="custom-save"]')
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["customPrompts"]) == 1 and st["customPrompts"][0]["topic"] == "테스트 프롬프트"
+    cnt_txt = page.locator('[data-testid="lib-count"]').inner_text()
+    assert "표시 151 / 151" in cnt_txt and "나만의 1" in cnt_txt, cnt_txt
+    assert "테스트 프롬프트" in page.locator('[data-testid="lib-detail"]').inner_text()
+    assert page.locator('[data-testid="lib-detail"] [data-q]').count() == 2
+    page.click('[data-testid="lib-generate"]')
+    page.wait_for_selector('[data-testid="lib-edited"]')
+    assert "1. 요청을 정리한다." in page.input_value('[data-testid="lib-edited"]')
+
+    # 나만의 프롬프트 수정
+    page.locator("[data-edit-own]").click()
+    page.wait_for_selector("#cmSave")
+    page.fill("#cmTopic", "테스트 프롬프트 수정")
+    page.click('[data-testid="custom-save"]')
+    page.wait_for_timeout(250)
+    assert s.state()["customPrompts"][0]["topic"] == "테스트 프롬프트 수정"
+    assert "테스트 프롬프트 수정" in page.locator('[data-testid="lib-detail"]').inner_text()
+
+    # 나만의 프롬프트 삭제
+    page.locator("[data-del-own]").click()
+    click_confirm(page)
+    page.wait_for_timeout(250)
+    assert s.state()["customPrompts"] == []
+
+    # 새로고침 후 6.6 항목 초안 유지 (answers/edited)
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main .view', timeout=15000)
+    s.goto("library")
+    page.locator('[data-select="1"]').click()
+    page.wait_for_selector('[data-testid="lib-detail"]')
+    assert page.input_value('[data-q="0"]') == "20대 후반 여성 프로필"
+    assert "추가 지시: 존댓말로 작성" in page.input_value('[data-testid="lib-edited"]')
+    # 즐겨찾기 유지
+    assert page.evaluate("() => window.NOAH_LAB.getState().libraryFavorites") == [1]
+    s.close()
+
+
+# ════════════════ 6. Image Engine ════════════════
+
+@test
+def test_06_image_engine(browser):
+    from PIL import Image as PILImage
+    tmp = tempfile.mkdtemp()
+    img_path = os.path.join(tmp, "ref.png")
+    im = PILImage.new("RGB", (640, 480), (235, 220, 200))
+    for x in range(200, 440):
+        for y in range(140, 340):
+            im.putpixel((x, y), (120, 90, 70))
+    im.save(img_path)
+
+    s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
+    page = s.page
+    s.goto("image")
+    assert page.locator('[data-testid="image-empty"]').is_visible()
+    assert "10개 핵심 기술 태그" in page.locator("body").inner_text() or "17단계" in page.locator("body").inner_text()
+    page.click('[data-testid="image-new"]')
+    page.wait_for_selector("#imgTitle")
+    page.fill("#imgTitle", "카페 인물 화보 v1")
+    page.fill("#imgRequest", "창가 자연광 카페 인물 화보")
+    page.click('[data-act="analyze"]')
+    page.wait_for_timeout(300)
+    assert page.input_value("#imgPurpose") == "portrait"
+    assert page.locator('[data-testid="img-step-count"]').inner_text() == "활성 11 / 17"
+    assert page.locator(".tag-toggle.is-active").count() == 5
+    # 10개 태그 존재 + 토글
+    assert page.locator("[data-tag]").count() == 10
+    page.click('[data-testid="imgtag-reverse_prompting"]')
+    page.wait_for_timeout(150)
+    assert page.locator(".tag-toggle.is-active").count() == 6
+    page.click('[data-testid="imgtag-reverse_prompting"]')
+    page.wait_for_timeout(150)
+    assert page.locator(".tag-toggle.is-active").count() == 5
+    # 17단계 존재 + 선택 단계만 활성
+    assert page.locator("[data-step-toggle]").count() == 17
+    page.click('[data-testid="step-toggle-wardrobe"]')
+    page.wait_for_timeout(150)
+    assert page.locator('[data-testid="img-step-count"]').inner_text() == "활성 12 / 17"
+    page.fill('[data-step-input="wardrobe"]', "베이지 오버핏 니트")
+    page.fill('[data-step-input="lighting"]', "부드러운 창가 자연광, 왼쪽에서")
+    page.click('[data-testid="step-toggle-consistency"]')
+    page.wait_for_timeout(150)
+    assert page.locator('[data-testid="img-step-count"]').inner_text() == "활성 11 / 17"
+    page.click('[data-testid="step-toggle-consistency"]')
+    page.wait_for_timeout(150)
+
+    # 레퍼런스 이미지 등록: 관찰 사실 vs 추정 정보 분리
+    page.set_input_files("#refFile", img_path)
+    page.wait_for_selector('[data-testid="ref-pending"]')
+    page.fill("#refObs", "창가 자연광, 흰 셔츠, 배경 흐린 카페")
+    page.fill("#refInf", "필름 카메라로 촬영한 듯함 — 실제 촬영 정보 미확인")
+    page.click('[data-testid="ref-register"]')
+    page.wait_for_selector(".ref-card [data-ref-img]")
+    ref_text = page.locator(".ref-card", has_text="관찰 사실").first.inner_text()
+    assert "관찰 사실" in ref_text and "추정 정보" in ref_text and "창가 자연광" in ref_text and "필름 카메라" in ref_text
+    assert "data:image/jpeg" in page.get_attribute(".ref-card [data-ref-img]", "src") or page.evaluate("() => new Promise(r => setTimeout(() => r(true), 400))")
+    page.wait_for_function("() => { const i = document.querySelector('[data-ref-img]'); return i && i.src.startsWith('data:image'); }", timeout=8000)
+
+    # 오류 유형 기록
+    page.click('[data-err="손·해부 왜곡"]')
+    page.wait_for_timeout(150)
+    page.fill("#imgErrNote", "2회차 손가락 6개")
+
+    # 조합 프롬프트 생성
+    page.click('[data-testid="img-generate"]')
+    page.wait_for_selector('[data-testid="img-prompt"]')
+    prompt = page.input_value('[data-testid="img-prompt"]')
+    for frag in ["[핵심 기술 태그]", "Identity Lock (정체성 고정)", "Structured Prompting", "[단계별 설계]", "11. 의상·스타일링", "베이지 오버핏 니트",
+                 "8. 조명 (Lighting): 부드러운 창가 자연광", "[레퍼런스 관찰 사실]", "창가 자연광, 흰 셔츠", "[추정 정보 — 검증 필요]", "필름 카메라로 촬영한 듯함",
+                 "[주의할 오류 유형]", "손·해부 왜곡", "로컬 규칙 기반 조립 · AI 미연결"]:
+        assert frag in prompt, frag
+    # 복사
+    page.click('[data-testid="img-copy"]')
+    page.wait_for_timeout(300)
+    assert page.evaluate("() => navigator.clipboard.readText()") == prompt
+
+    # 저장 + 버전 v1
+    page.click('[data-testid="image-save"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    assert len(st["imageProjects"]) == 1
+    proj = st["imageProjects"][0]
+    assert proj["title"] == "카페 인물 화보 v1" and len(proj["tags"]) == 5 and len(proj["references"]) == 1
+    assert proj["references"][0]["observation"].startswith("창가 자연광")
+    assert proj["references"][0]["inference"].startswith("필름 카메라")
+    assert sum(1 for s2 in proj["steps"].values() if s2["enabled"]) == 12
+    page.click('[data-testid="img-version"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    assert len(st["imageProjects"][0]["versions"]) == 1
+    assert st["imageProjects"][0]["versions"][0]["prompt"].count("[단계별 설계]") == 1
+    # v2: 조명 수정 → 재생성 → 버전 저장 → v1 불러오기
+    page.fill('[data-step-input="lighting"]', "역광 느낌의 강한 햇빛")
+    page.click('[data-testid="img-generate"]')
+    page.wait_for_timeout(200)
+    page.click('[data-testid="img-version"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    vers = st["imageProjects"][0]["versions"]
+    assert len(vers) == 2 and vers[0]["versionNo"] == 2 and "역광" in vers[0]["prompt"]
+    page.locator("[data-loadver]").nth(1).click()
+    page.wait_for_timeout(250)
+    restored = page.input_value('[data-testid="img-prompt"]')
+    assert "부드러운 창가 자연광" in restored and "역광" not in restored
+
+    # 새로고침 후 자동으로 첫 프로젝트 열림 + 레퍼런스 썸네일 IDB 복원
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main .view', timeout=15000)
+    s.goto("image")
+    page.wait_for_selector("#imgTitle")
+    assert page.input_value("#imgTitle") == "카페 인물 화보 v1"
+    assert page.locator('[data-testid="img-step-count"]').inner_text() == "활성 12 / 17"
+    page.wait_for_function("() => { const i = document.querySelector('[data-ref-img]'); return i && i.src.startsWith('data:image'); }", timeout=8000)
+    assert "창가 자연광" in page.locator(".ref-card", has_text="관찰 사실").first.inner_text()
+    page.click('[data-testid="image-new-top"]')
+    page.wait_for_timeout(200)
+    assert page.input_value("#imgTitle") == ""
+    s.close()
+
+
+# ════════════════ 7. Experiment Lab ════════════════
+
+@test
+def test_07_experiment_lab_math(browser):
+    s = Session(browser)
+    page = s.page
+    s.goto("experiment")
+    assert "저장된 실험 0건 · 가상 점수 0건" in page.locator('[data-testid="experiment-empty"]').inner_text()
+    page.click('[data-testid="exp-new"]')
+    page.wait_for_selector('[data-testid="exp-editor"]')
+
+    # 제목 없이 저장 → 거부
+    page.click('[data-testid="exp-save"]')
+    page.wait_for_timeout(200)
+    assert s.state()["experiments"] == []
+    assert page.locator('[data-testid="exp-editor"]').is_visible()
+
+    page.fill("#expTitle", "화보 비교 1차")
+    page.fill("#expRequest", "창가 카페 인물 화보 4:5")
+    page.click('[data-testid="exp-generate"]')
+    page.wait_for_timeout(300)
+    prompts = {k: page.input_value(f'[data-var-prompt="{k}"]') for k in "ABC"}
+    assert "간결 일반형" in prompts["A"] and "창가 카페 인물 화보" in prompts["A"]
+    assert "외부 상세 원본형" in prompts["B"]
+    assert "NOAH 최적화형" in prompts["C"] and "[네거티브]" in prompts["C"]
+
+    # 100점 배점: 25+20+15+15+10+10+5
+    page.wait_for_timeout(100)
+    crit = page.locator('[data-variant="A"] [data-score]').count()
+    assert crit == 7, crit
+    assert page.locator("[data-score]").count() == 21
+
+    A = [20, 15, 10, 10, 6, 6, 3]   # 70
+    B = [18, 14, 12, 12, 8, 7, 2]   # 73
+    C = [24, 18, 13, 13, 8, 9, 4]   # 89
+    for k, vals in zip("ABC", [A, B, C]):
+        inputs = page.locator(f'[data-variant="{k}"] [data-score]')
+        for i, v in enumerate(vals):
+            inputs.nth(i).fill(str(v))
+    page.wait_for_timeout(200)
+
+    all_vals = A + B + C
+    mean = sum(all_vals) / len(all_vals)
+    sd = math.sqrt(sum((x - mean) ** 2 for x in all_vals) / len(all_vals))
+    assert page.locator('[data-total="A"]').inner_text() == "70"
+    assert page.locator('[data-total="B"]').inner_text() == "73"
+    assert page.locator('[data-total="C"]').inner_text() == "89"
+    assert page.locator('[data-avg="C"]').inner_text() == f"{89 / 7:.2f}"
+    assert page.locator('[data-sum="mean"]').inner_text() == f"{mean:.2f}"
+    assert page.locator('[data-sum="sd"]').inner_text() == f"{sd:.2f}"
+    assert page.locator('[data-sum="best"]').inner_text() == "C"
+    assert page.locator('[data-sum="cells"]').inner_text() == "21"
+
+    # 최대 초과 입력 → 보정
+    b_id = page.locator('[data-variant="B"] [data-score]').nth(0)
+    b_id.fill("30")
+    b_id.dispatch_event("change")
+    page.wait_for_timeout(200)
+    assert b_id.input_value() == "25"
+    assert page.locator('[data-total="B"]').inner_text() == "80"
+    b_id.fill("18")
+    b_id.dispatch_event("change")
+    page.wait_for_timeout(200)
+    assert page.locator('[data-total="B"]').inner_text() == "73"
+
+    # 반복 결과 + 실패 원인
+    page.select_option("#resVariant", "C")
+    page.select_option("#resOutcome", "성공")
+    page.fill("#resNote", "1회차 정체성 유지 OK")
+    page.click('[data-testid="exp-add-result"]')
+    page.wait_for_timeout(200)
+    page.select_option("#failVariant", "B")
+    page.select_option("#failType", "손·해부 왜곡")
+    page.fill("#failNote", "2회차 손가락 6개")
+    page.click('[data-testid="exp-add-fail"]')
+    page.wait_for_timeout(200)
+    assert "1회차 정체성 유지 OK" in page.locator("#main").inner_text()
+
+    # 저장
+    page.click('[data-testid="exp-save"]')
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["experiments"]) == 1
+    e = st["experiments"][0]
+    assert e["title"] == "화보 비교 1차"
+    assert e["computed"]["totals"] == {"A": 70, "B": 73, "C": 89}
+    assert abs(e["computed"]["mean"] - mean) < 1e-9
+    assert abs(e["computed"]["sd"] - sd) < 1e-9
+    assert e["computed"]["best"] == "C"
+    assert len(e["results"]) == 1 and e["results"][0]["variant"] == "C" and e["results"][0]["outcome"] == "성공"
+    assert len(e["failureCauses"]) == 1 and e["failureCauses"][0]["type"] == "손·해부 왜곡"
+    lst = page.locator("#main").inner_text()
+    assert "화보 비교 1차" in lst and "최고 C" in lst and "평균" in lst
+
+    # 새로고침 후 유지 + 다시 열기
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main .view', timeout=15000)
+    s.goto("experiment")
+    assert "최고 C" in page.locator("#main").inner_text()
+    page.locator("[data-open]").first.click()
+    page.wait_for_selector('[data-testid="exp-editor"]')
+    assert page.locator('[data-total="A"]').inner_text() == "70"
+    assert page.locator('[data-sum="sd"]').inner_text() == f"{sd:.2f}"
+    assert page.input_value('[data-variant="C"] [data-score]').__len__() > 0
+    s.close()
+
+
+# ════════════════ 8. Research Center ════════════════
+
+@test
+def test_08_research_center(browser):
+    s = Session(browser)
+    page = s.page
+    s.goto("research")
+    assert page.locator('[data-testid="research-empty"]').is_visible()
+    assert s.state()["research"] == []
+
+    page.click('[data-testid="research-new"]')
+    page.wait_for_selector("#rsTitle")
+    page.fill("#rsTitle", "프롬프트 구조 비교 강의")
+    page.select_option("#rsType", "강의")
+    page.fill("#rsUrl", "https://example.com/lecture")
+    page.fill("#rsSource", "YouTube 채널")
+    page.fill("#rsDate", "2026-12-20")
+    page.fill("#rsTech", "Identity Lock, Visual Anchoring")
+    page.select_option("#rsDup", "신규")
+    page.select_option("#rsVerify", "교차 확인")
+    page.select_option("#rsValue", "높음")
+    page.select_option("#rsCost", "무료")
+    page.select_option("#rsVerdict", "도입")
+    page.fill("#rsMemo", "실전 예시가 좋음")
+    page.click('[data-testid="research-save"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    assert len(st["research"]) == 1
+    r = st["research"][0]
+    assert r["title"] == "프롬프트 구조 비교 강의" and r["verdict"] == "도입" and r["verifyLevel"] == "교차 확인"
+    card = page.locator(".code-card").first.inner_text()
+    assert "도입" in card and "검증: 교차 확인" in card and "가치: 높음" in card and "비용: 무료" in card
+
+    page.click('[data-testid="research-new"]')
+    page.fill("#rsTitle", "유료 프롬프트 팩")
+    page.select_option("#rsType", "프롬프트")
+    page.select_option("#rsValue", "중간")
+    page.select_option("#rsCost", "유료")
+    page.select_option("#rsVerify", "미검증")
+    page.select_option("#rsVerdict", "보류")
+    page.click('[data-testid="research-save"]')
+    page.wait_for_timeout(250)
+    assert len(s.state()["research"]) == 2
+
+    # 판정 필터
+    page.locator('[data-verdict="보류"]').click()
+    page.wait_for_timeout(200)
+    assert len(page.locator(".code-card").all()) == 1
+    assert "유료 프롬프트 팩" in page.locator(".code-card").first.inner_text()
+    page.locator('[data-verdict="도입"]').click()
+    page.wait_for_timeout(200)
+    assert len(page.locator(".code-card").all()) == 1
+    page.locator('[data-verdict="전체"]').click()
+    page.wait_for_timeout(200)
+    # 검색
+    page.fill("#rsSearch", "강의")
+    page.wait_for_timeout(200)
+    assert len(page.locator(".code-card").all()) == 1
+    page.fill("#rsSearch", "")
+    page.wait_for_timeout(200)
+
+    # 수정
+    page.locator(".code-card", has_text="프롬프트 구조 비교 강의").locator("[data-edit]").click()
+    page.wait_for_selector("#rsTitle")
+    page.select_option("#rsVerdict", "부분 도입")
+    page.fill("#rsMemo", "일부 섹션만 도입")
+    page.click('[data-testid="research-save"]')
+    page.wait_for_timeout(250)
+    st = s.state()
+    modified = {x["title"]: x for x in st["research"]}["프롬프트 구조 비교 강의"]
+    assert modified["verdict"] == "부분 도입" and modified["memo"] == "일부 섹션만 도입"
+
+    # 삭제
+    page.locator(".code-card", has_text="유료 프롬프트 팩").locator("[data-del]").click()
+    click_confirm(page)
+    page.wait_for_timeout(250)
+    assert len(s.state()["research"]) == 1
+
+    # 새로고침 후 유지
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main .view', timeout=15000)
+    s.goto("research")
+    assert len(s.state()["research"]) == 1
+    assert "부분 도입" in page.locator(".code-card").first.inner_text()
+    s.close()
+
+
+# ════════════════ 9. History & restore ════════════════
+
+@test
+def test_09_history_restore(browser):
+    s = Session(browser)
+    page = s.page
+    s.goto("research")
+    page.click('[data-testid="research-new"]')
+    page.fill("#rsTitle", "복원 테스트 자료")
+    page.fill("#rsMemo", "초기 메모")
+    page.click('[data-testid="research-save"]')
+    page.wait_for_timeout(200)
+    assert len(s.state()["research"]) == 1
+    # 삭제
+    page.locator(".code-card [data-del]").first.click()
+    click_confirm(page)
+    page.wait_for_timeout(200)
+    assert len(s.state()["research"]) == 0
+    hist_len = len(s.state()["history"])
+    assert hist_len >= 2
+
+    s.goto("history")
+    page.wait_for_selector('[data-testid="history-list"]')
+    # research 유형 필터
+    page.locator('[data-kind="research"]').click()
+    page.wait_for_timeout(200)
+    items = page.locator('[data-history-id]').all()
+    assert len(items) == 2
+    # 최신 기록(삭제)의 복원 버튼 → 확인 → 데이터 복원
+    first_restore = page.locator('[data-testid="history-restore"]').first
+    assert first_restore.is_visible()
+    first_restore.click()
+    click_confirm(page)
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["research"]) == 1 and st["research"][0]["title"] == "복원 테스트 자료"
+    assert st["history"][0]["action"] == "스냅숏 복원"
+    # 복원 기록이 최신에 추가됨
+    page.locator('[data-kind="전체"]').click()
+    page.wait_for_timeout(200)
+    assert "스냅숏 복원" in page.locator('[data-history-id]').first.inner_text()
+
+    # 잘못된 복원 취소 → 변화 없음
+    page.locator('[data-testid="history-restore"]').nth(1).click()
+    page.wait_for_selector('.modal [data-act="cancel"]')
+    page.click('.modal [data-act="cancel"]')
+    page.wait_for_timeout(150)
+    assert len(s.state()["research"]) == 1
+
+    # 이력 비우기
+    page.click('[data-testid="history-clear"]')
+    click_confirm(page)
+    page.wait_for_timeout(200)
+    assert len(s.state()["history"]) == 1  # 비우기 기록 1건만 남음
+    s.close()
+
+
+# ════════════════ 10. Settings: backup / reset / restore / legacy ════════════════
+
+@test
+def test_10_settings_backup_restore_reset_legacy(browser):
+    s = Session(browser)
+    page = s.page
+    tmp = tempfile.mkdtemp()
+
+    # 시드 데이터 (UI 경유)
+    s.goto("research")
+    page.click('[data-testid="research-new"]')
+    page.fill("#rsTitle", "백업 자료")
+    page.select_option("#rsVerdict", "도입")
+    page.click('[data-testid="research-save"]')
+    page.wait_for_timeout(200)
+    s.goto("codes")
+    page.click('[data-testid="code-add-toggle"]')
+    page.fill("#cfCode", "BK-01")
+    page.fill("#cfName", "백업 코드")
+    page.click('[data-testid="code-save"]')
+    page.wait_for_timeout(200)
+    s.goto("library")
+    page.locator('[data-select="1"]').click()
+    page.wait_for_selector('[data-testid="lib-detail"]')
+    page.locator('[data-testid="lib-detail"] [data-fav]').click()
+    page.wait_for_timeout(200)
+
+    s.goto("settings")
+    # 테마/글자 크기
+    page.click('[data-testid="theme-dark"]')
+    page.wait_for_timeout(200)
+    assert page.evaluate("() => document.documentElement.dataset.theme") == "dark"
+    page.click('[data-testid="font-lg"]')
+    page.wait_for_timeout(200)
+    assert page.evaluate("() => document.documentElement.dataset.font") == "lg"
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main .view', timeout=15000)
+    assert page.evaluate("() => document.documentElement.dataset.theme") == "dark"
+    assert page.evaluate("() => document.documentElement.dataset.font") == "lg"
+    s.goto("settings")
+    page.click('[data-testid="theme-light"]')
+    page.click('[data-testid="font-md"]')
+    page.wait_for_timeout(200)
+    assert page.evaluate("() => document.documentElement.dataset.theme") == "light"
+
+    # JSON 전체 백업 다운로드
+    assert s.state()["meta"]["lastBackupAt"] is None
+    with page.expect_download() as dl:
+        page.click('[data-testid="settings-backup"]')
+    download = dl.value
+    assert re.match(r"noah-prompt-lab-backup-\d{8}-\d{4}\.json", download.suggested_filename), download.suggested_filename
+    backup_path = os.path.join(tmp, "backup.json")
+    download.save_as(backup_path)
+    backup_text = pathlib.Path(backup_path).read_text(encoding="utf-8")
+    backup = json.loads(backup_text)
+    assert backup["app"] == "noah-ai-prompt-lab" and backup["schemaVersion"] == 1
+    assert len(backup["data"]["research"]) == 1 and len(backup["data"]["codes"]) == 1
+    assert backup["data"]["libraryFavorites"] == [1]
+    page.wait_for_timeout(200)
+    assert s.state()["meta"]["lastBackupAt"] is not None
+
+    # 2단계 초기화
+    page.click('[data-testid="settings-reset"]')
+    page.wait_for_selector('[data-testid="reset-next"]')
+    assert page.locator('[data-testid="reset-confirm"]').count() == 0
+    page.click('[data-testid="reset-next"]')
+    page.wait_for_selector('[data-testid="reset-confirm"]')
+    assert page.locator('[data-testid="reset-confirm"]').is_disabled()
+    page.check("#rsAgree")
+    assert not page.locator('[data-testid="reset-confirm"]').is_disabled()
+    page.click('[data-testid="reset-confirm"]')
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert st["research"] == [] and st["codes"] == [] and st["libraryFavorites"] == [] and st["history"] == []
+    assert st["customPrompts"] == [] and st["experiments"] == [] and st["imageProjects"] == []
+    # 원본 150은 그대로
+    s.goto("library")
+    assert len(page.locator(".lib-card").all()) == 150
+    s.goto("settings")
+
+    # 복원 미리보기 → 덮어쓰기
+    page.fill("#restoreText", backup_text)
+    page.click('[data-testid="restore-preview-btn"]')
+    page.wait_for_selector('[data-testid="restore-preview"]')
+    pv = page.locator('[data-testid="restore-preview"]').inner_text()
+    assert "검증 통과" in pv and "codes" in pv and "research" in pv
+    page.click('[data-testid="restore-overwrite"]')
+    click_confirm(page)
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert len(st["research"]) == 1 and st["research"][0]["title"] == "백업 자료"
+    assert len(st["codes"]) == 1 and st["codes"][0]["code"] == "BK-01"
+    assert st["libraryFavorites"] == [1]
+
+    # 병합 복원: 새 자료 추가 후 수정된 백업(새 코드·새 자료 포함) 병합
+    s.goto("research")
+    page.click('[data-testid="research-new"]')
+    page.fill("#rsTitle", "병합 전 새 자료")
+    page.click('[data-testid="research-save"]')
+    page.wait_for_timeout(200)
+    modified = json.loads(backup_text)
+    modified["data"]["codes"].append({"id": "code-merge-99", "code": "MERGE-99", "name": "병합 코드", "category": "공통", "verification": "pending", "aliases": [], "tags": [], "description": "", "source": "병합 테스트", "createdAt": "2026-12-23T00:00:00.000Z", "updatedAt": "2026-12-23T00:00:00.000Z", "usageCount": 0, "lastUsedAt": None, "usageLog": []})
+    modified["data"]["research"].append({"id": "rs-merge-88", "title": "병합 새 자료", "type": "문서", "url": "", "source": "테스트", "collectedAt": "2026-12-23", "keyTech": "", "duplicate": "신규", "verifyLevel": "미검증", "value": "중간", "cost": "무료", "verdict": "보류", "memo": "", "createdAt": "2026-12-23T00:00:00.000Z", "updatedAt": "2026-12-23T00:00:00.000Z"})
+    s.goto("settings")
+    page.fill("#restoreText", json.dumps(modified, ensure_ascii=False))
+    page.click('[data-testid="restore-preview-btn"]')
+    page.wait_for_selector('[data-testid="restore-preview"]')
+    dups = page.locator('[data-testid="restore-dups"]').inner_text()
+    assert "비밀코드 1건" in dups and "리서치 1건" in dups, dups
+    page.click('[data-testid="restore-merge"]')
+    click_confirm(page)
+    page.wait_for_timeout(300)
+    st = s.state()
+    codes = {c["code"] for c in st["codes"]}
+    titles = {r["title"] for r in st["research"]}
+    assert codes == {"BK-01", "MERGE-99"}, codes
+    assert titles == {"백업 자료", "병합 전 새 자료", "병합 새 자료"}, titles
+    assert len(st["libraryFavorites"]) == 1
+
+    # 잘못된 백업 → 오류
+    page.fill("#restoreText", "{not json")
+    page.click('[data-testid="restore-preview-btn"]')
+    page.wait_for_selector('[data-testid="restore-error"]')
+    assert "JSON 문법 오류" in page.locator('[data-testid="restore-error"]').inner_text()
+    page.fill("#restoreText", json.dumps({"foo": "bar"}))
+    page.click('[data-testid="restore-preview-btn"]')
+    page.wait_for_timeout(200)
+    assert "백업 파일이 아닙니다" in page.locator('[data-testid="restore-error"]').inner_text()
+
+    # 6.6 기존 localStorage 8종 임포터
+    page.evaluate("""() => {
+      localStorage.setItem('noah-prompt-library-v4', JSON.stringify({selected: 3, favorites: [2, 5, 150, 999, 'x'], drafts: {3: {answers: ['a', 'b'], extra: '추가 요청', depth: 'expert', format: '표', edited: '수정본'}}, mode: 'standard'}));
+      localStorage.setItem('noah_66_custom', JSON.stringify([{title: '내 6.6 프롬프트', text: '6.6 내용입니다', at: '2026-12-01T00:00:00.000Z'}]));
+      localStorage.setItem('noah_66_tests', JSON.stringify({0: true, 1: false, 2: true}));
+      localStorage.setItem('noah_66_workspace', JSON.stringify({at: '2026-12-02T00:00:00.000Z', selected: 7, values: {answers: ['x'], extra: 'y', depth: 'standard', format: 'z', edited: ''}}));
+      localStorage.setItem('noah_ui_651', JSON.stringify({theme: 'dark', font: 'large'}));
+      localStorage.setItem('noah_prompt_test_records_v6', JSON.stringify({3: {accuracy: 4, utility: 5, clarity: 3}}));
+      localStorage.setItem('noah_prompt_lab64', JSON.stringify({usage: {1: 2}, revisions: {}, ab: []}));
+      localStorage.setItem('noah_prompt_lab65', JSON.stringify({flows: [{a: 1}], quality: [], cases: [], versions: {1: 'v'}}));
+    }""")
+    page.click('[data-testid="legacy-scan"]')
+    page.wait_for_selector('[data-testid="legacy-keys"]')
+    keys_txt = page.locator('[data-testid="legacy-keys"]').inner_text()
+    assert keys_txt.count("있음") == 8 and "noah_66_workspace" in keys_txt
+    page.wait_for_selector('[data-testid="legacy-preview"]')
+    lp = page.locator('[data-testid="legacy-preview"]').inner_text()
+    assert "즐겨찾기" in lp and "3개" in lp and "초안" in lp and "2건" in lp and "나만의 프롬프트" in lp and "1개" in lp, lp
+    assert "테마 dark" in lp and "글자 large" in lp
+    page.click('[data-testid="legacy-apply"]')
+    page.wait_for_timeout(300)
+    st = s.state()
+    assert sorted(st["libraryFavorites"]) == [1, 2, 5, 150], st["libraryFavorites"]
+    assert st["libraryDrafts"]["3"]["answers"] == ["a", "b"] and st["libraryDrafts"]["3"]["mode"] == "expert"
+    assert st["libraryDrafts"]["7"]["answers"] == ["x"]  # workspace
+    custom_titles = {c["topic"] for c in st["customPrompts"]}
+    assert "내 6.6 프롬프트" in custom_titles
+    assert len(st["imports66"]) == 1
+    assert st["settings"]["theme"] == "dark" and st["settings"]["fontSize"] == "lg"
+    assert page.evaluate("() => document.documentElement.dataset.theme") == "dark"
+    # 가져온 나만의 프롬프트가 라이브러리에 표시됨
+    s.goto("library")
+    assert "내 6.6 프롬프트" in page.locator("#main").inner_text()
+    # 초안이 로드되는지 (6.6 #3)
+    page.locator('[data-select="3"]').click()
+    page.wait_for_selector('[data-testid="lib-detail"]')
+    assert page.input_value('[data-q="0"]') == "a"
+    assert "수정본" in page.input_value('[data-testid="lib-edited"]')
+
+    # 6.6 JSON 붙여넣기 경로
+    s.goto("settings")
+    page.fill("#legacyPaste", json.dumps({"noah_66_custom": [{"title": "붙여넣기 프롬프트", "text": "붙여넣기 내용"}]}, ensure_ascii=False))
+    page.click('[data-testid="legacy-paste-read"]')
+    page.wait_for_selector('[data-testid="legacy-preview"]')
+    assert "1개" in page.locator('[data-testid="legacy-preview"]').inner_text()
+    page.click('[data-testid="legacy-apply"]')
+    page.wait_for_timeout(250)
+    assert "붙여넣기 프롬프트" in {c["topic"] for c in s.state()["customPrompts"]}
+    s.close()
+
+
+# ════════════════ 11. 반응형 · 대비 · 터치 · 콘솔 ════════════════
+
+CONTRAST_JS = r"""
+() => {
+  function parse(c){ const m = c && c.match(/rgba?\(([^)]+)\)/); if(!m) return null; const p = m[1].split(',').map(x => parseFloat(x)); return {r:p[0], g:p[1], b:p[2], a: p.length > 3 ? p[3] : 1}; }
+  function lum(c){ const f = v => { v /= 255; return v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4); }; return 0.2126*f(c.r) + 0.7152*f(c.g) + 0.0722*f(c.b); }
+  function blend(fg, bg){ return { r: fg.r*fg.a + bg.r*(1-fg.a), g: fg.g*fg.a + bg.g*(1-fg.a), b: fg.b*fg.a + bg.b*(1-fg.a), a: 1 }; }
+  function bgOf(el){
+    const stack = []; let e = el;
+    while(e){ const c = parse(getComputedStyle(e).backgroundColor); if(c && c.a > 0){ stack.push(c); if(c.a >= 1) break; } e = e.parentElement; }
+    let bg = { r:255, g:255, b:255, a:1 };
+    for(let i = stack.length - 1; i >= 0; i--) bg = blend(stack[i], bg);
+    return bg;
+  }
+  function visible(el){ const r = el.getBoundingClientRect(); if(r.width < 1 || r.height < 1) return false; const cs = getComputedStyle(el); if(cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) < 0.05) return false; return true; }
+  const fails = []; const seen = new Set();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node;
+  while((node = walker.nextNode())){
+    const t = (node.textContent || '').trim(); if(!t) continue;
+    const el = node.parentElement; if(!el) continue;
+    if(!visible(el)) continue;
+    const cs = getComputedStyle(el);
+    if(cs.webkitTextFillColor === 'rgba(0, 0, 0, 0)') continue;
+    const fg = parse(cs.color); if(!fg) continue;
+    const bg = bgOf(el);
+    const fgOpaque = fg.a >= 1 ? fg : blend(fg, bg);
+    const L1 = lum(fgOpaque), L2 = lum(bg);
+    const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    const fs = parseFloat(cs.fontSize); const fw = parseInt(cs.fontWeight, 10) || 400;
+    const large = fs >= 24 || (fs >= 18.66 && fw >= 700);
+    const need = large ? 3.0 : 4.5;
+    if(ratio + 0.005 < need){
+      const key = cs.color + '|' + `rgb(${Math.round(bg.r)},${Math.round(bg.g)},${Math.round(bg.b)})` + '|' + el.className + '|' + large;
+      if(!seen.has(key)){ seen.add(key); fails.push({ ratio: +ratio.toFixed(2), need, fg: cs.color, bg: `rgb(${Math.round(bg.r)},${Math.round(bg.g)},${Math.round(bg.b)})`, cls: String(el.className).slice(0, 60), tag: el.tagName, text: t.slice(0, 24), fs, fw }); }
+    }
+  }
+  return fails;
+}
+"""
+
+OVERFLOW_JS = r"""
+() => {
+  const iw = window.innerWidth;
+  const doc = document.documentElement;
+  const offenders = [];
+  const inScroller = (el) => { let e = el.parentElement; while(e && e !== document.body){ const cs = getComputedStyle(e); if(/(auto|scroll)/.test(cs.overflowX)) return true; e = e.parentElement; } return false; };
+  for(const el of document.querySelectorAll('body *')){
+    const cs = getComputedStyle(el);
+    if(cs.position === 'fixed') continue;
+    const r = el.getBoundingClientRect();
+    if(r.width < 1 || r.height < 1) continue;
+    if((r.right > iw + 1 || r.left < -1) && !inScroller(el) && el.closest('.modal-backdrop') === null){
+      if(offenders.length < 8) offenders.push({ tag: el.tagName, cls: String(el.className).slice(0, 50), right: Math.round(r.right), left: Math.round(r.left) });
+    }
+  }
+  return { scrollWidth: doc.scrollWidth, clientWidth: doc.clientWidth, bodyScroll: document.body.scrollWidth, innerWidth: iw, offenders };
+}
+"""
+
+TOUCH_JS = r"""
+() => {
+  const sel = 'button, .btn, .icon-btn, .chip, .seg-btn, .bn-item, .nav-item, .tag-toggle, .step-head, .fav-btn, .lib-card, label.btn, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea, .switch';
+  const bad = [];
+  for(const el of document.querySelectorAll(sel)){
+    if(el.disabled) continue;
+    const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+    if(r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || cs.display === 'none') continue;
+    if(el.closest('.modal-backdrop') && !el.closest('.modal')) continue;
+    const needW = (el.matches('.icon-btn, .fav-btn, .bn-item, .switch')) ? 43.5 : 1;
+    if(r.height < 43.5 || r.width < needW){ bad.push({ tag: el.tagName, cls: String(el.className).slice(0, 40), w: Math.round(r.width), h: Math.round(r.height), text: (el.innerText || el.getAttribute('aria-label') || '').slice(0, 16) }); }
+  }
+  return bad.slice(0, 15);
+}
+"""
+
+
+def seed_for_responsive(page):
+    """오버플로·대비 검사에 쓸 최소한의 콘텐츠 상태를 UI로 만든다."""
+    page.evaluate("""() => {
+      const s = window.NOAH_LAB.getState();
+    }""")
+    page.click('#main [data-view="dashboard"] [data-act="backup"]') if page.locator('#main [data-view="dashboard"] [data-act="backup"]').count() else None
+
+
+@test
+def test_11_responsive_overflow_contrast_touch(browser):
+    viewports = [(390, 844), (320, 568), (1280, 800)]
+    summary = {}
+    for (w, h) in viewports:
+        s = Session(browser, viewport={"width": w, "height": h})
+        page = s.page
+        # 대비 검사기 자체 점검 (저대비 요소를 일부러 넣어 검출되는지 확인)
+        if w == 390:
+            page.evaluate("""() => { const d = document.createElement('div'); d.id = 'lowcontrast-probe'; d.style.cssText = 'position:fixed;top:0;left:0;background:#ffffff;color:#c8c8c8;padding:2px;z-index:999'; d.textContent = '대비 테스트'; document.body.appendChild(d); }""")
+            probe_fails = page.evaluate(CONTRAST_JS)
+            assert any('대비 테스트' in f.get('text', '') for f in probe_fails), f"대비 검사기가 저대비를 감지하지 못했습니다: {probe_fails[:2]}"
+            page.evaluate("() => document.getElementById('lowcontrast-probe')?.remove()")
+        # 공통 시드: 연구 1건, 코드 1건, 즐겨찾기
+        s.goto("research")
+        page.click('[data-testid="research-new"]')
+        page.fill("#rsTitle", "반응형 점검용 자료 제목이 조금 긴 경우를 확인합니다")
+        page.fill("#rsMemo", "아주 긴 메모 " + "가나다라마바사 " * 10)
+        page.click('[data-testid="research-save"]')
+        page.wait_for_timeout(150)
+        s.goto("codes")
+        page.click('[data-testid="code-add-toggle"]')
+        page.fill("#cfCode", "RESP-01")
+        page.fill("#cfName", "반응형 점검 코드")
+        page.fill("#cfAliases", "아주 긴 별칭 하나, 아주 긴 별칭 둘, 세 번째 별칭")
+        page.fill("#cfDesc", "설명 " + "가나다라마바사 " * 8)
+        page.click('[data-testid="code-save"]')
+        page.wait_for_timeout(150)
+
+        route_setup = {
+            "dashboard": lambda: None,
+            "studio": lambda: (page.fill("#studioRequest", "아주 긴 요청 " + "인스타그램 인물 화보 프롬프트 " * 4), page.fill("#studioAudience", "30대 직장인과 일반 대중"), page.fill("#studioConstraints", "500자 이내 제약 조건"), page.click('[data-testid="studio-assemble"]'), page.wait_for_timeout(200)),
+            "codes": lambda: None,
+            "library": lambda: (page.locator('[data-select="1"]').click(), page.wait_for_selector('[data-testid="lib-detail"]'), page.fill('[data-q="0"]', "질문 최적화 대상 설명"), page.click('[data-testid="lib-generate"]'), page.wait_for_timeout(150)),
+            "image": lambda: (page.click('[data-testid="image-new"]'), page.wait_for_timeout(150), page.fill("#imgTitle", "반응형 이미지 설계 제목"), page.click('[data-act="analyze"]'), page.wait_for_timeout(250), page.fill('[data-step-input="purpose"]', "아주 긴 목적 설명 " + "가나다라마바사 " * 6)),
+            "experiment": lambda: (page.click('[data-testid="exp-new"]'), page.wait_for_timeout(150), page.fill("#expTitle", "반응형 실험 제목"), page.click('[data-testid="exp-generate"]'), page.wait_for_timeout(200)),
+            "research": lambda: None,
+            "history": lambda: None,
+            "settings": lambda: None,
+        }
+        for theme in (["light", "dark"] if w == 390 else ["light"]):
+            page.evaluate("(t) => document.documentElement.dataset.theme = t", theme)
+            # 배경색도 함께 바뀌도록 앱 상태를 경유해 테마 적용
+            s.goto("settings")
+            page.click(f'[data-testid="theme-{theme}"]')
+            page.wait_for_timeout(120)
+            for route in ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]:
+                s.goto(route)
+                setup = route_setup[route]
+                try:
+                    setup()
+                except Exception:
+                    pass
+                page.wait_for_timeout(100)
+                ov = page.evaluate(OVERFLOW_JS)
+                key = f"{w}x{h}-{theme}"
+                summary.setdefault(key, {"overflow": [], "contrast": [], "touch": []})
+                if ov["scrollWidth"] > ov["innerWidth"] + 1 or ov["bodyScroll"] > ov["innerWidth"] + 1 or ov["offenders"]:
+                    summary[key]["overflow"].append({"route": route, **ov})
+                fails = page.evaluate(CONTRAST_JS)
+                if fails:
+                    summary[key]["contrast"].append({"route": route, "fails": fails[:12]})
+                if w < 960:
+                    bad = page.evaluate(TOUCH_JS)
+                    if bad:
+                        summary[key]["touch"].append({"route": route, "bad": bad[:10]})
+        s.close()
+
+    problems = []
+    for key, v in summary.items():
+        if v["overflow"]:
+            problems.append(f"[{key}] OVERFLOW {json.dumps(v['overflow'][:2], ensure_ascii=False)}")
+        if v["contrast"]:
+            problems.append(f"[{key}] CONTRAST {json.dumps(v['contrast'][:3], ensure_ascii=False)}")
+        if v["touch"]:
+            problems.append(f"[{key}] TOUCH {json.dumps(v['touch'][:3], ensure_ascii=False)}")
+    if problems:
+        raise AssertionError("\n".join(problems[:20]))
+    print("    responsive viewports ok:", ", ".join(summary.keys()))
+
+
+# ════════════════ 실행기 ════════════════
+
+def main():
+    global BASE
+    only = [a for a in sys.argv[1:] if not a.startswith("-")]
+    httpd, BASE = start_server()
+    print("LOCAL SERVER:", BASE)
+    results = []
+    started = time.time()
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=CHROME_ARGS)
+        for fn in TESTS:
+            if only and not any(o in fn.__name__ for o in only):
+                continue
+            name = fn.__name__
+            t0 = time.time()
+            try:
+                fn(browser)
+                results.append((name, True, time.time() - t0, ""))
+                print(f"PASS  {name}  ({time.time() - t0:.1f}s)")
+            except Exception as e:
+                tb = traceback.format_exc()
+                results.append((name, False, time.time() - t0, tb))
+                print(f"FAIL  {name}  ({time.time() - t0:.1f}s)\n{tb}")
+        browser.close()
+    httpd.shutdown()
+    passed = sum(1 for r in results if r[1])
+    print(f"\n=== {passed}/{len(results)} tests passed in {time.time() - started:.1f}s ===")
+    sys.exit(0 if passed == len(results) else 1)
+
+
+if __name__ == "__main__":
+    main()

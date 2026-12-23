@@ -1,0 +1,453 @@
+// Image Engine — 10개 핵심 기술 태그 · 17단계 정밀 설계 · 레퍼런스(관찰 사실 vs 추정 정보 분리) · 오류 유형 · 조합 프롬프트 · 버전 관리
+import { IMAGE_TAGS, IMAGE_STEPS, IMAGE_PURPOSES, IMAGE_ERROR_TYPES } from '../constants.js';
+import { getState, mutate } from '../store.js';
+import { icon, esc, toast, copyText, uid, nowISO, fmtDateTime, confirmModal, clone } from '../ui.js';
+import { idbPutImage, idbGetImage, idbDeleteImage } from '../idb.js';
+import { rerender } from '../router.js';
+
+function emptySteps() {
+  const o = {};
+  for (const s of IMAGE_STEPS) o[s.id] = { enabled: false, value: '' };
+  return o;
+}
+
+function newDraft() {
+  return { title: '', purposeId: '', requestNote: '', tags: [], steps: emptySteps(), references: [], errorTypes: [], errorNote: '', prompt: '', versions: [] };
+}
+
+const ui = { editing: false, projectId: null, draft: newDraft(), pending: null, busy: false };
+
+function fromProject(p) {
+  const base = newDraft();
+  return {
+    ...base,
+    title: p.title || '', purposeId: p.purposeId || '', requestNote: p.requestNote || '',
+    tags: Array.isArray(p.tags) ? [...p.tags] : [],
+    steps: { ...emptySteps(), ...clone(p.steps || {}) },
+    references: clone(p.references || []),
+    errorTypes: [...(p.errorTypes || [])], errorNote: p.errorNote || '',
+    prompt: p.prompt || '', versions: clone(p.versions || []),
+  };
+}
+
+function serializeDraft() {
+  const d = clone(ui.draft);
+  return d;
+}
+
+function newProject() {
+  ui.projectId = null; ui.draft = newDraft(); ui.pending = null; ui.editing = true; rerender();
+  requestAnimationFrame(() => document.getElementById('imgTitle')?.focus());
+}
+
+function openProject(id) {
+  const p = getState().imageProjects.find((x) => x.id === id);
+  if (!p) return;
+  ui.projectId = id; ui.draft = fromProject(p); ui.pending = null; ui.editing = true;
+}
+
+export function analyzeImagePurpose(text) {
+  const t = String(text || '').toLowerCase();
+  const rules = [
+    { id: 'portrait', kw: ['인물', '프로필', '화보', '모델', '셀카', '사람'] },
+    { id: 'product', kw: ['제품', '상세', '패키지', '화장품', '광고'] },
+    { id: 'character', kw: ['캐릭터', '시리즈', '웹툰', '일관성'] },
+    { id: 'reverse', kw: ['역분석', '레퍼런스', '관찰', '똑같', '분석'] },
+    { id: 'brand', kw: ['로고', '브랜드', '키비주얼', '시그니처'] },
+    { id: 'scene', kw: ['풍경', '장면', '스토리보드', '시네마틱', '배경'] },
+  ];
+  for (const r of rules) if (r.kw.some((k) => t.includes(k))) return IMAGE_PURPOSES.find((p) => p.id === r.id);
+  return null;
+}
+
+export function buildImagePrompt(draft) {
+  const tags = IMAGE_TAGS.filter((t) => draft.tags.includes(t.id));
+  const enabledSteps = IMAGE_STEPS.filter((s) => draft.steps[s.id] && draft.steps[s.id].enabled);
+  const L = [];
+  L.push(`# 이미지 프롬프트 설계 — ${draft.title.trim() || '제목 없음'}`);
+  const preset = IMAGE_PURPOSES.find((p) => p.id === draft.purposeId);
+  if (preset) L.push(`[목적 프리셋] ${preset.label}`);
+  if (draft.requestNote.trim()) L.push(`[요청 메모] ${draft.requestNote.trim()}`);
+  L.push('');
+  L.push('[핵심 기술 태그]');
+  if (tags.length) {
+    for (const t of tags) L.push(`- ${t.en} (${t.ko}): ${t.desc}`);
+  } else L.push('- 선택된 태그 없음');
+  if (draft.tags.includes('negative_prompting') && !(draft.steps.negative && draft.steps.negative.enabled && String(draft.steps.negative.value || '').trim())) {
+    L.push('- Negative Prompting 태그가 선택되었지만 [네거티브 제약] 단계 내용이 비어 있습니다.');
+  }
+  L.push('');
+  L.push('[단계별 설계]');
+  if (enabledSteps.length === 0) L.push('- 활성화된 단계가 없습니다. 단계를 켜고 내용을 적어 주세요.');
+  for (const s of enabledSteps) {
+    const v = String((draft.steps[s.id] && draft.steps[s.id].value) || '').trim();
+    L.push(`${s.no}. ${s.title} (${s.en}): ${v || '(내용 미입력)'}`);
+  }
+  const refs = draft.references || [];
+  if (refs.length) {
+    L.push('');
+    L.push('[레퍼런스 관찰 사실]');
+    refs.forEach((r, i) => L.push(`- R${i + 1} ${r.name || '레퍼런스'}: ${String(r.observation || '').trim() || '(미입력)'}`));
+    const infs = refs.filter((r) => String(r.inference || '').trim());
+    if (infs.length) {
+      L.push('');
+      L.push('[추정 정보 — 검증 필요]');
+      infs.forEach((r) => L.push(`- ${r.name || '레퍼런스'}: ${String(r.inference).trim()} (추정 · 검증 필요)`));
+    }
+  }
+  if (draft.errorTypes && draft.errorTypes.length) {
+    L.push('');
+    L.push('[주의할 오류 유형]');
+    for (const e of draft.errorTypes) L.push(`- ${e}`);
+    if (draft.errorNote.trim()) L.push(`- 메모: ${draft.errorNote.trim()}`);
+  }
+  L.push('');
+  L.push('※ 로컬 규칙 기반 조립 · AI 미연결 — 이미지를 생성하거나 검증하지 않습니다. 위 텍스트를 외부 이미지 AI에 직접 붙여넣어 사용하세요.');
+  return L.join('\n');
+}
+
+function compressImage(file, maxDim = 1280, quality = 0.78) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onerror = () => reject(new Error('파일을 읽지 못했습니다.'));
+    fr.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('이미지 파일을 해석하지 못했습니다.'));
+      img.onload = () => {
+        try {
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || 1) * scale));
+          const h = Math.max(1, Math.round((img.height || 1) * scale));
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve({ dataUrl: c.toDataURL('image/jpeg', quality), width: w, height: h });
+        } catch (e) { reject(new Error('이미지 압축에 실패했습니다.')); }
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+
+function captureTitle() { const el = document.getElementById('imgTitle'); if (el) ui.draft.title = el.value; }
+
+function saveProject(silent) {
+  captureTitle();
+  if (!ui.draft.title.trim()) { toast('프로젝트 제목을 입력하세요.', 'warn'); document.getElementById('imgTitle')?.focus(); return false; }
+  const now = nowISO();
+  const tagCount = ui.draft.tags.length;
+  const stepCount = IMAGE_STEPS.filter((s) => ui.draft.steps[s.id].enabled).length;
+  if (ui.projectId) {
+    mutate('image', '이미지 설계 저장', ui.draft.title.trim(), `태그 ${tagCount}개 · 단계 ${stepCount}/17 · 버전 ${ui.draft.versions.length}`, (st) => {
+      const p = st.imageProjects.find((x) => x.id === ui.projectId);
+      if (p) Object.assign(p, serializeDraft(), { updatedAt: now });
+    });
+  } else {
+    const id = uid('img'); ui.projectId = id;
+    const proj = { id, ...serializeDraft(), createdAt: now, updatedAt: now };
+    mutate('image', '이미지 설계 생성', ui.draft.title.trim(), `태그 ${tagCount}개 · 단계 ${stepCount}/17`, (st) => { st.imageProjects.unshift(proj); });
+  }
+  if (!silent) toast('이미지 설계 프로젝트를 저장했습니다.', 'success');
+  return true;
+}
+
+export function renderImage(root) {
+  const s = getState();
+  if (!ui.editing) {
+    if (s.imageProjects.length) openProject(s.imageProjects[0].id);
+  }
+  const d = ui.draft;
+  const enabledCount = IMAGE_STEPS.filter((x) => d.steps[x.id].enabled).length;
+  const projects = s.imageProjects;
+
+  const projectsHTML = projects.length ? `<div class="list">${projects.map((p) => `<div class="list-item ${p.id === ui.projectId ? 'card-accent' : ''}">
+      <div class="list-item-main">
+        <div class="list-item-title">${esc(p.title || '제목 없음')} ${p.id === ui.projectId ? '<span class="badge badge-accent">편집 중</span>' : ''}</div>
+        <div class="list-item-sub">태그 ${(p.tags || []).length} · 단계 ${IMAGE_STEPS.filter((x) => p.steps && p.steps[x.id] && p.steps[x.id].enabled).length}/17 · 레퍼런스 ${(p.references || []).length}장 · 버전 ${(p.versions || []).length} · ${esc(fmtDateTime(p.updatedAt || p.createdAt))}</div>
+      </div>
+      <div class="li-actions"><button type="button" class="btn btn-sm btn-ghost" data-open="${p.id}">열기</button><button type="button" class="icon-btn" data-delproj="${p.id}" aria-label="프로젝트 삭제">${icon('trash', 18)}</button></div>
+    </div>`).join('')}</div>` : '<p class="hint">저장된 이미지 설계가 없습니다. 「새 설계」로 첫 프로젝트를 시작하세요.</p>';
+
+  const editorHTML = !ui.editing ? `<div class="empty" data-testid="image-empty">
+      <span class="empty-icon">${icon('image', 24)}</span>
+      <div class="empty-title">이미지 프롬프트를 설계해 보세요</div>
+      <div class="empty-desc">10개 핵심 기술 태그를 고르고, 목적에 맞는 17단계 중 필요한 단계만 활성화해 조합 프롬프트를 만듭니다. 전부 필수는 아닙니다.</div>
+      <div class="btn-row mt-2"><button type="button" class="btn" data-act="new" data-testid="image-new">${icon('plus', 17)} 새 설계 시작</button></div>
+    </div>` : `
+    <section class="card card-elev">
+      <div class="card-head">
+        <div><h2 class="card-title">${icon('edit', 19)} ${ui.projectId ? '이미지 설계 편집' : '새 이미지 설계'}</h2><p class="card-sub">제목과 목적을 정하면 태그·단계를 자동 추천합니다. 선택한 단계만 조합 프롬프트에 들어갑니다.</p></div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-ghost btn-sm" data-act="new" data-testid="image-new">${icon('plus', 16)} 새 설계</button>
+          <button type="button" class="btn btn-sm" data-act="save" data-testid="image-save">${icon('save', 16)} 프로젝트 저장</button>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="grid cols-2">
+          <div class="field"><label class="field-label" for="imgTitle">프로젝트 제목 <span class="opt">필수</span></label><input class="input" id="imgTitle" type="text" value="${esc(d.title)}" placeholder="예: 카페 인물 화보 시리즈 v1" data-testid="image-title"></div>
+          <div class="field"><label class="field-label" for="imgPurpose">목적 프리셋 <span class="opt">선택 시 태그·단계 자동 추천</span></label>
+            <select class="select" id="imgPurpose" data-testid="image-purpose">
+              <option value="">직접 선택 (프리셋 없음)</option>
+              ${IMAGE_PURPOSES.map((p) => `<option value="${p.id}" ${d.purposeId === p.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="imgRequest">요청 · 상황 메모 <span class="opt">선택 — 분석하면 목적을 추천합니다</span></label>
+          <div class="row row-wrap">
+            <input class="input grow" id="imgRequest" type="text" value="${esc(d.requestNote)}" placeholder="예: 제품 상세 페이지용 화장품 광고 이미지, 미니멀 톤" style="min-width:180px">
+            <button type="button" class="btn btn-soft btn-sm" data-act="analyze">${icon('spark', 16)} 요청 분석 → 목적 추천</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h2 class="card-title">${icon('tag', 19)} 핵심 기술 태그 <span class="badge badge-accent">${d.tags.length} / ${IMAGE_TAGS.length}</span></h2><p class="card-sub">필요한 기술만 켜세요. 태그는 조합 프롬프트에 지침으로 기록됩니다.</p></div></div>
+      <div class="tag-grid">
+        ${IMAGE_TAGS.map((t) => `<button type="button" class="tag-toggle ${d.tags.includes(t.id) ? 'is-active' : ''}" data-tag="${t.id}" aria-pressed="${d.tags.includes(t.id)}" data-testid="imgtag-${t.id}">
+          <span class="tag-check">${icon('check', 14)}</span>
+          <span class="tag-toggle-text"><span class="tag-toggle-en">${esc(t.en)}</span> <span class="tag-toggle-ko">· ${esc(t.ko)}</span><div class="tag-toggle-desc">${esc(t.desc)}</div></span>
+        </button>`).join('')}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h2 class="card-title">${icon('layers', 19)} 17단계 정밀 설계 <span class="badge badge-neutral" data-testid="img-step-count">활성 ${enabledCount} / 17</span></h2><p class="card-sub">전부 필수가 아닙니다. 필요한 단계만 켜고 내용을 적으세요. 목적 프리셋을 고르면 권장 단계가 자동으로 켜집니다.</p></div></div>
+      <div class="stack-sm">
+        ${IMAGE_STEPS.map((st) => { const on = d.steps[st.id].enabled; return `<div class="step-card ${on ? 'is-on' : ''}" data-step-card="${st.id}">
+          <button type="button" class="step-head" data-step-toggle="${st.id}" aria-pressed="${on}" data-testid="step-toggle-${st.id}">
+            <span class="step-no">${st.no}</span>
+            <span class="step-title-wrap"><span class="step-title">${esc(st.title)}</span> <span class="step-en">${esc(st.en)}</span></span>
+            <span class="step-switch" aria-hidden="true"></span>
+          </button>
+          ${on ? `<div class="step-body"><p class="hint">${esc(st.hint)}</p><textarea class="textarea textarea-sm step-input-sm" data-step-input="${st.id}" rows="2" placeholder="${esc(st.placeholder)}" aria-label="${esc(st.title)}">${esc(d.steps[st.id].value)}</textarea></div>` : ''}
+        </div>`; }).join('')}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h2 class="card-title">${icon('image', 19)} 레퍼런스 이미지 <span class="badge badge-neutral">${d.references.length}장</span></h2><p class="card-sub">이미지는 이 기기에만 저장됩니다(압축 후 IndexedDB, 실패 시 로컬 폴백). <strong>관찰 사실</strong>과 <strong>추정 정보</strong>를 반드시 분리해 입력하세요.</p></div></div>
+      <div class="stack">
+        <div class="row row-wrap">
+          <label class="btn btn-ghost btn-sm" style="cursor:pointer">${icon('upload', 16)} 레퍼런스 이미지 선택<input type="file" id="refFile" accept="image/*" style="display:none" data-testid="ref-file"></label>
+          <span class="hint">긴 변 1280px 이하 JPEG로 압축해 보관합니다.</span>
+        </div>
+        ${ui.pending ? `<div class="ref-card" data-testid="ref-pending">
+          <img class="ref-thumb" src="${ui.pending.dataUrl}" alt="선택한 레퍼런스 미리보기">
+          <div class="ref-body">
+            <div class="strong">${esc(ui.pending.name)} <span class="muted" style="font-weight:500">· ${ui.pending.width}×${ui.pending.height} · ${Math.round(ui.pending.dataUrl.length / 1024)}KB(압축)</span></div>
+            <div class="obs-box">
+              <label class="obs-label" for="refObs">${icon('eye', 15)} 관찰 사실 — 이미지에서 직접 확인되는 것만</label>
+              <textarea class="input" id="refObs" rows="2" placeholder="예: 창가 자연광, 흰 셔츠, 배경은 흐린 카페">${esc(ui.pending.observation)}</textarea>
+            </div>
+            <div class="inf-box">
+              <label class="obs-label" for="refInf">${icon('spark', 15)} 추정 정보 — 해석·확인되지 않은 내용 (검증 필요)</label>
+              <textarea class="input" id="refInf" rows="2" placeholder="예: 필름 카메라로 촬영한 듯한 — 실제 촬영 정보 미확인">${esc(ui.pending.inference)}</textarea>
+            </div>
+            <div class="btn-row"><button type="button" class="btn btn-sm" data-act="register-ref" data-testid="ref-register">${icon('check', 16)} 레퍼런스 등록</button><button type="button" class="btn btn-ghost btn-sm" data-act="cancel-ref">취소</button></div>
+          </div>
+        </div>` : ''}
+        ${d.references.length ? `<div class="stack-sm">${d.references.map((r, i) => `<div class="ref-card" data-ref="${r.id}">
+          <img class="ref-thumb" data-ref-img="${r.id}" alt="레퍼런스 ${i + 1} 썸네일">
+          <div class="ref-body">
+            <div class="row between"><span class="strong">R${i + 1} · ${esc(r.name || '레퍼런스')}</span><button type="button" class="icon-btn" data-delref="${r.id}" aria-label="레퍼런스 삭제">${icon('trash', 17)}</button></div>
+            <div class="obs-box"><div class="obs-label">${icon('eye', 14)} 관찰 사실</div><div class="ref-text">${esc(r.observation || '(미입력)')}</div></div>
+            <div class="inf-box"><div class="obs-label">${icon('spark', 14)} 추정 정보 (검증 필요)</div><div class="ref-text">${esc(r.inference || '(미입력)')}</div></div>
+          </div>
+        </div>`).join('')}</div>` : '<p class="hint">등록된 레퍼런스가 없습니다. 선택 사항입니다.</p>'}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h2 class="card-title">${icon('alert', 19)} 오류 유형 기록</h2><p class="card-sub">이전 시도에서 자주 생긴 실패를 미리 표시해 두면 조합 프롬프트에 주의 목록으로 들어갑니다.</p></div></div>
+      <div class="chip-pick">
+        ${IMAGE_ERROR_TYPES.map((e) => `<button type="button" class="chip ${d.errorTypes.includes(e) ? 'is-active' : ''}" data-err="${esc(e)}" aria-pressed="${d.errorTypes.includes(e)}">${esc(e)}</button>`).join('')}
+      </div>
+      <div class="field mt-3"><label class="field-label" for="imgErrNote">오류 메모 <span class="opt">선택</span></label><input class="input" id="imgErrNote" type="text" value="${esc(d.errorNote)}" placeholder="예: 반복 생성 시 눈 색이 바뀜"></div>
+    </section>
+
+    <section class="card card-elev">
+      <div class="card-head"><div><h2 class="card-title">${icon('file', 19)} 조합 프롬프트</h2><p class="card-sub">선택한 태그·활성 단계·레퍼런스 관찰/추정·오류 주의를 하나의 프롬프트로 조합합니다.</p></div></div>
+      <div class="btn-row">
+        <button type="button" class="btn" data-act="generate" data-testid="img-generate">${icon('spark', 17)} 조합 프롬프트 생성</button>
+        <button type="button" class="btn btn-soft" data-act="copy" data-testid="img-copy">${icon('copy', 17)} 복사</button>
+        <button type="button" class="btn btn-ghost" data-act="version" data-testid="img-version">${icon('save', 17)} 새 버전 저장</button>
+      </div>
+      ${d.prompt ? `<textarea class="prompt-box mt-3" id="imgPrompt" rows="14" spellcheck="false" aria-label="조합 프롬프트" data-testid="img-prompt">${esc(d.prompt)}</textarea>` : '<p class="hint mt-3">아직 생성된 프롬프트가 없습니다. 「조합 프롬프트 생성」을 누르세요.</p>'}
+      ${d.versions.length ? `<div class="section-label mt-3">버전 기록 ${d.versions.length}개</div>
+        <div class="list mt-2">${d.versions.map((v) => `<div class="list-item">
+          <div class="list-item-main"><div class="list-item-title">v${v.versionNo} <span class="badge badge-neutral">태그 ${(v.tags || []).length} · 단계 ${IMAGE_STEPS.filter((x) => v.steps && v.steps[x.id] && v.steps[x.id].enabled).length}/17</span></div><div class="list-item-sub">${esc(fmtDateTime(v.createdAt))} · ${esc(String(v.prompt || '').slice(0, 70)).replace(/\n/g, ' ')}…</div></div>
+          <div class="li-actions"><button type="button" class="btn btn-sm btn-ghost" data-loadver="${v.id}">불러오기</button></div>
+        </div>`).join('')}</div>` : ''}
+    </section>`;
+
+  root.innerHTML = `<div class="view" data-view="image">
+    <div class="notice notice-warn"><strong>로컬 규칙 기반 · AI 미연결</strong> — 이미지를 생성·분석·검증하지 않습니다. 이 화면은 프롬프트 설계를 구조화해 저장할 뿐입니다.</div>
+
+    <section class="card">
+      <div class="card-head"><div><h2 class="card-title">${icon('layers', 19)} 저장된 이미지 설계 <span class="badge badge-neutral">${projects.length}건</span></h2><p class="card-sub">프로젝트는 이 브라우저에만 저장됩니다. JSON 백업은 설정에서 할 수 있습니다.</p></div><button type="button" class="btn btn-sm" data-act="new" data-testid="image-new-top">${icon('plus', 16)} 새 설계</button></div>
+      ${projectsHTML}
+    </section>
+    ${editorHTML}
+  </div>`;
+
+  const $ = (sel) => root.querySelector(sel);
+
+  // 프로젝트 목록
+  root.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { openProject(b.dataset.open); rerender(); }));
+  root.querySelectorAll('[data-delproj]').forEach((b) => b.addEventListener('click', async () => {
+    const p = getState().imageProjects.find((x) => x.id === b.dataset.delproj);
+    if (!p) return;
+    const ok = await confirmModal({ title: '프로젝트 삭제', message: `「${p.title || '제목 없음'}」 프로젝트와 버전 기록을 삭제할까요?`, confirmLabel: '삭제', danger: true });
+    if (!ok) return;
+    mutate('image', '이미지 설계 삭제', p.title || '제목 없음', `태그 ${(p.tags || []).length} · 버전 ${(p.versions || []).length}`, (st) => {
+      st.imageProjects = st.imageProjects.filter((x) => x.id !== p.id);
+    });
+    // 이미지 보관 삭제 (best-effort)
+    for (const r of p.references || []) if (r.storage === 'idb') idbDeleteImage(r.id);
+    if (ui.projectId === p.id) { ui.projectId = null; ui.draft = newDraft(); ui.editing = false; ui.pending = null; }
+    toast('프로젝트를 삭제했습니다.', 'success');
+    rerender();
+  }));
+
+  root.querySelectorAll('[data-act="new"]').forEach((b) => b.addEventListener('click', () => {
+    if (ui.editing && !ui.projectId && !ui.draft.title && ui.draft.tags.length === 0 && Object.values(ui.draft.steps).every((s) => !s.enabled)) return;
+    newProject();
+  }));
+
+  if (!ui.editing) return;
+
+  // 썸네일 비동기 로드 (IndexedDB)
+  root.querySelectorAll('[data-ref-img]').forEach(async (img) => {
+    const ref = ui.draft.references.find((r) => r.id === img.dataset.refImg);
+    if (!ref) return;
+    if (ref.dataUrl) { img.src = ref.dataUrl; return; }
+    const url = await idbGetImage(ref.id);
+    if (url) img.src = url;
+  });
+
+  $('#imgTitle')?.addEventListener('input', (e) => { ui.draft.title = e.target.value; });
+  $('#imgRequest')?.addEventListener('input', (e) => { ui.draft.requestNote = e.target.value; });
+  $('#imgErrNote')?.addEventListener('input', (e) => { ui.draft.errorNote = e.target.value; });
+
+  function applyPreset(pre, labelNote) {
+    ui.draft.purposeId = pre.id;
+    ui.draft.tags = [...pre.tags];
+    for (const s of IMAGE_STEPS) ui.draft.steps[s.id].enabled = pre.steps.includes(s.id);
+    rerender();
+    toast(`${labelNote || pre.label} — 태그 ${pre.tags.length}개·단계 ${pre.steps.length}/17을 자동 선택했습니다. (추가·해제 가능)`, 'success');
+  }
+
+  $('#imgPurpose')?.addEventListener('change', (e) => {
+    const val = e.target.value;
+    if (!val) { ui.draft.purposeId = ''; rerender(); return; }
+    const pre = IMAGE_PURPOSES.find((p) => p.id === val);
+    if (pre) applyPreset(pre);
+  });
+
+  $('[data-act="analyze"]')?.addEventListener('click', () => {
+    const text = `${ui.draft.title} ${ui.draft.requestNote}`;
+    if (!text.trim()) { toast('제목이나 요청 메모를 먼저 입력하세요.', 'warn'); return; }
+    const pre = analyzeImagePurpose(text);
+    if (pre) applyPreset(pre, `요청 분석 결과: 「${pre.label}」 추천`);
+    else {
+      ui.draft.tags = [...new Set([...ui.draft.tags, 'structured_prompting', 'visual_anchoring', 'negative_prompting', 'prompt_optimization'])];
+      const defSteps = ['purpose', 'subject', 'composition', 'lighting', 'style', 'negative', 'output'];
+      for (const s of IMAGE_STEPS) ui.draft.steps[s.id].enabled = defSteps.includes(s.id);
+      ui.draft.purposeId = '';
+      rerender();
+      toast('일치하는 프리셋이 없어 일반 권장 구성을 적용했습니다. (구조화 4태그 + 기본 7단계)', 'info');
+    }
+  });
+
+  root.querySelectorAll('[data-tag]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.tag;
+    ui.draft.tags = ui.draft.tags.includes(id) ? ui.draft.tags.filter((x) => x !== id) : [...ui.draft.tags, id];
+    rerender();
+  }));
+  root.querySelectorAll('[data-step-toggle]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.stepToggle;
+    ui.draft.steps[id].enabled = !ui.draft.steps[id].enabled;
+    rerender();
+  }));
+  root.querySelectorAll('[data-step-input]').forEach((ta) => ta.addEventListener('input', () => { ui.draft.steps[ta.dataset.stepInput].value = ta.value; }));
+
+  // 레퍼런스 파일
+  $('#refFile')?.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { toast('이미지 파일만 등록할 수 있습니다.', 'warn'); return; }
+    try {
+      const r = await compressImage(file);
+      ui.pending = { dataUrl: r.dataUrl, width: r.width, height: r.height, name: file.name, observation: '', inference: '' };
+      rerender();
+      toast('이미지를 압축했습니다. 관찰 사실과 추정 정보를 나눠 입력하세요.', 'info');
+    } catch (err) { toast(err.message || '이미지를 불러오지 못했습니다.', 'danger'); }
+  });
+  $('#refObs')?.addEventListener('input', (e) => { if (ui.pending) ui.pending.observation = e.target.value; });
+  $('#refInf')?.addEventListener('input', (e) => { if (ui.pending) ui.pending.inference = e.target.value; });
+  $('[data-act="cancel-ref"]')?.addEventListener('click', () => { ui.pending = null; rerender(); });
+  $('[data-act="register-ref"]')?.addEventListener('click', async () => {
+    if (!ui.pending || ui.busy) return;
+    ui.busy = true;
+    const p = ui.pending;
+    const id = uid('ref');
+    let storage = 'idb';
+    try { await idbPutImage(id, p.dataUrl); } catch (e) { storage = 'inline'; }
+    ui.draft.references.push({ id, name: p.name, width: p.width, height: p.height, observation: (p.observation || '').trim(), inference: (p.inference || '').trim(), storage, dataUrl: storage === 'inline' ? p.dataUrl : null, at: nowISO() });
+    ui.pending = null; ui.busy = false;
+    rerender();
+    toast('레퍼런스를 등록했습니다. (관찰 사실 · 추정 정보 분리 저장)', 'success');
+  });
+  root.querySelectorAll('[data-delref]').forEach((b) => b.addEventListener('click', () => {
+    const ref = ui.draft.references.find((r) => r.id === b.dataset.delref);
+    if (!ref) return;
+    ui.draft.references = ui.draft.references.filter((r) => r.id !== ref.id);
+    if (ref.storage === 'idb') idbDeleteImage(ref.id);
+    rerender();
+    toast('레퍼런스를 삭제했습니다. (저장 시 반영)', 'success');
+  }));
+  root.querySelectorAll('[data-err]').forEach((b) => b.addEventListener('click', () => {
+    const e = b.dataset.err;
+    ui.draft.errorTypes = ui.draft.errorTypes.includes(e) ? ui.draft.errorTypes.filter((x) => x !== e) : [...ui.draft.errorTypes, e];
+    rerender();
+  }));
+
+  $('[data-act="generate"]')?.addEventListener('click', () => {
+    if (!ui.draft.title.trim()) { toast('프로젝트 제목을 입력하세요.', 'warn'); return; }
+    if (ui.draft.tags.length === 0 && enabledCount === 0) { toast('태그를 하나 이상 선택하거나 단계를 활성화하세요.', 'warn'); return; }
+    ui.draft.prompt = buildImagePrompt(ui.draft);
+    rerender();
+    toast('조합 프롬프트를 생성했습니다 · 로컬 규칙 기반', 'success');
+  });
+  $('[data-act="copy"]')?.addEventListener('click', () => copyText(ui.draft.prompt));
+  $('[data-act="save"]')?.addEventListener('click', () => { if (saveProject(false)) rerender(); });
+  $('[data-act="version"]')?.addEventListener('click', () => {
+    if (!ui.draft.prompt.trim()) { toast('먼저 조합 프롬프트를 생성하세요.', 'warn'); return; }
+    if (!saveProject(true)) return;
+    const n = ui.draft.versions.length + 1;
+    ui.draft.versions.unshift({ id: uid('iv'), versionNo: n, prompt: ui.draft.prompt, steps: clone(ui.draft.steps), tags: [...ui.draft.tags], createdAt: nowISO() });
+    const now = nowISO();
+    mutate('image', '이미지 설계 버전 저장', ui.draft.title.trim(), `v${n} · 태그 ${ui.draft.tags.length} · 단계 ${enabledCount}/17`, (st) => {
+      const p = st.imageProjects.find((x) => x.id === ui.projectId);
+      if (p) { p.versions = clone(ui.draft.versions); p.updatedAt = now; }
+    });
+    toast(`v${n} 버전을 저장했습니다.`, 'success');
+    rerender();
+  });
+  const promptEl = $('#imgPrompt');
+  if (promptEl) promptEl.addEventListener('input', () => { ui.draft.prompt = promptEl.value; });
+  root.querySelectorAll('[data-loadver]').forEach((b) => b.addEventListener('click', () => {
+    const v = ui.draft.versions.find((x) => x.id === b.dataset.loadver);
+    if (!v) return;
+    ui.draft.prompt = v.prompt;
+    if (v.steps) ui.draft.steps = { ...emptySteps(), ...clone(v.steps) };
+    if (Array.isArray(v.tags)) ui.draft.tags = [...v.tags];
+    rerender();
+    toast(`v${v.versionNo}의 프롬프트와 단계 설정을 불러왔습니다. (저장 전까지 원본 유지)`, 'info');
+  }));
+}
