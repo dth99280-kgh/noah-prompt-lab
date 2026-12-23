@@ -117,9 +117,16 @@ function openMoreSheet() {
 }
 
 function topbarHTML() {
+  // v2.6: 현재 버전을 상단 헤더에 항상 보이게 — APP_VERSION 단일 소스를 쓰고, 문서 title·og·manifest에는 넣지 않는다.
   return `<div class="topbar-brand">
       <div class="brand-mark">${icon('spark', 19)}</div>
-      <div class="topbar-title-wrap"><h1 class="topbar-title" id="pageTitle">대시보드</h1><p class="topbar-sub" id="pageSub"></p></div>
+      <div class="topbar-title-wrap">
+        <div class="topbar-title-row">
+          <h1 class="topbar-title" id="pageTitle">대시보드</h1>
+          <span class="version-pill" data-testid="app-version-badge" title="앱 버전 v${esc(APP_VERSION)}" aria-label="앱 버전 v${esc(APP_VERSION)}">v${esc(APP_VERSION)}</span>
+        </div>
+        <p class="topbar-sub" id="pageSub"></p>
+      </div>
     </div>
     <div class="topbar-actions">
       <span class="ai-badge topbar-ai">${icon('alert', 14)} 로컬 규칙 기반 · AI 미연결</span>

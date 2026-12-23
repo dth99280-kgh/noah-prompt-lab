@@ -5,10 +5,10 @@
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
 검사 항목:
   1) 핵심 파일 HTTP 200 및 로컬 파일과 내용(SHA-256) 일치 (배포·캐시 정합성)
-  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 2.5.0
+  2) 라이브 페이지에서 9개 메뉴 이동·콘솔 오류 0·원본 150개 로드·Service Worker 캐시 생성·앱 버전 2.6.0
   3) 390×844 · 360×800 · 320×568 · 1280×800 가로 넘침 0 (v2.0 Settings 5개 구역·요약·바로가기·위험 구역·좁은 화면 카드 머리 · Esc 최근 토스트 닫기 · 대화상자 포커스 트랩·inert·최상위 모달만 · 대시보드 빠른 이동 모바일 숨김 · 360px 대시보드 줄바꿈(구분점·‘임의 생성 없음’)과 단어 중간 줄바꿈 0)
-  4) Service Worker 버전 일관성(v2.0 수정): 캐시 이름 `noah-prompt-lab-v2.5.0-r1` · 캐시 키 31개(쿼리 ?v= 없음) · index.html의 버전 쿼리 자산(`css/styles.css?v=2.5.0`·`js/app.js?v=2.5.0`)이 로컬과 SHA-256 일치
-  5) 대표 스크린샷 20장 저장 (v2.4 15장 + v2.5: noah-prompt-lab-v25-live-desktop-experiment.png · desktop-image.png · mobile390-experiment.png · mobile390-image.png · mobile390-image-dark.png) + v2.4 위계 점검 + v2.5 Experiment/Image 접이식·주 버튼 1개·높이 점검
+  4) Service Worker 버전 일관성(v2.0 수정): 캐시 이름 `noah-prompt-lab-v2.6.0-r1` · 캐시 키 32개(쿼리 ?v= 없음) · index.html의 버전 쿼리 자산(`css/styles.css?v=2.6.0`·`js/app.js?v=2.6.0`)이 로컬과 SHA-256 일치
+  5) 대표 스크린샷 27장 저장 (v2.4 15장 + v2.5 5장: noah-prompt-lab-v25-live-desktop-experiment.png · desktop-image.png · mobile390-experiment.png · mobile390-image.png · mobile390-image-dark.png) + v2.4 위계 점검 + v2.5 Experiment/Image 접이식·주 버튼 1개·높이 점검 + v2.6 접힘 영속·모두 펼치기/접기·단계 번호 칩·Codes/Research/History 위계·상단 헤더/홈 버전 배지(v26-live-*.png 7장: desktop-research·desktop-history·mobile390-codes·mobile390-research·mobile390-history·mobile390-image-chips·mobile390-header-version)
   6) v2.1: 링크 미리보기 제목·OG(버전 없음) · 실험·리서치 JSON/CSV 내보내기(다운로드 바이트·파일 이름) · 확인 창 role=alertdialog
   7) v2.2 A안(대화·명령 입력 중심 홈): 히어로 입력창·빠른 실행 칩 7종·최근 작업 빈 상태·컴팩트 상태 요약·접이식 자산 현황·플로팅 하단 내비게이션
   8) v2.3: 배지 중복 정리(홈=히어로 알약 1곳, 다른 화면=상단 바 1곳, 사이드바 배지 0) · 모바일 하단 바 5칸 고정 균등(잘림 0) · 더보기 시트(전체 메뉴 5개·현재 항목 표시·선택 후 닫힘) · 모바일 전 화면 「AI 미연결」 안내 1곳
@@ -30,7 +30,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 FILES = [
     "index.html", "manifest.webmanifest", "sw.js", "css/styles.css",
     "js/app.js", "js/router.js", "js/appearance.js", "js/constants.js", "js/store.js", "js/ui.js", "js/audit.js", "js/idb.js", "js/diff.js",
-    "js/snapshot-diff.js", "js/research-io.js", "js/csv.js", "js/shortcuts.js", "js/help.js", "js/data-library66.js",
+    "js/snapshot-diff.js", "js/research-io.js", "js/csv.js", "js/folds.js", "js/shortcuts.js", "js/help.js", "js/data-library66.js",
     "js/views/dashboard.js", "js/views/studio.js", "js/views/codes.js", "js/views/library.js", "js/views/image.js",
     "js/views/experiment.js", "js/views/research.js", "js/views/history.js", "js/views/settings.js",
     "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
@@ -48,7 +48,7 @@ def fetch(url):
 
 
 def wait_toast_gone(page):
-    page.wait_for_function("() => !document.querySelector('#toast-root .toast')", timeout=10000)
+    page.wait_for_function("() => !document.querySelector('#toast-root .toast')", timeout=15000)
     page.wait_for_timeout(300)
 
 
@@ -112,6 +112,13 @@ def setup_experiments(page):
     page.fill("#runLabel", "2회차 · 시드 1002")
     page.click('[data-testid="exp-add-run"]')
     page.wait_for_timeout(220)
+    # v2.6: 접힘 영속 — 저장 전에 「모두 접기」로 닫아 두어 다시 열었을 때 기본 접힘 상태를 점검한다
+    tgl = page.locator('[data-testid="exp-folds-toggle"]')
+    if tgl.count():
+        if tgl.inner_text().strip() == "모두 펼치기":
+            tgl.click(); page.wait_for_timeout(180)
+        if tgl.inner_text().strip() == "모두 접기":
+            tgl.click(); page.wait_for_timeout(180)
     page.click('[data-testid="exp-save"]')
     page.wait_for_timeout(300)
     # 보조 실험 (비교 표 두 번째 행)
@@ -223,13 +230,13 @@ def main():
         if status == 200 and not same:
             report["mismatches"].append(f)
 
-    # 1b) v2.0: 라이브 index.html이 참조하는 버전 쿼리 자산(?v=2.5.0)이 최신 파일과 SHA-256 일치하는지
+    # 1b) v2.0: 라이브 index.html이 참조하는 버전 쿼리 자산(?v=2.6.0)이 최신 파일과 SHA-256 일치하는지
     idx_live = bodies.get("index.html", b"").decode("utf-8", "ignore")
-    report["index_versioned_refs"] = {"css": 'href="css/styles.css?v=2.5.0"' in idx_live, "app": 'src="js/app.js?v=2.5.0"' in idx_live}
+    report["index_versioned_refs"] = {"css": 'href="css/styles.css?v=2.6.0"' in idx_live, "app": 'src="js/app.js?v=2.6.0"' in idx_live}
     if not (report["index_versioned_refs"]["css"] and report["index_versioned_refs"]["app"]):
         report["errors"].append(f"index.html 버전 쿼리 자산 누락: {report['index_versioned_refs']}")
     for f in ["css/styles.css", "js/app.js"]:
-        qurl = base + f + "?v=2.5.0"
+        qurl = base + f + "?v=2.6.0"
         try:
             qstatus, qheaders, qbody = fetch(qurl)
         except Exception as e:
@@ -237,11 +244,11 @@ def main():
             continue
         local = (APP_DIR / f).read_bytes()
         qsame = hashlib.sha256(qbody).hexdigest() == hashlib.sha256(local).hexdigest()
-        report["http"][f + "?v=2.5.0"] = {"status": qstatus, "bytes": len(qbody), "same_as_local": qsame}
+        report["http"][f + "?v=2.6.0"] = {"status": qstatus, "bytes": len(qbody), "same_as_local": qsame}
         if qstatus != 200:
-            report["errors"].append(f"HTTP {qstatus}: {f}?v=2.5.0")
+            report["errors"].append(f"HTTP {qstatus}: {f}?v=2.6.0")
         if qstatus == 200 and not qsame:
-            report["mismatches"].append(f + "?v=2.5.0")
+            report["mismatches"].append(f + "?v=2.6.0")
 
     # 2) 브라우저 검증
     with sync_playwright() as p:
@@ -266,8 +273,8 @@ def main():
             report["errors"].append(f"라이브러리 150개 아님: {lib_len}")
         ver = page.evaluate("() => window.NOAH_LAB && window.NOAH_LAB.version")
         report["version"] = ver
-        if ver != "2.5.0":
-            report["errors"].append(f"앱 버전이 2.5.0이 아님: {ver}")
+        if ver != "2.6.0":
+            report["errors"].append(f"앱 버전이 2.6.0이 아님: {ver}")
         # v2.1 (최우선): 링크 미리보기 고착 수정 — 문서 제목·OG·manifest에 버전이 없다
         man_live = bodies.get("manifest.webmanifest", b"").decode("utf-8", "ignore")
         preview = {
@@ -310,10 +317,10 @@ def main():
             report["sw"] = sw
             if not sw.get("active") or not sw.get("cached"):
                 report["errors"].append(f"Service Worker 캐시 확인 실패: {sw}")
-            if "noah-prompt-lab-v2.5.0-r1" not in sw.get("caches", []):
-                report["errors"].append(f"SW 캐시 이름이 v2.5.0-r1이 아님: {sw.get('caches')}")
-            if not (sw.get("cached") == 31 and sw.get("hasCss") and sw.get("hasApp") and sw.get("queryKeys") == 0 and sw.get("ctrl")):
-                report["errors"].append(f"SW 캐시 키 정규화 이상(?v= 없는 31개) : {sw}")
+            if "noah-prompt-lab-v2.6.0-r1" not in sw.get("caches", []):
+                report["errors"].append(f"SW 캐시 이름이 v2.6.0-r1이 아님: {sw.get('caches')}")
+            if not (sw.get("cached") == 32 and sw.get("hasCss") and sw.get("hasApp") and sw.get("queryKeys") == 0 and sw.get("ctrl")):
+                report["errors"].append(f"SW 캐시 키 정규화 이상(?v= 없는 32개) : {sw}")
         except Exception as e:
             report["sw"] = {"error": str(e)}
             report["errors"].append(f"Service Worker 확인 실패: {e}")
@@ -351,6 +358,11 @@ def main():
         if not (len(home22.get("badges", [])) == 1 and home22["badges"][0].get("testid") == "ai-disclaimer" and home22.get("sidebarAiBadges") == 0 and home22.get("topbarAiVisible") is False):
             report["errors"].append(f"v2.3 홈 배지 중복 정리 이상: badges={home22.get('badges')} sidebar={home22.get('sidebarAiBadges')} topbar={home22.get('topbarAiVisible')}")
         check_a11y(page, report, "home-v22", 1280, check_overflow=True)
+        # v2.6: 상단 헤더·홈 히어로 버전 배지(APP_VERSION 단일 소스) — 문서 title에는 버전 없음
+        vb1280 = page.evaluate("""() => { const b=document.querySelector('[data-testid="app-version-badge"]'); const hb=document.querySelector('[data-testid="home-version-badge"]'); const ar=document.querySelector('.topbar-actions').getBoundingClientRect(); const br=b?b.getBoundingClientRect():null; return { top: b?b.innerText.trim():'', hero: hb?hb.innerText.trim():'', visible: !!(br && br.width>0 && br.height>0 && br.right<=window.innerWidth+1 && br.right<=ar.left+0.5), titleHasVer: document.title.includes('2.6.0') }; }""")
+        report["version_badge_v26_1280"] = vb1280
+        if not (vb1280["top"] == "v2.6.0" and vb1280["hero"] == "v2.6.0" and vb1280["visible"] and not vb1280["titleHasVer"]):
+            report["errors"].append(f"v2.6 1280 버전 배지 이상: {vb1280}")
         shot = shots / "noah-prompt-lab-v24-live-desktop-home.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
 
@@ -725,6 +737,118 @@ def main():
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"img-step-progress\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'instant' }); }")
         page.wait_for_timeout(300)
         check_a11y(page, report, "image-v16", 1280)
+
+        # ── v2.6 (1280): 접힘 영속 · 모두 펼치기/접기 · 단계 번호 칩 · Research/Codes/History 카드 위계 + 대표 스크린샷 2장 ──
+        # 1) Studio 선택 입력 펼침 → 새로고침 → 복원 · 별도 localStorage 키(noah.promptlab.ui.folds.v1)
+        page.evaluate("location.hash='#/studio'")
+        page.wait_for_selector('#main [data-view="studio"]'); page.wait_for_timeout(250)
+        opt = page.locator('[data-testid="studio-optional"]')
+        if opt.get_attribute("open") is None:
+            opt.locator("summary").click(); page.wait_for_timeout(200)
+        page.reload(wait_until="load")
+        page.wait_for_selector('#main [data-view="studio"]', timeout=15000); page.wait_for_timeout(300)
+        folds_live = page.evaluate("() => JSON.parse(localStorage.getItem('noah.promptlab.ui.folds.v1') || '{}')")
+        studio_after = page.locator('[data-testid="studio-optional"]').get_attribute("open") is not None
+        report["folds_v26_1280"] = {"studio_open": studio_after, "keys": list(folds_live.keys()), "schemaVersion": page.evaluate("() => window.NOAH_LAB.getState().schemaVersion")}
+        if not (studio_after and folds_live.get("studio", {}).get("optional") is True and report["folds_v26_1280"]["schemaVersion"] == 1):
+            report["errors"].append(f"v2.6 Studio 접힘 영속 이상: {report['folds_v26_1280']}")
+
+        # 2) Experiment: 모두 펼치기 / 모두 접기
+        page.evaluate("location.hash='#/experiment'")
+        page.wait_for_selector('#main [data-view="experiment"]'); page.wait_for_timeout(300)
+        open_first_experiment(page, "기준")
+        eb = page.locator('[data-testid="exp-folds-toggle"]')
+        eb.click(); page.wait_for_timeout(250)
+        eopen = page.evaluate("""() => ({ open: [...document.querySelectorAll('[data-exp-fold]')].filter(d => d.open).length, total: document.querySelectorAll('[data-exp-fold]').length, label: document.querySelector('[data-testid="exp-folds-toggle"]').textContent.trim(), aria: document.querySelector('[data-testid="exp-folds-toggle"]').getAttribute('aria-expanded'), count: document.querySelector('[data-testid="exp-fold-open-count"]').textContent })""")
+        eb.click(); page.wait_for_timeout(250)
+        eclosed = page.evaluate("""() => ({ open: [...document.querySelectorAll('[data-exp-fold]')].filter(d => d.open).length, label: document.querySelector('[data-testid="exp-folds-toggle"]').textContent.trim() })""")
+        report["experiment_folds_v26_1280"] = {"open": eopen, "closed": eclosed}
+        if not (eopen["total"] == 8 and eopen["open"] == 8 and eopen["label"] == "모두 접기" and eopen["aria"] == "true" and eclosed["open"] == 0 and eclosed["label"] == "모두 펼치기"):
+            report["errors"].append(f"v2.6 Experiment 모두 펼치기/접기 이상: {report['experiment_folds_v26_1280']}")
+        page.locator("[data-act='close']").first.click(); page.wait_for_timeout(180)
+
+        # 3) Image: 단계 번호 칩 17개(완료/비어 있음/꺼짐) · 모두 펼치기 / 모두 접기
+        page.evaluate("location.hash='#/image'")
+        page.wait_for_selector('#main [data-view="image"]'); page.wait_for_timeout(350)
+        page.click('[data-testid="image-new-top"]')
+        page.wait_for_selector("#imgTitle")
+        page.fill("#imgTitle", "v2.6 데스크톱 이미지 점검")
+        page.select_option("#imgPurpose", "portrait")
+        page.wait_for_timeout(300)
+        img_open_groups(page, "core")
+        page.fill('[data-step-input="purpose"]', "인스타그램 프로필용 인물 화보 4:5")
+        page.wait_for_timeout(220)
+        chips = page.evaluate("""() => { const cs=[...document.querySelectorAll('[data-step-chip]')]; return { n: cs.length, states: cs.map(c => c.dataset.chipState), minH: Math.min(...cs.map(c => c.getBoundingClientRect().height)), minW: Math.min(...cs.map(c => c.getBoundingClientRect().width)) }; }""")
+        report["image_chips_v26"] = chips
+        if not (chips["n"] == 17 and chips["minH"] >= 43.5 and chips["minW"] >= 43.5 and "done" in chips["states"] and "empty" in chips["states"] and "off" in chips["states"]):
+            report["errors"].append(f"v2.6 Image 단계 칩 이상: {chips}")
+        ib = page.locator('[data-testid="img-folds-toggle"]')
+        ib.click(); page.wait_for_timeout(280)
+        iopen = page.evaluate("""() => { const ds=[...document.querySelectorAll('details[data-img-group], details[data-img-fold], details[data-step-ex]')]; return { total: ds.length, open: ds.filter(d => d.open).length, label: document.querySelector('[data-testid="img-folds-toggle"]').textContent.trim(), aria: document.querySelector('[data-testid="img-folds-toggle"]').getAttribute('aria-expanded') }; }""")
+        ib.click(); page.wait_for_timeout(280)
+        iclosed = page.evaluate("""() => ({ open: [...document.querySelectorAll('details[data-img-group], details[data-img-fold], details[data-step-ex]')].filter(d => d.open).length, label: document.querySelector('[data-testid="img-folds-toggle"]').textContent.trim() })""")
+        report["image_folds_v26_1280"] = {"open": iopen, "closed": iclosed}
+        if not (iopen["total"] > 0 and iopen["open"] == iopen["total"] and iopen["label"] == "모두 접기" and iopen["aria"] == "true" and iclosed["open"] == 0 and iclosed["label"] == "모두 펼치기"):
+            report["errors"].append(f"v2.6 Image 모두 펼치기/접기 이상: {report['image_folds_v26_1280']}")
+        check_a11y(page, report, "image-v26", 1280, check_overflow=True)
+
+        # 4) Research: 카드 위계 · 주 버튼 1개 · 대표 스크린샷
+        page.evaluate("location.hash='#/research'")
+        page.wait_for_selector('#main [data-view="research"]'); page.wait_for_timeout(300)
+        wait_toast_gone(page)
+        r26 = page.evaluate("""() => {
+          const card = document.querySelector('.code-card');
+          const raw = getComputedStyle(document.documentElement).getPropertyValue('--accent-bg').trim(); const probe = document.createElement('span'); probe.style.backgroundColor = raw; document.body.appendChild(probe); const want = getComputedStyle(probe).backgroundColor; probe.remove();
+          const filled = [...document.querySelectorAll('[data-view="research"] .btn')].filter(b => { const r = b.getBoundingClientRect(); const cs = getComputedStyle(b); return r.width > 0 && r.height > 0 && cs.backgroundColor === want; }).map(b => b.dataset.testid || '');
+          if (!card) return { card: false, filled };
+          const q = (s) => card.querySelector(s); const top = (s) => q(s) ? q(s).getBoundingClientRect().top : null;
+          const tools = q('.code-tools'); const tr = tools.getBoundingClientRect(); const cr = card.getBoundingClientRect();
+          return { card: true, filled, kicker: top('.code-kicker'), name: top('.code-name'), facts: top('.code-facts'), toolsH: tr.height, toolsCount: tools.querySelectorAll('button').length, toolsRight: tr.right, cardRight: cr.right };
+        }""")
+        report["research_v26_1280"] = r26
+        if not (r26["card"] and r26["filled"] == ["research-new"] and r26["kicker"] < r26["name"] < r26["facts"] and r26["toolsCount"] == 3 and r26["toolsH"] <= 52 and r26["toolsRight"] <= r26["cardRight"] + 1):
+            report["errors"].append(f"v2.6 Research 카드 위계 이상: {r26}")
+        check_a11y(page, report, "research-v26", 1280, check_overflow=True)
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, 0); }")
+        page.wait_for_timeout(200)
+        shot = shots / "noah-prompt-lab-v26-live-desktop-research.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+
+        # 5) Codes: 주 버튼 1개 · 카드 위계
+        page.evaluate("location.hash='#/codes'")
+        page.wait_for_selector('#main [data-view="codes"]'); page.wait_for_timeout(300)
+        wait_toast_gone(page)
+        c26 = page.evaluate("""() => {
+          const card = document.querySelector('.code-card');
+          const raw = getComputedStyle(document.documentElement).getPropertyValue('--accent-bg').trim(); const probe = document.createElement('span'); probe.style.backgroundColor = raw; document.body.appendChild(probe); const want = getComputedStyle(probe).backgroundColor; probe.remove();
+          const filled = [...document.querySelectorAll('[data-view="codes"] .btn')].filter(b => { const r = b.getBoundingClientRect(); const cs = getComputedStyle(b); return r.width > 0 && r.height > 0 && cs.backgroundColor === want; }).map(b => b.dataset.testid || '');
+          if (!card) return { card: false, filled };
+          const q = (s) => card.querySelector(s); const tools = q('.code-tools'); const tr = tools.getBoundingClientRect();
+          return { card: true, filled, nameSize: parseFloat(getComputedStyle(q('.code-name')).fontSize), toolsH: tr.height, toolsCount: tools.querySelectorAll('button').length, kicker: q('.code-kicker').getBoundingClientRect().top, name: q('.code-name').getBoundingClientRect().top };
+        }""")
+        report["codes_v26_1280"] = c26
+        if not (c26["card"] and c26["filled"] == ["code-add-toggle"] and c26["toolsCount"] == 3 and c26["toolsH"] <= 52 and c26["kicker"] < c26["name"] and c26["nameSize"] >= 14.5):
+            report["errors"].append(f"v2.6 Codes 카드 위계 이상: {c26}")
+
+        # 6) History: 타임라인 카드 위계 · 대표 스크린샷
+        page.evaluate("location.hash='#/history'")
+        page.wait_for_selector('#main [data-view="history"]'); page.wait_for_timeout(300)
+        wait_toast_gone(page)
+        h26 = page.evaluate("""() => {
+          const it = document.querySelector('[data-history-id]'); if (!it) return { item: false };
+          const q = (s) => it.querySelector(s); const r = (e) => e.getBoundingClientRect();
+          const t = q('.hist-time'), target = q('.hist-target'), foot = q('.hist-foot'), snap = q('.hist-snap'), btn = q('[data-testid="history-restore"]');
+          return { item: true, count: document.querySelectorAll('[data-history-id]').length, action: q('.hist-action').innerText, target: target.innerText, time: t.innerText, timeRight: r(t).right, itemRight: r(it).right, actionTop: r(q('.hist-action')).top, targetTop: r(target).top, footTop: r(foot).top, snap: snap ? snap.innerText : '', btnH: btn ? r(btn).height : 0, longHint: document.querySelector('[data-view="history"]').innerText.includes('이 변경 직전 상태의 스냅숏이 있습니다') };
+        }""")
+        report["history_v26_1280"] = h26
+        if not (h26["item"] and h26["actionTop"] < h26["targetTop"] < h26["footTop"] and h26["timeRight"] <= h26["itemRight"] + 1 and "스냅숏 복원 가능" in h26["snap"] and h26["btnH"] >= 43.5 and not h26["longHint"]):
+            report["errors"].append(f"v2.6 History 카드 위계 이상: {h26}")
+        check_a11y(page, report, "history-v26", 1280, check_overflow=True)
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(200)
+        shot = shots / "noah-prompt-lab-v26-live-desktop-history.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+
         if errs:
             report["errors"].extend([f"desktop {e}" for e in errs])
         ctx.close()
@@ -769,6 +893,15 @@ def main():
         page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"exp-criterion-stats\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 90); }")
         page.wait_for_timeout(300)
         check_a11y(page, report, "experiment-stats", 390, check_overflow=True)
+        # v2.6 (390) Experiment: 모두 펼치기 / 모두 접기
+        eb390 = page.locator('[data-testid="exp-folds-toggle"]')
+        eb390.click(); page.wait_for_timeout(250)
+        e390open = page.evaluate("""() => ({ open: [...document.querySelectorAll('[data-exp-fold]')].filter(d => d.open).length, total: document.querySelectorAll('[data-exp-fold]').length, label: document.querySelector('[data-testid="exp-folds-toggle"]').textContent.trim(), aria: document.querySelector('[data-testid="exp-folds-toggle"]').getAttribute('aria-expanded') })""")
+        eb390.click(); page.wait_for_timeout(250)
+        e390closed = page.evaluate("""() => ({ open: [...document.querySelectorAll('[data-exp-fold]')].filter(d => d.open).length, label: document.querySelector('[data-testid="exp-folds-toggle"]').textContent.trim() })""")
+        report["experiment_folds_v26_390"] = {"open": e390open, "closed": e390closed}
+        if not (e390open["total"] == 8 and e390open["open"] == 8 and e390open["label"] == "모두 접기" and e390open["aria"] == "true" and e390closed["open"] == 0 and e390closed["label"] == "모두 펼치기"):
+            report["errors"].append(f"v2.6 390 Experiment 모두 펼치기/접기 이상: {report['experiment_folds_v26_390']}")
         page.locator("[data-act='close']").first.click()
         page.wait_for_timeout(200)
         # v1.9 (390): Secret Code Lab CSV 내보내기 버튼·안내 + 스크린샷 3
@@ -781,6 +914,77 @@ def main():
         report["codes_export_390"] = ex_geo
         if ex_geo["bh"] < 44 or ex_geo["bw"] < 44 or not ex_geo["hint"]:
             report["errors"].append(f"390 코드 CSV 버튼·안내 이상: {ex_geo}")
+
+        # v2.6 (390) Secret Code Lab: 카드 위계 · 주 버튼 1개 + 대표 스크린샷 / Research · History
+        wait_toast_gone(page)
+        c26m = page.evaluate("""() => {
+          const card = document.querySelector('.code-card');
+          const raw = getComputedStyle(document.documentElement).getPropertyValue('--accent-bg').trim(); const probe = document.createElement('span'); probe.style.backgroundColor = raw; document.body.appendChild(probe); const want = getComputedStyle(probe).backgroundColor; probe.remove();
+          const filled = [...document.querySelectorAll('[data-view="codes"] .btn')].filter(b => { const r = b.getBoundingClientRect(); const cs = getComputedStyle(b); return r.width > 0 && r.height > 0 && cs.backgroundColor === want; }).map(b => b.dataset.testid || '');
+          if (!card) return { card: false, filled };
+          const q = (s) => card.querySelector(s); const tools = q('.code-tools'); const tr = tools.getBoundingClientRect();
+          return { card: true, filled, toolsH: tr.height, toolsCount: tools.querySelectorAll('button').length, kicker: q('.code-kicker').getBoundingClientRect().top, name: q('.code-name').getBoundingClientRect().top };
+        }""")
+        report["codes_v26_390"] = c26m
+        if not (c26m["card"] and c26m["filled"] == ["code-add-toggle"] and c26m["toolsCount"] == 3 and c26m["toolsH"] <= 52 and c26m["kicker"] < c26m["name"]):
+            report["errors"].append(f"v2.6 390 Codes 카드 위계 이상: {c26m}")
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-view=\"codes\"] .code-card'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 84, behavior: 'instant' }); }")
+        page.wait_for_timeout(250)
+        check_a11y(page, report, "codes-v26", 390, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v26-live-mobile390-codes.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+
+        # v2.6 (390) Research: 등록(없을 때만) → 카드 위계 · 주 버튼 1개 + 대표 스크린샷
+        page.evaluate("location.hash='#/research'")
+        page.wait_for_selector('#main [data-view="research"]'); page.wait_for_timeout(300)
+        wait_toast_gone(page)
+        if page.locator('[data-testid="research-empty"]').count():
+            page.click('[data-testid="research-empty-add"]')
+            page.wait_for_selector("#researchForm")
+            page.fill("#rsTitle", "v2.6 라이브 리서치 카드")
+            page.fill("#rsSource", "라이브 점검")
+            page.fill("#rsTech", "Identity Lock, Visual Anchoring")
+            page.select_option("#rsVerdict", "도입")
+            page.fill("#rsMemo", "라이브 390 카드 위계 점검용 메모입니다.")
+            page.click('[data-testid="research-save"]')
+            page.wait_for_timeout(320)
+        wait_toast_gone(page)
+        r26m = page.evaluate("""() => {
+          const card = document.querySelector('.code-card');
+          const raw = getComputedStyle(document.documentElement).getPropertyValue('--accent-bg').trim(); const probe = document.createElement('span'); probe.style.backgroundColor = raw; document.body.appendChild(probe); const want = getComputedStyle(probe).backgroundColor; probe.remove();
+          const filled = [...document.querySelectorAll('[data-view="research"] .btn')].filter(b => { const r = b.getBoundingClientRect(); const cs = getComputedStyle(b); return r.width > 0 && r.height > 0 && cs.backgroundColor === want; }).map(b => b.dataset.testid || '');
+          if (!card) return { card: false, filled };
+          const q = (s) => card.querySelector(s); const top = (s) => q(s) ? q(s).getBoundingClientRect().top : null;
+          const tools = q('.code-tools'); const tr = tools.getBoundingClientRect(); const cr = card.getBoundingClientRect();
+          return { card: true, filled, kicker: top('.code-kicker'), name: top('.code-name'), facts: top('.code-facts'), toolsH: tr.height, toolsCount: tools.querySelectorAll('button').length, toolsRight: tr.right, cardRight: cr.right };
+        }""")
+        report["research_v26_390"] = r26m
+        if not (r26m["card"] and r26m["filled"] == ["research-new"] and r26m["kicker"] < r26m["name"] < r26m["facts"] and r26m["toolsCount"] == 3 and r26m["toolsH"] <= 52 and r26m["toolsRight"] <= r26m["cardRight"] + 1):
+            report["errors"].append(f"v2.6 390 Research 카드 위계 이상: {r26m}")
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, 0); }")
+        page.wait_for_timeout(200)
+        check_a11y(page, report, "research-v26", 390, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v26-live-mobile390-research.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+
+        # v2.6 (390) History: 타임라인 카드 위계 + 대표 스크린샷
+        page.evaluate("location.hash='#/history'")
+        page.wait_for_selector('#main [data-view="history"]'); page.wait_for_timeout(300)
+        wait_toast_gone(page)
+        h26m = page.evaluate("""() => {
+          const it = document.querySelector('[data-history-id]'); if (!it) return { item: false };
+          const q = (s) => it.querySelector(s); const r = (e) => e.getBoundingClientRect();
+          const t = q('.hist-time'), target = q('.hist-target'), foot = q('.hist-foot'), snap = q('.hist-snap'), btn = q('[data-testid="history-restore"]');
+          return { item: true, count: document.querySelectorAll('[data-history-id]').length, timeRight: r(t).right, itemRight: r(it).right, actionTop: r(q('.hist-action')).top, targetTop: r(target).top, footTop: r(foot).top, snap: snap ? snap.innerText : '', btnH: btn ? r(btn).height : 0, longHint: document.querySelector('[data-view="history"]').innerText.includes('이 변경 직전 상태의 스냅숏이 있습니다') };
+        }""")
+        report["history_v26_390"] = h26m
+        if not (h26m["item"] and h26m["actionTop"] < h26m["targetTop"] < h26m["footTop"] and h26m["timeRight"] <= h26m["itemRight"] + 1 and "스냅숏 복원 가능" in h26m["snap"] and h26m["btnH"] >= 43.5 and not h26m["longHint"]):
+            report["errors"].append(f"v2.6 390 History 카드 위계 이상: {h26m}")
+        check_a11y(page, report, "history-v26", 390, check_overflow=True)
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(200)
+        shot = shots / "noah-prompt-lab-v26-live-mobile390-history.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # 실험 목록으로 돌아가 삭제 → 되돌리기 토스트(하단 내비 위 · 넘침 0 · 44px) → 되돌리기
         page.evaluate("location.hash='#/experiment'")
         page.wait_for_selector('#main [data-view="experiment"]')
@@ -846,6 +1050,16 @@ def main():
         page.wait_for_timeout(200)
         check_a11y(page, report, "dashboard-v20", 390, check_overflow=True)
         shot = shots / "noah-prompt-lab-v24-live-mobile390-home.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        # v2.6 (390) 상단 헤더·홈 히어로 버전 배지 + 대표 스크린샷(모바일 390 상단 헤더 v2.6.0 선명)
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(200)
+        vb390 = page.evaluate("""() => { const b=document.querySelector('[data-testid="app-version-badge"]'); const hb=document.querySelector('[data-testid="home-version-badge"]'); const ar=document.querySelector('.topbar-actions').getBoundingClientRect(); const tr=document.getElementById('pageTitle').getBoundingClientRect(); const br=b?b.getBoundingClientRect():null; return { top: b?b.innerText.trim():'', hero: hb?hb.innerText.trim():'', visible: !!(br && br.width>0 && br.height>0 && br.left>=0 && br.right<=window.innerWidth+1 && br.right<=ar.left+0.5 && br.left>=tr.left-0.5), topbarH: Math.round(document.querySelector('.topbar').getBoundingClientRect().height) }; }""")
+        report["version_badge_v26_390"] = vb390
+        if not (vb390["top"] == "v2.6.0" and vb390["hero"] == "v2.6.0" and vb390["visible"] and vb390["topbarH"] <= 84):
+            report["errors"].append(f"v2.6 390 버전 배지 이상: {vb390}")
+        check_a11y(page, report, "home-version-v26", 390, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v26-live-mobile390-header-version.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # v2.3 (390): 하단 바 5칸 고정 균등(잘림 0) + 더보기 시트 열기 → 점검 + 대표 스크린샷
         nav390 = page.evaluate("""() => { const nav = document.getElementById('bottomnav'); const nr = nav.getBoundingClientRect(); const items = [...nav.querySelectorAll('.bn-item')].map(el => { const r = el.getBoundingClientRect(); const lb = el.querySelector('.bn-label'); return { text: (el.innerText || '').trim(), left: Math.round(r.left), right: Math.round(r.right), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, labelScroll: lb ? lb.scrollWidth : 0, labelClient: lb ? lb.clientWidth : 0 }; }); return { navLeft: Math.round(nr.left), navRight: Math.round(nr.right), navScroll: nav.scrollWidth, navClient: nav.clientWidth, iw: window.innerWidth, items }; }""")
@@ -1003,6 +1217,17 @@ def main():
         page.evaluate("() => { const el = document.querySelector('[data-testid=\"img-step-progress\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: 'instant' }); }")
         page.wait_for_timeout(300)
         check_a11y(page, report, "image-v16", 390, check_overflow=True)
+        # v2.6 (390) Image: 단계 번호 칩(완료 1 · 비어 있음 · 꺼짐) + 대표 스크린샷
+        chips390 = page.evaluate("""() => { const cs=[...document.querySelectorAll('[data-step-chip]')]; return { n: cs.length, states: cs.map(c => c.dataset.chipState), purpose: (document.querySelector('[data-step-chip="purpose"]') || {}).dataset ? document.querySelector('[data-step-chip="purpose"]').dataset.chipState : '', minH: Math.min(...cs.map(c => c.getBoundingClientRect().height)), minW: Math.min(...cs.map(c => c.getBoundingClientRect().width)) }; }""")
+        report["image_chips_v26_390"] = chips390
+        if not (chips390["n"] == 17 and chips390["purpose"] == "done" and "empty" in chips390["states"] and "off" in chips390["states"] and chips390["minH"] >= 43.5 and chips390["minW"] >= 43.5):
+            report["errors"].append(f"v2.6 390 Image 단계 칩 이상: {chips390}")
+        wait_toast_gone(page)
+        page.evaluate("() => { const el = document.querySelector('[data-testid=\"img-step-chip-nav\"]'); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 84, behavior: 'instant' }); }")
+        page.wait_for_timeout(250)
+        check_a11y(page, report, "image-chips-v26", 390, check_overflow=True)
+        shot = shots / "noah-prompt-lab-v26-live-mobile390-image-chips.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # v2.5 (390) Image 다크 대표 스크린샷 (필수 묶음·좋은 예 펼친 상태)
         page.evaluate("location.hash='#/settings'")
         page.wait_for_selector('#main [data-view="settings"]'); page.wait_for_timeout(200)
@@ -1031,6 +1256,11 @@ def main():
         ctx, page, errs = open_ctx(320, 568)
         page.goto(base, wait_until="load", timeout=60000)
         page.wait_for_selector('#main [data-view="dashboard"]', timeout=30000); page.wait_for_timeout(500)
+        vb320 = page.evaluate("""() => { const b=document.querySelector('[data-testid="app-version-badge"]'); const hb=document.querySelector('[data-testid="home-version-badge"]'); const ar=document.querySelector('.topbar-actions').getBoundingClientRect(); const tr=document.getElementById('pageTitle').getBoundingClientRect(); const br=b?b.getBoundingClientRect():null; return { top: b?b.innerText.trim():'', hero: hb?hb.innerText.trim():'', visible: !!(br && br.width>0 && br.height>0 && br.left>=0 && br.right<=window.innerWidth+1 && br.right<=ar.left+0.5 && br.left>=tr.left-0.5), topbarH: Math.round(document.querySelector('.topbar').getBoundingClientRect().height) }; }""")
+        report["version_badge_v26_320"] = vb320
+        if not (vb320["top"] == "v2.6.0" and vb320["hero"] == "v2.6.0" and vb320["visible"] and vb320["topbarH"] <= 84):
+            report["errors"].append(f"v2.6 320 버전 배지 이상: {vb320}")
+        check_a11y(page, report, "home-version-v26", 320, check_overflow=True)
         setup_experiments(page)
         wait_toast_gone(page)
         page.evaluate("() => window.scrollTo(0, 0)")
@@ -1081,6 +1311,11 @@ def main():
         ctx, page, errs = open_ctx(360, 800, dsf=2)
         page.goto(base, wait_until="load", timeout=60000)
         page.wait_for_selector('#main [data-view="dashboard"]', timeout=30000); page.wait_for_timeout(500)
+        vb360 = page.evaluate("""() => { const b=document.querySelector('[data-testid="app-version-badge"]'); const hb=document.querySelector('[data-testid="home-version-badge"]'); const ar=document.querySelector('.topbar-actions').getBoundingClientRect(); const tr=document.getElementById('pageTitle').getBoundingClientRect(); const br=b?b.getBoundingClientRect():null; return { top: b?b.innerText.trim():'', hero: hb?hb.innerText.trim():'', visible: !!(br && br.width>0 && br.height>0 && br.left>=0 && br.right<=window.innerWidth+1 && br.right<=ar.left+0.5 && br.left>=tr.left-0.5), topbarH: Math.round(document.querySelector('.topbar').getBoundingClientRect().height) }; }""")
+        report["version_badge_v26_360"] = vb360
+        if not (vb360["top"] == "v2.6.0" and vb360["hero"] == "v2.6.0" and vb360["visible"] and vb360["topbarH"] <= 84):
+            report["errors"].append(f"v2.6 360 버전 배지 이상: {vb360}")
+        check_a11y(page, report, "home-version-v26", 360, check_overflow=True)
         wait_toast_gone(page)
         # v2.2 A안: 자산 현황은 접이식 「전체 자산 현황」 — 펼치고 실제 줄바꿈을 잰다
         page.locator('[data-testid="asset-details"] summary').click()
@@ -1137,7 +1372,7 @@ def main():
         ctx.close()
         browser.close()
 
-    report["ok"] = not report["errors"] and not report["mismatches"] and not report["overflow"] and len(report["shots"]) == 20
+    report["ok"] = not report["errors"] and not report["mismatches"] and not report["overflow"] and len(report["shots"]) == 27
     pathlib.Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({k: report[k] for k in ["url", "ok", "version", "library_count", "experiments", "sw", "mismatches", "overflow", "errors", "shots"]}, ensure_ascii=False, indent=2))
     print("report:", args.report)

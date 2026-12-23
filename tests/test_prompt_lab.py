@@ -1498,7 +1498,7 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
 def test_13_v12_studio_diff_and_image_params_sheet(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
 
     # ── 순수 함수: 빈 줄·줄 끝 공백만 다른 경우는 변경 없음, 블록/줄 diff 규칙 ──
     pure = page.evaluate("""async () => {
@@ -1786,7 +1786,7 @@ def test_13_v12_studio_diff_and_image_params_sheet(browser):
 def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
 
     # ── 순수 함수: 빈 템플릿(가짜 데이터 0) · 병합 규칙 · 검색 강조 ──
     pure = page.evaluate("""async () => {
@@ -2129,8 +2129,8 @@ def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
 def test_15_v14_history_preview_undo_and_research_tags_io(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.6.0"
     s.goto("research")
 
     # ── 자료 2건 등록 (기술 태그·판정 다르게) ──
@@ -2410,8 +2410,8 @@ def test_15_v14_history_preview_undo_and_research_tags_io(browser):
 def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.6.0"
 
     # ── 순수 함수: aggregateRuns · criterionExtremes · totalOf · shortcuts ──
     pure = page.evaluate("""async () => {
@@ -2806,8 +2806,8 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
 def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.6.0"
 
     # ── 순수 함수: resultMeta · stepProgress · ui 자동 높이 헬퍼 ──
     pure = page.evaluate("""async () => {
@@ -3014,8 +3014,8 @@ def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
 def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.6.0"
 
     # ── 순수: IMAGE_STEPS 17단계 모두 good/bad 한 줄 · ui 헬퍼 export · 조합 프롬프트에 안내문이 섞이지 않음 ──
     pure = page.evaluate("""async () => {
@@ -3143,10 +3143,10 @@ def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
 def test_19_v18_delete_undo_and_experiment_criterion_stats(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.6.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.5.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.6.0-r1" in sw_src
 
     # ── 순수 함수: criterionRunStats · fmtStatText · aggregateRuns.sd · restoreDeletedItem · toastUndoDelete ──
     pure = page.evaluate("""async () => {
@@ -3439,12 +3439,12 @@ def test_20_v19_version_cleanup_codes_csv_export_and_toast_pause(browser):
     page = s.page
 
     # ── ① 버전·낡은 표기 점검: 1.9.0 한 곳(APP_VERSION)에서 화면 전체로 따라온다 ──
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.6.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.5.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.6.0-r1" in sw_src
     assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
-    assert "v2.5.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.6.0" in page.locator(".side-foot-meta").inner_text()
     # v2.1: 문서 제목·manifest 이름에는 버전을 넣지 않는다(링크 미리보기 고착 방지) + OG 메타 확인
     manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert manifest["name"] == "NOAH AI PROMPT LAB", manifest["name"]
@@ -3462,7 +3462,7 @@ def test_20_v19_version_cleanup_codes_csv_export_and_toast_pause(browser):
     s.goto("settings")
     st_txt = page.locator('#main [data-view="settings"]').inner_text()
     assert "기본 비활성 · 미지원" in st_txt and "v1.0" not in st_txt
-    assert "NOAH AI PROMPT LAB v2.5.0" in st_txt
+    assert "NOAH AI PROMPT LAB v2.6.0" in st_txt
     ai_switch = page.locator('#main [data-view="settings"] .switch')
     assert ai_switch.get_attribute("aria-label") == "AI 연동"
     assert ai_switch.get_attribute("aria-checked") == "false" and ai_switch.is_disabled()
@@ -3699,12 +3699,12 @@ def test_21_v20_settings_ia_esc_toast_and_dialog_keyboard(browser):
     page = s.page
 
     # ── ① 버전 2.0.0 한 곳(APP_VERSION)에서 화면 전체로 따라온다 ──
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.6.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.5.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.6.0-r1" in sw_src
     assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
-    assert "v2.5.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.6.0" in page.locator(".side-foot-meta").inner_text()
     manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert manifest["name"] == "NOAH AI PROMPT LAB", manifest["name"]
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
@@ -3929,13 +3929,13 @@ def test_21_v20_settings_ia_esc_toast_and_dialog_keyboard(browser):
 
     # ── ⑥ Service Worker 버전 뒤섞임 수정: 캐시 무시 install · network-first · 버전 쿼리 · updateViaCache none ──
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.5.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.6.0-r1" in sw_src
     assert "new Request(u, { cache: 'reload' })" in sw_src, "install이 HTTP 캐시를 무시하지 않음"
     assert "fetch(req, { cache: 'no-cache' })" in sw_src, "network-first(HTTP 캐시 재검증)가 아님"
     assert "searchParams.delete('v')" in sw_src, "캐시 키에서 ?v= 제거 안 함"
     assert "if (cached) return cached" not in sw_src, "옛 cache-first 분기가 남아 있음"
     idx_html = (APP_DIR / "index.html").read_text(encoding="utf-8")
-    assert 'href="css/styles.css?v=2.5.0"' in idx_html and 'src="js/app.js?v=2.5.0"' in idx_html, "index.html에 버전 쿼리 누락"
+    assert 'href="css/styles.css?v=2.6.0"' in idx_html and 'src="js/app.js?v=2.6.0"' in idx_html, "index.html에 버전 쿼리 누락"
     assert "updateViaCache: 'none'" in idx_html and "controllerchange" in idx_html and "__swReloaded" in idx_html
     app_src = (APP_DIR / "js/app.js").read_text(encoding="utf-8")
     assert "updateViaCache: 'none'" in app_src and "reg.update()" in app_src and "controllerchange" in app_src and "__swReloaded" in app_src
@@ -3949,15 +3949,15 @@ def test_21_v20_settings_ia_esc_toast_and_dialog_keyboard(browser):
       const c = await caches.open(keys[0]);
       const reqs = await c.keys();
       const urls = reqs.map(r => r.url);
-      const r = await fetch('css/styles.css?v=2.5.0');
+      const r = await fetch('css/styles.css?v=2.6.0');
       return { keys, n: urls.length, hasCss: urls.some(u => u.endsWith('/css/styles.css')), hasApp: urls.some(u => u.endsWith('/js/app.js')), queryKeys: urls.filter(u => u.includes('?v=')).length, verStatus: r.status, ctrl: !!navigator.serviceWorker.controller };
     }""")
-    assert swinfo["keys"] == ["noah-prompt-lab-v2.5.0-r1"] and swinfo["n"] == 31, swinfo
+    assert swinfo["keys"] == ["noah-prompt-lab-v2.6.0-r1"] and swinfo["n"] == 32, swinfo
     assert swinfo["hasCss"] and swinfo["hasApp"] and swinfo["queryKeys"] == 0 and swinfo["verStatus"] == 200 and swinfo["ctrl"], swinfo
     sw_s.ctx.set_offline(True)
     sp.reload(wait_until="load", timeout=15000)
     sp.wait_for_selector('#main [data-view="dashboard"]', timeout=15000)
-    assert sp.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert sp.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
     sw_s.ctx.set_offline(False)
     sw_s.close()
 
@@ -4010,7 +4010,7 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
     page = s.page
 
     # ── ① (최우선) 링크 미리보기 고착 수정: 제목·manifest에 버전 없음 + OG/Twitter 메타 ──
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
     assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
@@ -4026,10 +4026,10 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
     manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert manifest["name"] == "NOAH AI PROMPT LAB", manifest["name"]
     # 앱 안에서는 버전을 그대로 명확하게 보여 준다(APP_VERSION 단일 소스)
-    assert "v2.5.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.6.0" in page.locator(".side-foot-meta").inner_text()
     s.goto("settings")
     assert page.title() == "Settings · NOAH AI PROMPT LAB", page.title()
-    assert "NOAH AI PROMPT LAB v2.5.0" in page.locator('#main [data-view="settings"]').inner_text()
+    assert "NOAH AI PROMPT LAB v2.6.0" in page.locator('#main [data-view="settings"]').inner_text()
 
     # ── ② 순수 함수: 공용 js/csv.js(buildCSV·parseCSVTable·datedFilename) ──
     pure = page.evaluate(r"""async () => {
@@ -4075,7 +4075,7 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
         results: [], failureCauses: [], evidence: { identity: '근거' },
         runs: [{ id: 'r1', at: '2026-12-23T01:20:00.000Z', label: '1회차', totals: { A: 76, B: '', C: '' }, scores: { A: sc }, mean: 76, sd: 0, best: 'A' }],
       }];
-      const ej = JSON.parse(ex.exportExperimentsJSON(exp, { appVersion: '2.5.0', exportedAt: '2026-12-23T02:00:00.000Z' }));
+      const ej = JSON.parse(ex.exportExperimentsJSON(exp, { appVersion: '2.6.0', exportedAt: '2026-12-23T02:00:00.000Z' }));
       const ec = ex.exportExperimentsCSV(exp);
 
       const research = [{
@@ -4083,7 +4083,7 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
         keyTech: 'Identity Lock, Visual Anchoring', duplicate: '신규', verifyLevel: '교차 확인', value: '높음', cost: '무료', verdict: '도입',
         memo: '첫 줄\n둘째 줄 "따옴표"', createdAt: '2026-12-23T01:02:03.000Z', updatedAt: '2026-12-23T01:02:03.000Z',
       }];
-      const rj = rio.exportResearchJSON(research, { appVersion: '2.5.0' });
+      const rj = rio.exportResearchJSON(research, { appVersion: '2.6.0' });
       const rc = rio.exportResearchCSV(research);
       const rtj = rio.parseResearchImport(rj, []);
       const rtc = rio.parseResearchImport(rc, []);
@@ -4098,14 +4098,14 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
         errorTypes: ['손가락'], errorNote: '', prompt: '# 이미지 프롬프트 설계\n[시드] 4217', versions: [],
         createdAt: '2026-12-23T01:00:00.000Z', updatedAt: '2026-12-23T01:10:00.000Z',
       }];
-      const ij = img.exportImageJSON(proj, { appVersion: '2.5.0' });
+      const ij = img.exportImageJSON(proj, { appVersion: '2.6.0' });
       const ic = img.exportImageCSV(proj);
       return { ej, ec, rj, rc, rtj, rtc, dup, ij: JSON.parse(ij), ijRaw: ij, ic,
         rjBom: rj.charCodeAt(0) === 0xFEFF, rcBom: rc.charCodeAt(0) === 0xFEFF, ecBom: ec.charCodeAt(0) === 0xFEFF, icBom: ic.charCodeAt(0) === 0xFEFF };
     }""")
     ej = pure2["ej"]
     assert ej["app"] == "noah-ai-prompt-lab" and ej["kind"] == "experiment-results" and ej["schemaVersion"] == 1 and ej["count"] == 1, ej
-    assert ej["appVersion"] == "2.5.0" and ej["items"][0]["computed"]["totals"]["A"] == 76 and ej["items"][0]["runs"][0]["label"] == "1회차", ej
+    assert ej["appVersion"] == "2.6.0" and ej["items"][0]["computed"]["totals"]["A"] == 76 and ej["items"][0]["runs"][0]["label"] == "1회차", ej
     ec = pure2["ec"]
     assert pure2["ecBom"] and ec.startswith("\ufefftitle,request,a_total,b_total,c_total,mean,sd,best,runs,results,failures,updated_at\r\n"), ec[:120]
     ec_lines = ec[1:].split("\r\n")
@@ -4391,12 +4391,12 @@ def test_23_v22_command_first_redesign(browser):
     page = s.page
 
     # ── ① 버전·제목·A안 홈 구조 ──
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
     assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
     assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
-    assert 'href="css/styles.css?v=2.5.0"' in html and 'src="js/app.js?v=2.5.0"' in html
+    assert 'href="css/styles.css?v=2.6.0"' in html and 'src="js/app.js?v=2.6.0"' in html
 
     # 히어로: 큰 제목 · 컴팩트 알약 배지 · 큰 둥근 입력창(Command Composer) · 보내기 버튼 · 빠른 실행 칩
     assert page.locator('.view-home .hero-title').inner_text().strip() == "무엇을 설계할까요?"
@@ -4600,14 +4600,14 @@ def test_24_v23_badge_dedup_and_bottom_nav(browser):
     # ── ① 버전·메타: 버전은 앱 안에서만, 링크 미리보기 제목·OG는 버전 없음 유지 ──
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
     assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
     assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
-    assert 'href="css/styles.css?v=2.5.0"' in html and 'src="js/app.js?v=2.5.0"' in html
-    assert "noah-prompt-lab-v2.5.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "v2.5.0" in page.locator(".side-foot-meta").inner_text()
+    assert 'href="css/styles.css?v=2.6.0"' in html and 'src="js/app.js?v=2.6.0"' in html
+    assert "noah-prompt-lab-v2.6.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert "v2.6.0" in page.locator(".side-foot-meta").inner_text()
 
     # ── ② 홈(데스크톱 1280): 「로컬 규칙 기반 · AI 미연결」 배지는 히어로 알약 1곳만 ──
     assert page.locator('#main [data-view="dashboard"]').is_visible()
@@ -4755,20 +4755,20 @@ FILLED_PRIMARY_JS = r"""
 
 @test
 def test_25_v24_studio_library_readability(browser):
-    # ── ① 버전·메타: 2.5.0 · 버전 없는 title/og/manifest 유지 ──
+    # ── ① 버전·메타: 2.6.0 · 버전 없는 title/og/manifest 유지 ──
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.6.0"
     assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
     assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
-    assert 'href="css/styles.css?v=2.5.0"' in html and 'src="js/app.js?v=2.5.0"' in html
-    assert "noah-prompt-lab-v2.5.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert 'href="css/styles.css?v=2.6.0"' in html and 'src="js/app.js?v=2.6.0"' in html
+    assert "noah-prompt-lab-v2.6.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
     man = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert man["name"] == "NOAH AI PROMPT LAB" and "2.5" not in man["name"] and "2.5" not in man["short_name"]
-    assert "v2.5.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.6.0" in page.locator(".side-foot-meta").inner_text()
 
     # ── ② Prompt Studio(1280): 입력 → 결과 → 보조 위계 · 점진적 공개(선택 입력·조립 근거) ──
     s.goto("studio")
@@ -5009,20 +5009,20 @@ def test_25_v24_studio_library_readability(browser):
 
 @test
 def test_26_v25_experiment_image_readability(browser):
-    # ── ① 버전·메타: 2.5.0 · 버전 없는 title/og/manifest 유지 ──
+    # ── ① 버전·메타: 2.6.0 · 버전 없는 title/og/manifest 유지 ──
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.5.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.5.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.6.0"
     assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
     assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
-    assert 'href="css/styles.css?v=2.5.0"' in html and 'src="js/app.js?v=2.5.0"' in html
-    assert "noah-prompt-lab-v2.5.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert 'href="css/styles.css?v=2.6.0"' in html and 'src="js/app.js?v=2.6.0"' in html
+    assert "noah-prompt-lab-v2.6.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
     man = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert man["name"] == "NOAH AI PROMPT LAB" and "2.5" not in man["name"] and "2.5" not in man["short_name"]
-    assert "v2.5.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.6.0" in page.locator(".side-foot-meta").inner_text()
 
     # ── ② Experiment Lab(390): 점수표·보조 구역 기본 접힘 · 요약 줄 수치 · 리렌더 뒤 펼침 유지 · 주 버튼 1개 · 높이 축소 ──
     m = Session(browser, viewport={"width": 390, "height": 844})
@@ -5254,6 +5254,421 @@ def test_26_v25_experiment_image_readability(browser):
                 assert not tc, (w, theme, "image", tc[:5])
             badges = tp.evaluate(BADGE_COUNT_JS)
             assert len(badges) == 1, (w, theme, "image", badges)
+            t.close()
+
+
+# ════════════════ 27. v2.6 접힘 영속 · 모두 펼치기/접기 · 단계 번호 칩 · Secret Code Lab / Research Center / History 「보기 쉽게」 ════════════════
+
+@test
+def test_27_v26_folds_persist_and_remaining_views(browser):
+    FOLDS_KEY = "noah.promptlab.ui.folds.v1"
+
+    # ── ① 버전·메타: 2.6.0 · 버전 없는 title/og/manifest 유지 · 접힘 저장소는 앱 데이터와 분리 ──
+    s = Session(browser)
+    page = s.page
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.6.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.6.0"
+    assert page.title() == "대시보드 · NOAH AI PROMPT LAB", page.title()
+    html = (APP_DIR / "index.html").read_text(encoding="utf-8")
+    assert "<title>NOAH AI PROMPT LAB</title>" in html
+    assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
+    assert 'href="css/styles.css?v=2.6.0"' in html and 'src="js/app.js?v=2.6.0"' in html
+    assert "noah-prompt-lab-v2.6.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    man = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert man["name"] == "NOAH AI PROMPT LAB" and "2.6" not in man["name"] and "2.6" not in man["short_name"]
+    assert "v2.6.0" in page.locator(".side-foot-meta").inner_text()
+    # v2.6: 상단 헤더·홈 히어로 버전 배지 — APP_VERSION 단일 소스, 문서 title에는 버전 없음
+    tv = page.locator('[data-testid="app-version-badge"]')
+    assert tv.count() == 1 and tv.inner_text().strip() == "v2.6.0", tv.inner_text()
+    assert tv.is_visible()
+    assert "2.6.0" not in page.title(), page.title()
+    hb = page.locator('[data-testid="home-version-badge"]')
+    assert hb.count() == 1 and hb.inner_text().strip() == "v2.6.0" and hb.is_visible()
+    assert page.locator('[data-testid="app-version-badge"]').evaluate("(e) => e.closest('#topbar') !== null")
+    assert page.locator('[data-testid="home-version-badge"]').evaluate("(e) => e.closest('[data-view=\"dashboard\"]') !== null")
+    assert s.state().get("schemaVersion") == 1
+    assert page.evaluate("(k) => localStorage.getItem(k)", FOLDS_KEY) is None
+
+    # ── ② Studio: 선택 입력 펼침 → 새로고침 뒤 복원 ──
+    s.goto("studio")
+    assert page.locator('[data-testid="studio-optional"]').get_attribute("open") is None
+    page.locator('[data-testid="studio-optional"] summary').click()
+    page.wait_for_timeout(180)
+    assert page.locator('[data-testid="studio-optional"]').get_attribute("open") is not None
+    folds = page.evaluate("(k) => JSON.parse(localStorage.getItem(k) || '{}')", FOLDS_KEY)
+    assert folds.get("studio", {}).get("optional") is True, folds
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main [data-view="studio"]', timeout=15000)
+    page.wait_for_timeout(200)
+    assert page.locator('[data-testid="studio-optional"]').get_attribute("open") is not None, "새로고침 뒤 Studio 선택 입력 펼침 유지"
+    assert page.locator("#studioAudience").is_visible()
+    assert page.evaluate("() => Object.keys(window.NOAH_LAB.getState()).includes('folds')") is False
+    assert page.evaluate("() => window.NOAH_LAB.getState().schemaVersion") == 1
+    s.close()
+
+    # ── ③ Experiment Lab: 실험별 접힘 영속 · 새로고침 복원 · 모두 펼치기/접기 한 줄 도구 ──
+    m = Session(browser, viewport={"width": 390, "height": 844})
+    mp = m.page
+    m.goto("experiment")
+    mp.click('[data-testid="exp-new"]')
+    mp.wait_for_selector('[data-testid="exp-editor"]')
+    mp.fill("#expTitle", "v2.6 접힘 영속 실험")
+    btn = mp.locator('[data-testid="exp-folds-toggle"]')
+    assert btn.inner_text().strip() == "모두 펼치기" and btn.get_attribute("aria-expanded") == "false"
+    assert btn.bounding_box()["height"] >= 43.5
+    assert mp.locator('[data-testid="exp-fold-open-count"]').inner_text() == "0/8 펼침"
+    exp_open_fold(mp, "runs")
+    exp_open_fold(mp, "evidence")
+    mp.wait_for_timeout(180)
+    assert mp.locator('[data-testid="exp-fold-open-count"]').inner_text() == "2/8 펼침"
+    assert btn.inner_text().strip() == "모두 펼치기", "일부만 펼친 혼합 상태에서는 「모두 펼치기」"
+    mp.click('[data-testid="exp-save"]')
+    mp.wait_for_timeout(320)
+    mp.reload(wait_until="load")
+    mp.wait_for_selector('#main [data-view="experiment"]', timeout=15000)
+    mp.wait_for_timeout(250)
+    mp.locator(".list-item", has_text="v2.6 접힘 영속 실험").locator("[data-open]").click()
+    mp.wait_for_selector('[data-testid="exp-editor"]')
+    mp.wait_for_timeout(200)
+    assert mp.locator('[data-testid="exp-runs-fold"]').get_attribute("open") is not None, "새로고침 뒤 Experiment 펼침 유지(runs)"
+    assert mp.locator('[data-testid="exp-evidence-fold"]').get_attribute("open") is not None, "새로고침 뒤 Experiment 펼침 유지(evidence)"
+    assert mp.locator('[data-testid="exp-scores-A"]').get_attribute("open") is None
+    folds = mp.evaluate("(k) => JSON.parse(localStorage.getItem(k) || '{}')", FOLDS_KEY)
+    exp_scopes = [v for kk, v in folds.items() if kk.startswith("experiment:") and kk != "experiment:new"]
+    assert len(exp_scopes) == 1 and exp_scopes[0].get("runs") is True and exp_scopes[0].get("evidence") is True, folds
+    btn = mp.locator('[data-testid="exp-folds-toggle"]')
+    btn.click()
+    mp.wait_for_timeout(220)
+    opens = mp.evaluate("() => [...document.querySelectorAll('[data-exp-fold]')].filter(d => d.open).length")
+    assert opens == 8, opens
+    assert btn.inner_text().strip() == "모두 접기" and btn.get_attribute("aria-expanded") == "true"
+    assert mp.locator('[data-testid="exp-fold-open-count"]').inner_text() == "8/8 펼침"
+    btn.click()
+    mp.wait_for_timeout(220)
+    opens = mp.evaluate("() => [...document.querySelectorAll('[data-exp-fold]')].filter(d => d.open).length")
+    assert opens == 0, opens
+    assert btn.inner_text().strip() == "모두 펼치기" and btn.get_attribute("aria-expanded") == "false"
+    assert mp.locator('[data-testid="exp-fold-open-count"]').inner_text() == "0/8 펼침"
+    exp_open_fold(mp, "chart")
+    mp.wait_for_timeout(150)
+    assert mp.locator('[data-testid="exp-fold-open-count"]').inner_text() == "1/8 펼침"
+    m.close()
+
+    # ── ④ Image Engine: 단계 번호 칩(완료/비어 있음/꺼짐) · 칩 점프 · 모두 펼치기/접기 · 프로젝트별 접힘 영속 ──
+    mi = Session(browser, viewport={"width": 390, "height": 844})
+    ip = mi.page
+    mi.goto("image")
+    ip.click('[data-testid="image-new-top"]')
+    ip.wait_for_selector("#imgTitle")
+    ip.fill("#imgTitle", "v2.6 접힘 영속 이미지")
+    ip.select_option("#imgPurpose", "portrait")
+    ip.wait_for_timeout(280)
+    assert ip.locator("[data-step-chip]").count() == 17
+    assert ip.locator('[data-step-chip="purpose"]').get_attribute("data-chip-state") == "empty"
+    assert ip.locator('[data-step-chip="wardrobe"]').get_attribute("data-chip-state") == "off"
+    cb = ip.locator('[data-step-chip="purpose"]').bounding_box()
+    assert cb["width"] >= 43.5 and cb["height"] >= 43.5, cb
+    img_open_group(ip, "core")
+    ip.fill('[data-step-input="purpose"]', "인스타그램 프로필용 인물 화보 4:5")
+    ip.wait_for_timeout(180)
+    assert ip.locator('[data-step-chip="purpose"]').get_attribute("data-chip-state") == "done", "타이핑하면 칩이 완료로 즉시 갱신"
+    assert "is-done" in (ip.get_attribute('[data-step-chip="purpose"]', "class") or "")
+    assert ip.locator('[data-testid="img-group-detail"]').get_attribute("open") is None
+    ip.click('[data-step-chip="identity"]')
+    ip.wait_for_timeout(320)
+    assert ip.locator('[data-testid="img-group-detail"]').get_attribute("open") is not None, "칩 점프 시 해당 묶음이 펼쳐져야 함"
+    assert ip.evaluate("() => document.activeElement && document.activeElement.dataset.stepToggle") == "identity"
+    ibtn = ip.locator('[data-testid="img-folds-toggle"]')
+    assert ibtn.inner_text().strip() == "모두 펼치기" and ibtn.get_attribute("aria-expanded") == "false"
+    ibtn.click()
+    ip.wait_for_timeout(280)
+    all_open = ip.evaluate("""() => { const ds = [...document.querySelectorAll('details[data-img-group], details[data-img-fold], details[data-step-ex]')]; return { total: ds.length, open: ds.filter(d => d.open).length }; }""")
+    assert all_open["total"] == 6 + 11 and all_open["open"] == all_open["total"], all_open
+    assert ibtn.inner_text().strip() == "모두 접기" and ibtn.get_attribute("aria-expanded") == "true"
+    assert ip.locator('[data-testid="img-fold-open-count"]').inner_text() == f"{all_open['total']}/{all_open['total']} 펼침"
+    ibtn.click()
+    ip.wait_for_timeout(280)
+    closed = ip.evaluate("() => [...document.querySelectorAll('details[data-img-group], details[data-img-fold], details[data-step-ex]')].filter(d => d.open).length")
+    assert closed == 0, closed
+    assert ibtn.inner_text().strip() == "모두 펼치기"
+    img_open_group(ip, "core")
+    img_open_fold(ip, "params")
+    ip.wait_for_timeout(180)
+    ip.click('[data-testid="image-save"]')
+    ip.wait_for_timeout(320)
+    ip.reload(wait_until="load")
+    ip.wait_for_selector('#main [data-view="image"]', timeout=15000)
+    ip.wait_for_selector("#imgTitle")
+    ip.wait_for_timeout(220)
+    assert ip.locator('[data-testid="img-group-core"]').get_attribute("open") is not None, "새로고침 뒤 Image 묶음 펼침 유지"
+    assert ip.locator('[data-testid="img-fold-params"]').get_attribute("open") is not None, "새로고침 뒤 Image 선택 카드 펼침 유지"
+    assert ip.locator('[data-testid="img-group-detail"]').get_attribute("open") is None
+    assert ip.locator('[data-step-chip="purpose"]').get_attribute("data-chip-state") == "done"
+    folds = ip.evaluate("(k) => JSON.parse(localStorage.getItem(k) || '{}')", FOLDS_KEY)
+    img_scopes = [v for kk, v in folds.items() if kk.startswith("image:") and kk != "image:new"]
+    assert len(img_scopes) == 1 and img_scopes[0].get("group.core") is True and img_scopes[0].get("fold.params") is True, folds
+    mi.close()
+
+    # ── ⑤ Secret Code Lab: 0건 빈 상태 · 주 버튼 1개 · 카드/상세 위계 ──
+    c = Session(browser, viewport={"width": 390, "height": 844})
+    cp = c.page
+    c.goto("codes")
+    assert cp.locator('[data-testid="codes-empty"]').is_visible()
+    filled = cp.evaluate(FILLED_PRIMARY_JS, '[data-view="codes"]')
+    assert [b["testid"] for b in filled] == ["codes-empty-add"], filled
+    assert "btn-soft" in (cp.get_attribute('[data-testid="code-add-toggle"]', "class") or "")
+    assert cp.locator('[data-testid="codes-empty"] [data-act="goto-import"]').is_visible()
+    cp.click('[data-testid="codes-empty-add"]')
+    cp.wait_for_selector("#codeForm")
+    cp.fill("#cfCode", "V26-LOCK-01")
+    cp.fill("#cfName", "인물 정체성 고정")
+    cp.fill("#cfAliases", "identity lock, 얼굴 고정")
+    cp.fill("#cfSource", "직접 작성")
+    cp.fill("#cfDesc", "인물의 얼굴형·헤어·눈썹·피부 톤을 모든 컷에서 동일하게 유지하도록 고정합니다. 카메라 각도가 바뀌어도 정체성 참조를 먼저 적습니다.")
+    cp.click('[data-testid="code-save"]')
+    cp.wait_for_timeout(280)
+    filled = cp.evaluate(FILLED_PRIMARY_JS, '[data-view="codes"]')
+    assert [b["testid"] for b in filled] == ["code-add-toggle"], filled
+    card = cp.locator(".code-card").first
+    assert "V26-LOCK-01" in card.inner_text() and "검증 대기" in card.inner_text()
+    geo = cp.evaluate("""() => {
+      const card = document.querySelector('.code-card'); const q = (s) => card.querySelector(s);
+      const name = q('.code-name'), tools = q('.code-tools'), cr = card.getBoundingClientRect(), tr = tools.getBoundingClientRect();
+      const cs = getComputedStyle(name);
+      return { nameSize: parseFloat(cs.fontSize), nameWeight: parseInt(cs.fontWeight, 10) || 400,
+        kicker: q('.code-kicker').getBoundingClientRect().top, name: name.getBoundingClientRect().top,
+        desc: q('.code-desc').getBoundingClientRect().top, facts: q('.code-facts').getBoundingClientRect().top,
+        toolsH: tr.height, toolsCount: tools.querySelectorAll('button').length, toolsRight: tr.right, cardRight: cr.right };
+    }""")
+    assert geo["nameSize"] >= 14.5 and geo["nameWeight"] >= 700, geo
+    assert geo["kicker"] < geo["name"] < geo["desc"] < geo["facts"], geo
+    assert geo["toolsCount"] == 3 and geo["toolsH"] <= 52 and geo["toolsRight"] <= geo["cardRight"] + 1, geo
+    cp.fill("#codeImportText", json.dumps([{"code": "V26-IMP-02", "name": "가져온 코드"}], ensure_ascii=False))
+    cp.click('[data-testid="import-preview-btn"]')
+    cp.wait_for_selector('[data-testid="import-preview"]')
+    filled = cp.evaluate(FILLED_PRIMARY_JS, '[data-view="codes"]')
+    assert [b["testid"] for b in filled] == ["code-add-toggle"], filled
+    assert "btn-soft" in (cp.get_attribute('[data-testid="import-merge"]', "class") or "")
+    cp.click('[data-act="clear-import"]')
+    cp.wait_for_timeout(150)
+    cp.locator(".code-card [data-detail]").first.click()
+    cp.wait_for_selector('[data-testid="code-detail"]')
+    dtxt = cp.locator('[data-testid="code-detail"]').inner_text()
+    assert "V26-LOCK-01" in dtxt and "인물 정체성 고정" in dtxt and "직접 작성" in dtxt and "아직 사용 이력이 없습니다" in dtxt
+    cp.click('.modal [data-modal-close]')
+    cp.wait_for_timeout(150)
+    c.close()
+
+    # ── ⑥ Research Center: 0건 빈 상태 · 주 버튼 1개 · 카드 위계(제목 → 메타 → 속성 → 태그 → 메모) ──
+    r = Session(browser, viewport={"width": 390, "height": 844})
+    rp = r.page
+    r.goto("research")
+    assert rp.locator('[data-testid="research-empty"]').is_visible()
+    filled = rp.evaluate(FILLED_PRIMARY_JS, '[data-view="research"]')
+    assert [b["testid"] for b in filled] == ["research-empty-add"], filled
+    assert "btn-soft" in (rp.get_attribute('[data-testid="research-new"]', "class") or "")
+    assert rp.locator('[data-testid="research-empty"] [data-act="io"]').is_visible()
+    rp.click('[data-testid="research-empty-add"]')
+    rp.wait_for_selector("#researchForm")
+    rp.fill("#rsTitle", "v2.6 인물 프롬프트 구조 비교 강의")
+    rp.fill("#rsSource", "YouTube 채널 A")
+    rp.fill("#rsUrl", "https://example.com/lecture/prompt-structure")
+    rp.fill("#rsTech", "Identity Lock, Visual Anchoring, Lighting Control")
+    rp.select_option("#rsVerify", "교차 확인")
+    rp.select_option("#rsValue", "높음")
+    rp.select_option("#rsCost", "무료")
+    rp.select_option("#rsVerdict", "도입")
+    rp.fill("#rsMemo", "정체성 고정과 조명 통제를 먼저 적는 순서가 좋았음. 앵커 문장은 짧게 유지하고 단계별로 나눠 쓰는 점을 참고.")
+    rp.click('[data-testid="research-save"]')
+    rp.wait_for_timeout(280)
+    filled = rp.evaluate(FILLED_PRIMARY_JS, '[data-view="research"]')
+    assert [b["testid"] for b in filled] == ["research-new"], filled
+    card = rp.locator(".code-card").first
+    ctext = card.inner_text()
+    for frag in ["도입", "검증: 교차 확인", "가치: 높음", "비용: 무료", "v2.6 인물 프롬프트 구조 비교 강의"]:
+        assert frag in ctext, (frag, ctext)
+    geo = rp.evaluate("""() => {
+      const card = document.querySelector('.code-card'); const q = (s) => card.querySelector(s);
+      const top = (s) => q(s).getBoundingClientRect().top;
+      const tools = q('.code-tools'), cr = card.getBoundingClientRect(), tr = tools.getBoundingClientRect();
+      return { kicker: top('.code-kicker'), name: top('.code-name'), facts: top('.code-facts'), memo: top('.code-desc'),
+        toolsH: tr.height, toolsCount: tools.querySelectorAll('button').length, toolsRight: tr.right, cardRight: cr.right,
+        nameSize: parseFloat(getComputedStyle(q('.code-name')).fontSize) };
+    }""")
+    assert geo["kicker"] < geo["name"] < geo["facts"] < geo["memo"], geo
+    assert geo["toolsCount"] == 3 and geo["toolsH"] <= 52 and geo["toolsRight"] <= geo["cardRight"] + 1, geo
+    assert geo["nameSize"] >= 14.5, geo
+    r.close()
+
+    # ── ⑦ History: 타임라인 카드 위계 · 긴 반복 안내 제거 · 스냅숏 표시 · 미리보기 ──
+    h = Session(browser, viewport={"width": 390, "height": 844})
+    hp = h.page
+    h.goto("codes")
+    hp.click('[data-testid="code-add-toggle"]')
+    hp.wait_for_selector("#codeForm")
+    hp.fill("#cfCode", "HIST-01")
+    hp.fill("#cfName", "이력 점검 코드")
+    hp.click('[data-testid="code-save"]')
+    hp.wait_for_timeout(250)
+    h.goto("research")
+    hp.click('[data-testid="research-new"]')
+    hp.wait_for_selector("#researchForm")
+    hp.fill("#rsTitle", "이력 점검 자료")
+    hp.click('[data-testid="research-save"]')
+    hp.wait_for_timeout(250)
+    hp.locator(".code-card [data-del]").first.click()
+    click_confirm(hp)
+    hp.wait_for_timeout(250)
+    h.goto("history")
+    hp.wait_for_selector('[data-testid="history-list"]')
+    items = hp.locator("[data-history-id]")
+    assert items.count() >= 3
+    first = items.first
+    ftxt = first.inner_text()
+    assert "리서치 자료 삭제" in ftxt and "이력 점검 자료" in ftxt and "스냅숏 복원 가능" in ftxt, ftxt
+    assert "이 변경 직전 상태의 스냅숏이 있습니다" not in hp.locator('[data-view="history"]').inner_text(), "카드마다 긴 안내 문구를 반복하지 않는다"
+    geo = hp.evaluate("""() => {
+      const it = document.querySelector('[data-history-id]');
+      const q = (s) => it.querySelector(s);
+      const r = (e) => e.getBoundingClientRect();
+      const time = q('.hist-time'), badge = it.querySelector('.badge'), action = q('.hist-action'), target = q('.hist-target'), foot = q('.hist-foot'), snap = q('.hist-snap'), btn = q('[data-testid="history-restore"]');
+      return { timeRight: r(time).right, itemRight: r(it).right, actionTop: r(action).top, targetTop: r(target).top, footTop: r(foot).top,
+        snapVisible: !!snap && r(snap).height > 0, btnH: btn ? r(btn).height : 0, timeTxt: time.innerText,
+        targetSize: parseFloat(getComputedStyle(target).fontSize), targetWeight: parseInt(getComputedStyle(target).fontWeight, 10) || 400 };
+    }""")
+    assert geo["targetTop"] > geo["actionTop"] and geo["footTop"] > geo["targetTop"], geo
+    assert geo["timeRight"] <= geo["itemRight"] + 1 and geo["timeTxt"].count(":") == 1, geo
+    assert geo["snapVisible"] and geo["btnH"] >= 43.5, geo
+    assert geo["targetSize"] >= 14.2 and geo["targetWeight"] >= 700, geo
+    first.locator('[data-testid="history-restore"]').click()
+    hp.wait_for_selector('[data-testid="snapshot-diff"]')
+    hp.click('.modal [data-act="cancel"]')
+    hp.wait_for_timeout(150)
+    h.close()
+
+    # ── ⑧ 320·360·390·1280 × 라이트/다크: 세 화면(빈 상태·데이터) + Image 칩/모두 펼치기 + Experiment 도구 ──
+    #    넘침 0 · 대비 4.5:1↑ · 터치 44px↑ · 단어 중간 줄바꿈 0 · 배지 1곳 · 콘솔 오류 0
+    for (w, hgt) in [(390, 844), (360, 800), (320, 568), (1280, 800)]:
+        for theme in ["light", "dark"]:
+            t = Session(browser, viewport={"width": w, "height": hgt})
+            tp = t.page
+            t.goto("settings")
+            tp.click(f'[data-testid="theme-{theme}"]')
+            tp.wait_for_timeout(150)
+            # v2.6: 상단 헤더 버전 배지 — 모든 폭에서 스크롤 없이 보이고, 제목·동작 아이콘과 겹치지 않는다
+            t.goto("dashboard")
+            vgeo = tp.evaluate("""() => {
+              const b = document.querySelector('[data-testid="app-version-badge"]');
+              const hb = document.querySelector('[data-testid="home-version-badge"]');
+              const title = document.getElementById('pageTitle');
+              const actions = document.querySelector('.topbar-actions');
+              const topbar = document.querySelector('.topbar');
+              if (!b || !title || !actions || !topbar) return null;
+              const r = (e) => e.getBoundingClientRect();
+              const br = r(b), tr = r(title), ar = r(actions), or = r(topbar), hr = hb ? r(hb) : null;
+              return { badge: b.innerText.trim(), hero: hb ? hb.innerText.trim() : '', visible: br.width > 0 && br.height > 0,
+                left: Math.round(br.left), right: Math.round(br.right), top: Math.round(br.top), bottom: Math.round(br.bottom),
+                inside: br.left >= 0 && br.right <= innerWidth + 1 && br.top >= 0 && br.bottom <= innerHeight,
+                noOverlap: br.right <= ar.left + 0.5 && br.left >= tr.left - 0.5,
+                topbarH: Math.round(or.height), heroVisible: !!(hr && hr.width > 0 && hr.height > 0 && hr.right <= innerWidth + 1) };
+            }""")
+            assert vgeo and vgeo["badge"] == "v2.6.0" and vgeo["hero"] == "v2.6.0" and vgeo["visible"] and vgeo["inside"] and vgeo["noOverlap"] and vgeo["topbarH"] <= 84 and vgeo["heroVisible"], (w, theme, "version badge", vgeo)
+            for route in ["codes", "research", "history"]:
+                t.goto(route)
+                tp.mouse.move(5, 5)
+                tp.wait_for_timeout(120)
+                ov = tp.evaluate(OVERFLOW_JS); cf = tp.evaluate(CONTRAST_JS); mwd = tp.evaluate(MIDWORD_JS)
+                assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], (w, theme, route, "empty", ov)
+                assert not cf, (w, theme, route, "empty", cf[:5])
+                assert not mwd, (w, theme, route, "empty", mwd[:5])
+                if w < 960:
+                    tc = tp.evaluate(TOUCH_JS)
+                    assert not tc, (w, theme, route, "empty", tc[:5])
+                assert len(tp.evaluate(BADGE_COUNT_JS)) == 1, (w, theme, route, "empty")
+            # 코드 추가
+            t.goto("codes")
+            tp.click('[data-testid="codes-empty-add"]')
+            tp.wait_for_selector("#codeForm")
+            tp.fill("#cfCode", "V26-RESP-01")
+            tp.fill("#cfName", "반응형 점검 코드 — 아주 긴 이름도 줄바꿈 확인")
+            tp.fill("#cfAliases", "identity lock, 얼굴 고정, 정체성 유지 규칙")
+            tp.fill("#cfSource", "직접 작성 · 반응형 점검용 아주 긴 출처 문자열")
+            tp.fill("#cfDesc", "반응형 점검용 긴 설명입니다. 인물의 얼굴형과 헤어, 눈썹, 피부 톤을 모든 컷에서 동일하게 유지하도록 고정하고, 카메라 각도가 바뀌어도 참조가 흔들리지 않게 적습니다.")
+            tp.fill("#cfTags", "인물, 일관성, 반응형")
+            tp.click('[data-testid="code-save"]')
+            tp.wait_for_timeout(250)
+            tp.mouse.move(5, 5); tp.wait_for_timeout(120)
+            ov = tp.evaluate(OVERFLOW_JS); cf = tp.evaluate(CONTRAST_JS); mwd = tp.evaluate(MIDWORD_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], (w, theme, "codes", ov)
+            assert not cf, (w, theme, "codes", cf[:5])
+            assert not mwd, (w, theme, "codes", mwd[:5])
+            if w < 960:
+                tc = tp.evaluate(TOUCH_JS); assert not tc, (w, theme, "codes", tc[:5])
+            assert len(tp.evaluate(BADGE_COUNT_JS)) == 1
+            # 리서치 추가
+            t.goto("research")
+            tp.click('[data-testid="research-empty-add"]')
+            tp.wait_for_selector("#researchForm")
+            tp.fill("#rsTitle", "반응형 점검 자료 — 긴 제목도 자연스럽게 줄바꿈되는지 확인하는 문서")
+            tp.fill("#rsSource", "YouTube 채널 · 아주 긴 출처 이름 점검")
+            tp.fill("#rsUrl", "https://example.com/lecture/prompt-structure")
+            tp.fill("#rsTech", "Identity Lock, Visual Anchoring, Lighting Control, Negative Prompt")
+            tp.fill("#rsMemo", "정체성 고정과 조명 통제를 먼저 적는 순서가 좋았음. 앵커 문장은 짧게 유지하고 단계별로 나눠 쓰는 점을 참고하며, 반응형 줄바꿈도 함께 점검합니다.")
+            tp.click('[data-testid="research-save"]')
+            tp.wait_for_timeout(250)
+            tp.mouse.move(5, 5); tp.wait_for_timeout(120)
+            ov = tp.evaluate(OVERFLOW_JS); cf = tp.evaluate(CONTRAST_JS); mwd = tp.evaluate(MIDWORD_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], (w, theme, "research", ov)
+            assert not cf, (w, theme, "research", cf[:5])
+            assert not mwd, (w, theme, "research", mwd[:5])
+            if w < 960:
+                tc = tp.evaluate(TOUCH_JS); assert not tc, (w, theme, "research", tc[:5])
+            assert len(tp.evaluate(BADGE_COUNT_JS)) == 1
+            # 이력
+            t.goto("history")
+            tp.wait_for_selector('[data-testid="history-list"]')
+            tp.mouse.move(5, 5); tp.wait_for_timeout(120)
+            ov = tp.evaluate(OVERFLOW_JS); cf = tp.evaluate(CONTRAST_JS); mwd = tp.evaluate(MIDWORD_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], (w, theme, "history", ov)
+            assert not cf, (w, theme, "history", cf[:5])
+            assert not mwd, (w, theme, "history", mwd[:5])
+            if w < 960:
+                tc = tp.evaluate(TOUCH_JS); assert not tc, (w, theme, "history", tc[:5])
+            assert len(tp.evaluate(BADGE_COUNT_JS)) == 1
+            # Image: 단계 번호 칩 + 모두 펼치기
+            t.goto("image")
+            tp.click('[data-testid="image-new-top"]')
+            tp.wait_for_selector("#imgTitle")
+            tp.fill("#imgTitle", "v2.6 반응형 이미지")
+            tp.select_option("#imgPurpose", "portrait")
+            tp.wait_for_timeout(250)
+            tp.click('[data-testid="img-folds-toggle"]')
+            tp.wait_for_timeout(250)
+            tp.mouse.move(5, 5); tp.wait_for_timeout(150)
+            ov = tp.evaluate(OVERFLOW_JS); cf = tp.evaluate(CONTRAST_JS); mwd = tp.evaluate(MIDWORD_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], (w, theme, "image", ov)
+            assert not cf, (w, theme, "image", cf[:5])
+            assert not mwd, (w, theme, "image", mwd[:5])
+            if w < 960:
+                tc = tp.evaluate(TOUCH_JS); assert not tc, (w, theme, "image", tc[:5])
+            chips_ok = tp.evaluate("() => [...document.querySelectorAll('[data-step-chip]')].every(b => { const r = b.getBoundingClientRect(); return r.width >= 43.5 && r.height >= 43.5; })")
+            assert chips_ok, (w, theme, "step chips < 44px")
+            assert len(tp.evaluate(BADGE_COUNT_JS)) == 1
+            # Experiment: 접이식 도구 + 모두 펼치기
+            t.goto("experiment")
+            tp.click('[data-testid="exp-new"]')
+            tp.wait_for_selector('[data-testid="exp-editor"]')
+            tp.fill("#expTitle", "v2.6 반응형 실험")
+            tp.click('[data-testid="exp-folds-toggle"]')
+            tp.wait_for_timeout(200)
+            tp.mouse.move(5, 5); tp.wait_for_timeout(120)
+            ov = tp.evaluate(OVERFLOW_JS); cf = tp.evaluate(CONTRAST_JS); mwd = tp.evaluate(MIDWORD_JS)
+            assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], (w, theme, "experiment", ov)
+            assert not cf, (w, theme, "experiment", cf[:5])
+            assert not mwd, (w, theme, "experiment", mwd[:5])
+            if w < 960:
+                tc = tp.evaluate(TOUCH_JS); assert not tc, (w, theme, "experiment", tc[:5])
+            assert len(tp.evaluate(BADGE_COUNT_JS)) == 1
             t.close()
 
 

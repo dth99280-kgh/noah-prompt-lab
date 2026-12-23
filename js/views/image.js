@@ -5,6 +5,7 @@ import { icon, esc, toast, toastUndoDelete, copyText, uid, nowISO, fmtDateTime, 
 import { idbPutImage, idbGetImage, idbDeleteImage } from '../idb.js';
 import { rerender, navigate, currentRoute } from '../router.js';
 import { buildCSV, datedFilename } from '../csv.js';
+import { loadFoldMap, saveFoldMap, setFoldValue, clearFoldScope } from '../folds.js';
 
 /** v1.2: 재현·제어 파라미터 전용 필드(선택 · 기록용). 값이 있는 항목만 조합 프롬프트에 들어갑니다. */
 export const IMAGE_PARAM_FIELDS = [
@@ -53,9 +54,44 @@ export const IMAGE_STEP_GROUPS = [
   { id: 'detail', label: '선택(디테일) 단계', desc: '정체성 고정·관찰/추정·카메라·질감·의상·배경·스타일·앵커·일관성 체크 — 필요할 때만', ids: IMAGE_STEPS.filter((s) => s.tier !== 'core').map((s) => s.id) },
 ];
 
-// v2.5: 접이식 열림 상태 — 화면 안 리렌더 뒤에도 유지(탭 새로고침 시에는 기본 접힘)
+// v2.5: 접이식 열림 상태 — 화면 안 리렌더 뒤에도 유지
+// v2.6: localStorage(noah.promptlab.ui.folds.v1)에 프로젝트별 scope로 저장/복원 — 새로고침 뒤에도 유지
 function newUiOpen() {
   return { groups: { core: false, detail: false }, examples: {}, folds: { params: false, sheet: false, refs: false, errors: false } };
+}
+
+/** 프로젝트별 접힘 scope — id가 없으면(새 설계) 'new' */
+export const IMAGE_FOLD_SCOPE = (id) => `image:${id || 'new'}`;
+function imageOpenFromStorage(id) {
+  const saved = loadFoldMap(IMAGE_FOLD_SCOPE(id));
+  const base = newUiOpen();
+  base.groups.core = saved['group.core'] === true;
+  base.groups.detail = saved['group.detail'] === true;
+  for (const k of Object.keys(base.folds)) base.folds[k] = saved[`fold.${k}`] === true;
+  for (const k of Object.keys(saved)) if (k.startsWith('example.')) base.examples[k.slice('example.'.length)] = saved[k] === true;
+  return base;
+}
+const imgScope = () => IMAGE_FOLD_SCOPE(ui.projectId);
+function saveImageFolds(scope) {
+  const map = {
+    'group.core': !!ui.open.groups.core, 'group.detail': !!ui.open.groups.detail,
+    'fold.params': !!ui.open.folds.params, 'fold.sheet': !!ui.open.folds.sheet,
+    'fold.refs': !!ui.open.folds.refs, 'fold.errors': !!ui.open.folds.errors,
+  };
+  for (const [k, v] of Object.entries(ui.open.examples || {})) if (v) map[`example.${k}`] = true;
+  saveFoldMap(scope, map);
+}
+const imgFoldTargets = (root) => [...root.querySelectorAll('details[data-img-group], details[data-img-fold], details[data-step-ex]')];
+function syncImgFoldsToggle(root) {
+  const btn = root.querySelector('[data-testid="img-folds-toggle"]');
+  if (!btn) return;
+  const dets = imgFoldTargets(root);
+  const openN = dets.filter((d) => d.open).length;
+  const allOpen = dets.length > 0 && openN === dets.length;
+  btn.setAttribute('aria-expanded', String(allOpen));
+  btn.textContent = allOpen ? '모두 접기' : '모두 펼치기';
+  const cnt = root.querySelector('[data-testid="img-fold-open-count"]');
+  if (cnt) cnt.textContent = `${openN}/${dets.length} 펼침`;
 }
 
 const ui = { editing: false, projectId: null, draft: newDraft(), pending: null, busy: false, open: newUiOpen() };
@@ -82,14 +118,14 @@ function serializeDraft() {
 }
 
 function newProject() {
-  ui.projectId = null; ui.draft = newDraft(); ui.pending = null; ui.editing = true; ui.open = newUiOpen(); rerender();
+  ui.projectId = null; ui.draft = newDraft(); ui.pending = null; ui.editing = true; ui.open = imageOpenFromStorage(null); rerender();
   requestAnimationFrame(() => document.getElementById('imgTitle')?.focus());
 }
 
 function openProject(id) {
   const p = getState().imageProjects.find((x) => x.id === id);
   if (!p) return;
-  ui.projectId = id; ui.draft = fromProject(p); ui.pending = null; ui.editing = true; ui.open = newUiOpen();
+  ui.projectId = id; ui.draft = fromProject(p); ui.pending = null; ui.editing = true; ui.open = imageOpenFromStorage(id);
 }
 
 /* v2.2 A안: 홈 최근 작업에서 저장된 이미지 설계를 바로 연다. */
@@ -288,6 +324,9 @@ function saveProject(silent) {
     });
   } else {
     const id = uid('img'); ui.projectId = id;
+    // v2.6: 새 설계의 접힘 상태를 이 프로젝트 id의 scope로 옮기고, 공용 'new' scope는 정리한다.
+    saveImageFolds(IMAGE_FOLD_SCOPE(id));
+    clearFoldScope(IMAGE_FOLD_SCOPE(null));
     const proj = { id, ...serializeDraft(), createdAt: now, updatedAt: now };
     mutate('image', '이미지 설계 생성', ui.draft.title.trim(), `태그 ${tagCount}개 · 단계 ${stepCount}/17`, (st) => { st.imageProjects.unshift(proj); });
   }
@@ -303,6 +342,20 @@ export function renderImage(root) {
   const d = ui.draft;
   const enabledCount = IMAGE_STEPS.filter((x) => d.steps[x.id].enabled).length;
   const prog = stepProgress(d);
+  // v2.6: 「모두 펼치기 / 모두 접기」 상태 — 대상은 17단계 두 묶음 + 선택 카드 4개 + 켜진 단계의 좋은 예/나쁜 예 접이식
+  const imgFoldTotal = 6 + enabledCount;
+  const imgOpenN = (ui.open.groups.core ? 1 : 0) + (ui.open.groups.detail ? 1 : 0)
+    + ['params', 'sheet', 'refs', 'errors'].filter((k) => ui.open.folds[k]).length
+    + IMAGE_STEPS.filter((x) => d.steps[x.id].enabled && ui.open.examples[x.id]).length;
+  const imgAllOpen = imgFoldTotal > 0 && imgOpenN === imgFoldTotal;
+  // v2.6: 빠른 이동용 단계 번호 칩 — 완료(done) / 비어 있음(empty) / 꺼짐(off) 구분
+  const stepChipsHTML = IMAGE_STEPS.map((st) => {
+    const on = d.steps[st.id].enabled;
+    const filled = on && Boolean(String(d.steps[st.id].value || '').trim());
+    const state = on ? (filled ? 'done' : 'empty') : 'off';
+    const stateText = on ? (filled ? '완료' : '비어 있음') : '꺼짐';
+    return `<button type="button" class="step-chip is-${state}" data-step-chip="${st.id}" data-chip-state="${state}" data-testid="step-chip-${st.id}" aria-label="${st.no}단계 ${esc(st.title)} · ${stateText}" title="${st.no}. ${esc(st.title)} · ${stateText}">${st.no}</button>`;
+  }).join('');
   const paramFilled = IMAGE_PARAM_FIELDS.filter((f) => String(((d.params || {})[f.key]) || '').trim()).length;
   const sheetFilled = IMAGE_SHEET_FIELDS.filter((f) => String(((d.sheet || {})[f.key]) || '').trim()).length;
   const projects = s.imageProjects;
@@ -370,6 +423,17 @@ export function renderImage(root) {
         <p class="hint">${enabledCount === 0 ? '아직 활성화된 단계가 없습니다. 목적 프리셋을 고르거나 단계를 켜 보세요.' : (prog.empty ? "내용이 비어 있는 활성 단계는 조합 프롬프트에 '(내용 미입력)'으로 표시됩니다." : '활성 단계 모두 내용이 입력되었습니다.')}</p>
         <button type="button" class="btn btn-sm btn-ghost" data-act="jump-empty" data-testid="img-jump-empty"${prog.empty ? '' : ' hidden'}>${icon('alert', 15)} <span class="jump-label">비어 있는 첫 단계로${prog.empty ? ` (${prog.empty}개)` : ''}</span></button>
       </div>
+      <div class="fold-toolbar" data-testid="img-fold-toolbar">
+        <span class="fold-toolbar-label">단계 묶음·예시·선택 카드 접이식 <span class="fold-toolbar-count" data-testid="img-fold-open-count">${imgOpenN}/${imgFoldTotal} 펼침</span></span>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="toggle-folds" data-testid="img-folds-toggle" aria-expanded="${imgAllOpen}">${imgAllOpen ? '모두 접기' : '모두 펼치기'}</button>
+      </div>
+      <nav class="step-chip-nav" data-testid="img-step-chip-nav" aria-label="단계 번호로 바로가기">
+        <div class="step-chip-head">
+          <span class="step-chip-title">단계 번호로 바로가기</span>
+          <span class="step-chip-legend" aria-hidden="true"><span class="step-chip-dot is-done"></span>완료 <span class="step-chip-dot is-empty"></span>비어 있음 <span class="step-chip-dot is-off"></span>꺼짐</span>
+        </div>
+        <div class="step-chip-list">${stepChipsHTML}</div>
+      </nav>
       <div class="step-groups">
         ${IMAGE_STEP_GROUPS.map((g) => {
           const gp = prog.groups[g.id];
@@ -534,15 +598,63 @@ export function renderImage(root) {
   const $ = (sel) => root.querySelector(sel);
 
   // v2.5: 접이식 열림 상태 기억 — 단계 토글·입력 같은 화면 안 리렌더 뒤에도 유지
+  // v2.6: 토글할 때마다 localStorage에 프로젝트별로 저장(새로고침 뒤 복원) + 「모두 펼치기/접기」 라벨 동기화
   root.querySelectorAll('[data-img-group]').forEach((det) => {
-    det.addEventListener('toggle', () => { ui.open.groups[det.dataset.imgGroup] = det.open; });
+    det.addEventListener('toggle', () => {
+      ui.open.groups[det.dataset.imgGroup] = det.open;
+      setFoldValue(imgScope(), `group.${det.dataset.imgGroup}`, det.open);
+      syncImgFoldsToggle(root);
+    });
   });
   root.querySelectorAll('[data-step-ex]').forEach((det) => {
-    det.addEventListener('toggle', () => { ui.open.examples[det.dataset.stepEx] = det.open; });
+    det.addEventListener('toggle', () => {
+      ui.open.examples[det.dataset.stepEx] = det.open;
+      setFoldValue(imgScope(), `example.${det.dataset.stepEx}`, det.open);
+      syncImgFoldsToggle(root);
+    });
   });
   root.querySelectorAll('[data-img-fold]').forEach((det) => {
-    det.addEventListener('toggle', () => { ui.open.folds[det.dataset.imgFold] = det.open; });
+    det.addEventListener('toggle', () => {
+      ui.open.folds[det.dataset.imgFold] = det.open;
+      setFoldValue(imgScope(), `fold.${det.dataset.imgFold}`, det.open);
+      syncImgFoldsToggle(root);
+    });
   });
+  // v2.6: 접이식 모두 펼치기 / 모두 접기 (한 줄 버튼 하나 — 전부 펼쳐졌을 때만 「모두 접기」)
+  $('[data-act="toggle-folds"]')?.addEventListener('click', () => {
+    const dets = imgFoldTargets(root);
+    const next = !(dets.length > 0 && dets.every((d) => d.open));
+    dets.forEach((det) => {
+      det.open = next;
+      if (det.dataset.imgGroup) {
+        ui.open.groups[det.dataset.imgGroup] = next;
+        setFoldValue(imgScope(), `group.${det.dataset.imgGroup}`, next);
+      } else if (det.dataset.stepEx) {
+        ui.open.examples[det.dataset.stepEx] = next;
+        setFoldValue(imgScope(), `example.${det.dataset.stepEx}`, next);
+      } else if (det.dataset.imgFold) {
+        ui.open.folds[det.dataset.imgFold] = next;
+        setFoldValue(imgScope(), `fold.${det.dataset.imgFold}`, next);
+      }
+    });
+    syncImgFoldsToggle(root);
+  });
+  // v2.6: 단계 번호 칩 — 해당 묶음을 펼치고 단계 카드로 이동·포커스
+  root.querySelectorAll('[data-step-chip]').forEach((b) => b.addEventListener('click', () => {
+    const sid = b.dataset.stepChip;
+    const g = IMAGE_STEP_GROUPS.find((x) => x.ids.includes(sid));
+    const gdet = g ? root.querySelector(`[data-img-group="${g.id}"]`) : null;
+    if (gdet && !gdet.open) {
+      gdet.open = true;
+      ui.open.groups[g.id] = true;
+      setFoldValue(imgScope(), `group.${g.id}`, true);
+      syncImgFoldsToggle(root);
+    }
+    const card = root.querySelector(`[data-step-card="${sid}"]`);
+    const head = card ? card.querySelector('[data-step-toggle]') : null;
+    if (card) card.scrollIntoView({ block: 'center' });
+    if (head) head.focus({ preventScroll: true });
+  }));
 
   // 프로젝트 목록
   root.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { openProject(b.dataset.open); rerender(); }));
@@ -567,6 +679,7 @@ export function renderImage(root) {
     // 이미지 보관 삭제 (best-effort)
     for (const r of p.references || []) if (r.storage === 'idb') idbDeleteImage(r.id);
     if (ui.projectId === p.id) { ui.projectId = null; ui.draft = newDraft(); ui.editing = false; ui.pending = null; }
+    clearFoldScope(IMAGE_FOLD_SCOPE(p.id));
     rerender();
     toastUndoDelete(`「${p.title || '제목 없음'}」 프로젝트를 삭제했습니다.`, async () => {
       const res = restoreDeletedItem('imageProjects', p, idx);
@@ -705,6 +818,16 @@ export function renderImage(root) {
       const badge = root.querySelector(`[data-testid="step-status-${st.id}"]`);
       if (badge) { badge.className = `badge ${filled ? 'badge-ok' : 'badge-warn'} step-status`; badge.textContent = filled ? '완료' : '비어 있음'; }
       root.querySelector(`[data-step-card="${st.id}"]`)?.classList.toggle('is-filled', filled);
+      // v2.6: 단계 번호 칩의 완료/비어 있음 표시도 타이핑에 맞춰 즉시 갱신
+      const chip = root.querySelector(`[data-step-chip="${st.id}"]`);
+      if (chip) {
+        const state = filled ? 'done' : 'empty';
+        const stateText = filled ? '완료' : '비어 있음';
+        chip.className = `step-chip is-${state}`;
+        chip.dataset.chipState = state;
+        chip.setAttribute('aria-label', `${st.no}단계 ${st.title} · ${stateText}`);
+        chip.setAttribute('title', `${st.no}. ${st.title} · ${stateText}`);
+      }
     }
   }
   root.querySelectorAll('[data-step-input]').forEach((ta) => ta.addEventListener('input', () => {
@@ -719,7 +842,7 @@ export function renderImage(root) {
     const g = IMAGE_STEP_GROUPS.find((x) => x.ids.includes(first));
     if (g) {
       const det = root.querySelector(`[data-testid="img-group-${g.id}"]`);
-      if (det && !det.open) { det.open = true; ui.open.groups[g.id] = true; }
+      if (det && !det.open) { det.open = true; ui.open.groups[g.id] = true; setFoldValue(imgScope(), `group.${g.id}`, true); syncImgFoldsToggle(root); }
     }
     const ta = root.querySelector(`[data-step-input="${first}"]`);
     if (ta) {

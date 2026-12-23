@@ -6,18 +6,27 @@ import { auditPrompt, renderAuditHTML } from '../audit.js';
 import { confirmModal } from '../ui.js';
 import { rerender, navigate, currentRoute } from '../router.js';
 import { splitPromptBlocks, joinPromptBlocks, diffPromptText } from '../diff.js';
+import { loadFoldMap, saveFoldMap } from '../folds.js';
 
 export { splitPromptBlocks, joinPromptBlocks };
+
+// v2.6: 접이식 열림 상태를 localStorage(noah.promptlab.ui.folds.v1)에서 복원 — 새로고침 뒤에도 유지
+const savedStudioFolds = loadFoldMap('studio');
 
 const ui = {
   request: '', audience: '', context: '', constraints: '', format: '',
   mode: 'basic', result: '', edited: false,
   analysis: null, recs: [], audit: null, recUsed: false,
   blocks: [], showBlocks: false, showCode: false,
-  optionalOpen: false, reasonOpen: false, // v2.4: 선택 입력·조립 근거는 보조 정보라 기본 접힘(핵심 입력·결과가 먼저 보이게)
+  optionalOpen: savedStudioFolds.optional === true,
+  reasonOpen: savedStudioFolds.reason === true, // v2.4: 기본은 접힘 · v2.6: 사용자가 펼친 상태는 영속
   diff: null, // { baseId, targetId, hideUnchanged } — 저장 버전끼리 또는 현재 편집 중인 프롬프트와 비교
   pendingAssemble: false, // v2.2: 홈 히어로 입력창에서 넘어온 요청을 렌더 직후 자동 분석·조립
 };
+
+function persistStudioFolds() {
+  saveFoldMap('studio', { optional: !!ui.optionalOpen, reason: !!ui.reasonOpen });
+}
 
 /* v2.4: 접힌 「선택 입력」 줄에 현재 입력 상태를 한 줄로 보여 준다(무엇이 들어 있는지 잃지 않게). */
 function optionalStateText() {
@@ -34,7 +43,7 @@ export function stageStudioRequest(text) {
   ui.audience = ''; ui.context = ''; ui.constraints = ''; ui.format = '';
   ui.result = ''; ui.edited = false; ui.analysis = null; ui.recs = []; ui.audit = null;
   ui.blocks = []; ui.showBlocks = false; ui.showCode = false; ui.diff = null;
-  ui.optionalOpen = false; ui.reasonOpen = false;
+  ui.optionalOpen = false; ui.reasonOpen = false; persistStudioFolds();
   ui.pendingAssemble = true;
   if (currentRoute() === 'studio') rerender(); else navigate('studio');
   return true;
@@ -43,7 +52,7 @@ export function stageStudioRequest(text) {
 function applyVersionToUi(v) {
   ui.result = v.content || ''; ui.mode = v.mode || 'basic'; ui.edited = true; ui.audit = null;
   ui.blocks = splitPromptBlocks(ui.result); ui.showBlocks = false; ui.showCode = false; ui.diff = null;
-  ui.optionalOpen = false; ui.reasonOpen = false;
+  ui.optionalOpen = false; ui.reasonOpen = false; persistStudioFolds();
   if (v.request) { ui.request = v.request; }
   ui.analysis = v.analysis || analyzeRequest(ui.request || '');
   ui.recs = recommendCodes(ui.request || '');
@@ -489,14 +498,15 @@ export function renderStudio(root) {
   }));
   $('[data-act="reset"]')?.addEventListener('click', () => {
     Object.assign(ui, { request: '', audience: '', context: '', constraints: '', format: '', result: '', edited: false, analysis: null, recs: [], audit: null, blocks: [], showBlocks: false, showCode: false, diff: null, optionalOpen: false, reasonOpen: false });
+    persistStudioFolds();
     rerender();
   });
 
   // v2.4: 접이식 「선택 입력」·「조립 근거」의 열림 상태를 기억한다(리렌더 땐 그 상태로 다시 그린다).
   const optDetails = $('[data-testid="studio-optional"]');
-  optDetails?.addEventListener('toggle', () => { ui.optionalOpen = optDetails.open; });
+  optDetails?.addEventListener('toggle', () => { ui.optionalOpen = optDetails.open; persistStudioFolds(); });
   const reasonDetails = $('[data-testid="studio-reason"]');
-  reasonDetails?.addEventListener('toggle', () => { ui.reasonOpen = reasonDetails.open; });
+  reasonDetails?.addEventListener('toggle', () => { ui.reasonOpen = reasonDetails.open; persistStudioFolds(); });
 
   // 버전 비교(diff) 이벤트
   root.querySelectorAll('[data-diff-base]').forEach((b) => b.addEventListener('click', () => openDiff(b.dataset.diffBase, 'current')));

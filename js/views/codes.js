@@ -358,7 +358,7 @@ export function renderCodes(root) {
       <span class="empty-icon">${icon('codes', 24)}</span>
       <div class="empty-title">원본 607건 미확보 · 임의 생성 없음</div>
       <div class="empty-desc">기존 NOAH IMAGE ENGINE의 비밀코드 607건 연구 자료가 제공되지 않았습니다. 이 앱은 607개 코드를 지어내지 않고 <strong>0건의 빈 상태</strong>로 시작합니다. 직접 추가하거나 JSON·CSV로 가져온 코드만 저장·검증합니다.</div>
-      <div class="btn-row mt-2"><button type="button" class="btn" data-act="toggle-form">${icon('plus', 17)} 첫 코드 추가</button></div>
+      <div class="btn-row mt-2"><button type="button" class="btn" data-act="toggle-form" data-testid="codes-empty-add">${icon('plus', 17)} 첫 코드 추가</button><button type="button" class="btn btn-ghost" data-act="goto-import">${icon('upload', 16)} JSON·CSV로 가져오기</button></div>
     </div>` : ''}
 
     <div class="notice notice-info"><strong>Secret Code Lab</strong> — 비밀코드는 프롬프트 조립에 참조할 짧은 규칙·코드 조각입니다. 4단계 검증 등급과 출처를 함께 기록하며, 이름·별칭이 겹치면 충돌 후보로 표시합니다.</div>
@@ -370,7 +370,7 @@ export function renderCodes(root) {
         <div><h2 class="card-title">${icon('layers', 19)} 등록 코드 <span class="badge badge-neutral">${s.codes.length}건</span></h2><p class="card-sub">검증 완료 ${verCounts.verified} · 정의 확인 ${verCounts.defined} · 의미 추정 ${verCounts.inferred} · 검증 대기 ${verCounts.pending}</p></div>
         <div class="row row-wrap">
           <button type="button" class="btn btn-ghost" data-act="export-csv" data-testid="codes-export-csv" aria-describedby="codesExportHint">${icon('download', 17)} CSV 내보내기</button>
-          <button type="button" class="btn ${ui.showForm ? 'btn-ghost' : ''}" data-act="toggle-form" data-testid="code-add-toggle">${icon(ui.showForm ? 'x' : 'plus', 17)} ${ui.showForm ? '닫기' : '코드 추가'}</button>
+          <button type="button" class="btn ${ui.showForm ? 'btn-ghost' : (s.codes.length === 0 ? 'btn-soft' : '')}" data-act="toggle-form" data-testid="code-add-toggle">${icon(ui.showForm ? 'x' : 'plus', 17)} ${ui.showForm ? '닫기' : '코드 추가'}</button>
         </div>
       </div>
       <div class="lib-toolbar">
@@ -435,7 +435,7 @@ export function renderCodes(root) {
             <span class="badge ${it.status === 'new' ? 'badge-ok' : it.status === 'conflict' ? 'badge-warn' : it.status === 'duplicate' ? 'badge-neutral' : 'badge-bad'}">${it.status === 'new' ? '신규' : it.status === 'conflict' ? '충돌 후보' : it.status === 'duplicate' ? '중복' : '오류'}</span>
             ${it.status === 'conflict' ? `<button type="button" class="btn btn-sm btn-soft" data-cmp="${i}" data-testid="import-compare-${i}">${icon('eye', 15)} 비교·해소</button>` : ''}
           </div>`; }).join('')}</div>
-          <div class="btn-row"><button type="button" class="btn" data-act="merge-import" data-testid="import-merge" ${preview.items.some(willApply) ? '' : 'disabled'}>${icon('check', 17)} 선택 항목 반영 (${preview.items.filter(willApply).length})</button><button type="button" class="btn btn-ghost" data-act="clear-import">취소</button></div>
+          <div class="btn-row"><button type="button" class="btn btn-soft" data-act="merge-import" data-testid="import-merge" ${preview.items.some(willApply) ? '' : 'disabled'}>${icon('check', 17)} 선택 항목 반영 (${preview.items.filter(willApply).length})</button><button type="button" class="btn btn-ghost" data-act="clear-import">취소</button></div>
           <p class="fineprint">중복·형식 오류 행은 반영 대상에서 제외됩니다. 충돌 후보는 「비교·해소」로 새 코드로 유지 / 기존 코드에 병합 / 건너뛰기를 고를 수 있고, 체크한 항목만 사용자 승인으로 반영됩니다.</p>
         </div>` : ''}
       </div>
@@ -447,22 +447,28 @@ export function renderCodes(root) {
         const v = VERIFICATION_LEVELS.find((x) => x.id === c.verification) || VERIFICATION_LEVELS[3];
         const logs = c.usageLog || [];
         return `<article class="code-card" data-code-id="${c.id}">
-          <div class="code-top">
-            <span class="code-id">${esc(c.code)}</span>
-            <span class="badge badge-neutral">${esc(c.category || '기타')}</span>
-            <span class="badge badge-${VER_CLS[c.verification] || 'neutral'}">${esc(v.label)}</span>
-            ${cf.length ? `<span class="badge badge-warn">${icon('alert', 13)} 충돌 ${cf.length}</span>` : ''}
-            <span class="grow"></span>
-            <button type="button" class="icon-btn" data-detail="${c.id}" aria-label="코드 상세 보기" data-testid="code-detail-btn">${icon('eye', 18)}</button>
-            <button type="button" class="icon-btn" data-edit="${c.id}" aria-label="코드 수정">${icon('edit', 18)}</button>
-            <button type="button" class="icon-btn" data-del="${c.id}" aria-label="코드 삭제">${icon('trash', 18)}</button>
+          <div class="code-head">
+            <div class="code-head-main">
+              <div class="code-kicker">
+                <span class="code-id">${esc(c.code)}</span>
+                <span class="badge badge-neutral">${esc(c.category || '기타')}</span>
+                <span class="badge badge-${VER_CLS[c.verification] || 'neutral'}">${esc(v.label)}</span>
+                ${cf.length ? `<span class="badge badge-warn">${icon('alert', 13)} 충돌 ${cf.length}</span>` : ''}
+              </div>
+              <h3 class="code-name">${esc(c.name)}</h3>
+            </div>
+            <div class="code-tools">
+              <button type="button" class="icon-btn" data-detail="${c.id}" aria-label="코드 상세 보기" title="상세 보기" data-testid="code-detail-btn">${icon('eye', 18)}</button>
+              <button type="button" class="icon-btn" data-edit="${c.id}" aria-label="코드 수정" title="수정">${icon('edit', 18)}</button>
+              <button type="button" class="icon-btn" data-del="${c.id}" aria-label="코드 삭제" title="삭제">${icon('trash', 18)}</button>
+            </div>
           </div>
-          <div class="code-name">${esc(c.name)}</div>
           ${c.description ? `<p class="code-desc">${esc(c.description)}</p>` : ''}
-          ${(c.aliases || []).length ? `<div class="row-wrap">${c.aliases.map((a) => `<span class="tag">별칭 · ${esc(a)}</span>`).join('')}</div>` : ''}
+          ${(c.aliases || []).length ? `<div class="row-wrap code-tags">${c.aliases.map((a) => `<span class="tag">별칭 · ${esc(a)}</span>`).join('')}</div>` : ''}
           ${cf.length ? `<div class="notice notice-warn" style="padding:8px 10px;font-size:.78rem"><strong>충돌 후보:</strong> ${cf.map(esc).join(' / ')}</div>` : ''}
-          <div class="code-meta"><span>출처: ${esc(c.source || '미기록')}</span><span>·</span><span>사용 ${c.usageCount || 0}회</span><span>·</span><span>최근 사용: ${c.lastUsedAt ? esc(fmtDateTime(c.lastUsedAt)) : '없음'}</span>${(c.tags || []).length ? `<span>·</span><span>태그: ${esc(c.tags.join(', '))}</span>` : ''}</div>
-          ${logs.length ? `<details><summary class="hint" style="cursor:pointer;min-height:32px">사용 이력 ${logs.length}건</summary><ul class="stack-sm mt-2">${logs.slice(0, 5).map((l) => `<li class="hint">${esc(fmtDateTime(l.at))} — ${esc(l.note || '')}</li>`).join('')}</ul></details>` : ''}
+          <div class="code-meta code-facts"><span class="code-fact">출처: ${esc(c.source || '미기록')}</span><span class="code-fact">사용 ${c.usageCount || 0}회</span><span class="code-fact">최근 사용: ${c.lastUsedAt ? esc(fmtDateTime(c.lastUsedAt)) : '없음'}</span></div>
+          ${(c.tags || []).length ? `<div class="row-wrap code-tags">${c.tags.map((t) => `<span class="tag">태그 · ${esc(t)}</span>`).join('')}</div>` : ''}
+          ${logs.length ? `<details class="code-log-fold"><summary class="hint">사용 이력 ${logs.length}건</summary><ul class="stack-sm mt-2">${logs.slice(0, 5).map((l) => `<li class="hint">${esc(fmtDateTime(l.at))} — ${esc(l.note || '')}</li>`).join('')}</ul></details>` : ''}
         </article>`;
       }).join('') : (s.codes.length ? `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 코드가 없습니다</div><div class="empty-desc">검색어를 지우거나 분류·검증 등급 필터를 ‘전체’로 바꿔 보세요.</div></div>` : '')}
     </section>
@@ -572,6 +578,10 @@ export function renderCodes(root) {
     toast(`코드 ${codes.length}건을 CSV로 내려받았습니다: ${name}`, 'success');
   });
   $('[data-act="dismiss-result"]')?.addEventListener('click', () => { ui.lastImport = null; rerender(); });
+  root.querySelectorAll('[data-act="goto-import"]').forEach((b) => b.addEventListener('click', () => {
+    document.getElementById('codeImport')?.scrollIntoView({ block: 'start' });
+    document.getElementById('codeImportText')?.focus({ preventScroll: true });
+  }));
   root.querySelectorAll('[data-imp-check]').forEach((chk) => chk.addEventListener('change', () => {
     if (!ui.importPreview) return;
     const it = ui.importPreview.items[Number(chk.dataset.impCheck)];

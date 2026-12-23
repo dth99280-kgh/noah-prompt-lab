@@ -143,6 +143,8 @@ python3 tests/test_prompt_lab.py
 
 26. `test_26_v25_experiment_image_readability` — v2.5 신규: **Experiment Lab·Image Engine 「보기 쉽게」 접이식·필수/선택 묶음·주 버튼 1개** — Experiment 390px 실측(문서 6,150→3,182px·편집기 5,300→2,333px): 변형별 점수표(요약 줄에 합계·평균·N/7 입력됨·완료)·비교 차트·반복 실행·근거 메모·반복 결과·실패 원인 접이식 기본 접힘, 점수 입력 즉시 요약 수치 갱신, 리렌더(실행 저장·근거 입력·초안 생성·반복 결과 추가) 뒤 펼침 유지, 화면 안 채운 주 버튼은 「실험 저장」 1개(목록 머리 「새 실험」 soft), 저장 후 다시 열면 기본 접힘+저장 합계 요약 / Image 390px 실측(portrait 7,952→3,084px): 17단계를 필수(core 7)·선택(detail 10) 두 묶음 `<details>`로 기본 접힘, 묶음 요약 줄에 활성·입력 수(진행률과 연결), 좋은 예·나쁜 예 기본 접힘·리렌더 뒤 펼침 유지, 「비어 있는 첫 단계로」가 해당 묶음을 먼저 펼쳐 포커스, 선택 카드 4개(파라미터·시트·레퍼런스·오류 유형) 접이식·개수 메타, 화면 전체 채운 주 버튼은 「조합 프롬프트 생성」 1개(새 설계·프로젝트 저장·레퍼런스 등록 soft) / **Prompt Library 검색 placeholder**가 320·360·390에서 잘리지 않음(캔버스 글자 폭 ≤ 입력칸 안쪽 폭) / **320·360·390·1280 × 라이트/다크**에서 Experiment(전 구역 펼침·점수 21칸 입력·실행 1회)·Image(두 묶음·예시·선택 카드 펼침) 넘침 0·대비 4.5:1↑·터치 44px↑·단어 중간 줄바꿈 0·화면당 배지 1곳·콘솔 오류 0, 버전 `2.5.0`·자산 쿼리 `?v=2.5.0`·SW 캐시 `noah-prompt-lab-v2.5.0-r1`·`<title>`/`og:*`/`manifest.name` 버전 없음
 
+27. `test_27_v26_folds_persist_and_remaining_views` — v2.6 신규: **접힘 영속 · 모두 펼치기/접기 · 단계 번호 칩 · Secret Code Lab / Research Center / History 「보기 쉽게」** — 접힘 상태를 앱 데이터(`schemaVersion: 1`)와 분리된 `localStorage` 키 `noah.promptlab.ui.folds.v1`에 scope별로 저장(`studio` · `experiment:<id>` · `image:<id>`)해 새로고침 뒤에도 복원(Studio 선택 입력 · Experiment runs/evidence · Image core 묶음/params 카드), 앱 상태에는 `folds` 키가 섞이지 않음 / Experiment 「모두 펼치기 ↔ 모두 접기」 단일 버튼(`aria-expanded`, 펼침 수 0/8~8/8)로 8개 접이식 전부 열고 닫기 / Image 17단계 **단계 번호 칩**(완료·비어 있음·꺼짐 색 구분 · 타이핑 즉시 완료 갱신 · 접힌 묶음의 칩을 누르면 묶음을 펼치고 해당 단계로 포커스 · 44×44px↑) + 「모두 펼치기/접기」로 두 묶음·선택 카드 4개·켜진 11단계 예시 접이식 전부 열고 닫기 / Secret Code Lab 0건 빈 상태 주 버튼 「첫 코드 추가」 1개(헤더 「코드 추가」 soft, 「JSON·CSV로 가져오기」 ghost 보조 경로), 데이터 상태 주 버튼 「코드 추가」 1개(가져오기 반영은 soft), 카드 머리 `.code-kicker → .code-name → .code-desc → .code-facts` 위계·도구 3개 한 줄 44px / Research Center 0건 빈 상태 주 버튼 「첫 자료 등록」 1개(헤더 soft · 「템플릿·가져오기」 ghost), 데이터 상태 주 버튼 「자료 등록」 1개, 카드 머리 `유형·판정 → 제목 → 출처·수집일·URL → 검증·가치·비용 → 태그 → 메모` 위계 / History 타임라인 카드(유형 배지·동작·시각 줄 → 대상 → 요약 → 「스냅숏 복원 가능 · 미리보기 후 복원」 + 「복원」)로 카드마다 반복하던 긴 안내 제거 / **320·360·390·1280 × 라이트/다크**에서 빈 상태·데이터가 있는 세 화면 + Image(칩·모두 펼치기) + Experiment(도구·모두 펼치기) 넘침 0·대비 4.5:1↑·터치 44px↑·단어 중간 줄바꿈 0·상단 헤더·홈 히어로 `v2.6.0` 배지(모든 폭에서 보이고 제목·아이콘과 겹침 없음)·화면당 배지 1곳·콘솔 오류 0, 버전 `2.6.0`·자산 쿼리 `?v=2.6.0`·SW 캐시 `noah-prompt-lab-v2.6.0-r1`·`<title>`/`og:*`/`manifest.name` 버전 없음
+
 라이브 배포 검증(HTTP 200 · 로컬과 SHA-256 일치 · Service Worker 캐시 · 넘침 · 콘솔 오류 · 스크린샷):
 
 ```bash
@@ -154,7 +156,7 @@ python3 tests/live_verify.py --url https://dth99280-kgh.github.io/noah-prompt-la
 ```
 index.html                 앱 셸
 manifest.webmanifest       PWA 매니페스트
-sw.js                      Service Worker (v2.1.0-r1 셸 캐시 31개, 네트워크 우선 → 오프라인 캐시, install은 cache:'reload')
+sw.js                      Service Worker (v2.6.0-r1 셸 캐시 32개, 네트워크 우선 → 오프라인 캐시, install은 cache:'reload')
 css/styles.css             디자인 시스템 · 반응형 · 다크/라이트 · 글자 크기
 icons/                     icon.svg · icon-192.png · icon-512.png
 js/
@@ -167,6 +169,7 @@ js/
   diff.js                  프롬프트 버전 비교(블록·줄 LCS diff, 로컬 규칙 전용)
   snapshot-diff.js         History 스냅숏 비교 순수 함수(추가·사라짐·바뀜 요약)
   research-io.js           Research Center 빈 템플릿(Markdown/JSON) · 가져오기 파서(JSON·Markdown·CSV) · 묶음 내보내기(JSON 봉투·CSV)
+  folds.js                 v2.6 접이식(disclosure) 열림 상태 저장/복원 — 앱 데이터와 분리된 localStorage「noah.promptlab.ui.folds.v1」
   csv.js                   공용 CSV 직렬화기(formulaGuard·csvCell·buildCSV·parseCSVTable·날짜 파일 이름) — 모든 내보내기가 이 파일만 사용
   shortcuts.js             키보드 단축키 판별(입력 칸 감지·g→숫자 메뉴 매핑·검색창 탐색)
   help.js                  도움말 센터 모달(빠른 시작 9개 메뉴 지도 · 단축키 · JSON 백업)
@@ -176,7 +179,7 @@ js/
   views/                   dashboard · studio · codes · library · image · experiment · research · history · settings
 scripts/extract_66.py      6.6 HTML → data-library66 추출 스크립트
 scripts/make_icons.py      PNG 아이콘 생성 스크립트
-tests/test_prompt_lab.py   로컬 자동 검증 22종 (Playwright)
+tests/test_prompt_lab.py   로컬 자동 검증 27종 (Playwright)
 tests/live_verify.py       라이브 검증 + 대표 스크린샷
 ```
 
@@ -466,6 +469,37 @@ v2.2 라이브 스크린샷에서 직접 잡은 결함 3가지(데스크톱 중�
 - **버전**: 앱 `2.5.0`(`js/store.js`), `index.html` 자산 쿼리 `?v=2.5.0`, `sw.js` 캐시 `noah-prompt-lab-v2.5.0-r1`(셸 31개 유지, `schemaVersion: 1`·기존 백업·8종 임포터·6.6 원본 150 무손실 유지 — 신규 상태 필드 없음). `<title>`·`og:*`·`manifest.name`은 버전 없음 유지. 신규 테스트 `test_26_v25_experiment_image_readability` 추가(총 26개). v2.5의 접이식 구조에 맞춰 기존 테스트를 정직하게 갱신: `exp_open_fold/exp_open_scores/img_open_group/img_open_examples/img_open_fold` 헬퍼로 기본 접힌 구역을 펼친 뒤 입력·확인, `test_17` 순수 `stepProgress` 검사에 `groups` 추가, `test_18` 예시 표시 순서를 묶음 순으로 비교(정렬 비교). 버전 문자열 `2.5.0`.
 - **한계**: 접이식 열림 상태는 화면 안 `ui` 객체에만 기억한다 — 탭을 새로고침하면 기본값(접힘)으로 돌아간다(v2.4 Studio와 같은 한계). 다크/라이트 실측은 Chromium 뷰포트(320·360·390·1280) 기준이며 실기기(안드로이드 크롬·iOS 사파리) 미검증. 인스타그램은 로그인 셸만 반환(485,610·485,631바이트, 캡션 0건)되어 새 자료를 얻지 못했고, Threads T168은 제목 외 본문을 확보하지 못해 「자료 없음」으로 기록했다.
 
+## 7-16. v2.6 변경 사항 (2026-12-24)
+
+`"이 상태에서 계속 개선해 나가자. UX/UI를 보기 쉽게."` 방향의 다음 패스로 **접힘 상태 영속 · 모두 펼치기/접기 · 단계 번호 칩 · 나머지 3개 화면(Secret Code Lab · Research Center · History) 「보기 쉽게」**를 반영함(레퍼런스: `research/noah-prompt-lab-v2.6-refs.md` — Threads T170~T176 · GitHub G163~G170 · 공개 가이드 W151~W160).
+
+- **접힘(disclosure) 상태 영속** (`js/folds.js` 신규, `studio.js` · `experiment.js` · `image.js`)
+  - 앱 데이터(`noah_prompt_lab_v1` · `schemaVersion: 1`)와 **분리된** `localStorage` 키 `noah.promptlab.ui.folds.v1`에 `{ "<scope>": { "<key>": true|false } }` 모양으로 저장한다. 앱 상태·백업·임포터에는 새 필드가 생기지 않는다. 깨진 JSON·비공개 모드 저장 실패는 조용히 무시(앱 동작 계속).
+  - scope: `studio`(optional · reason) / `experiment:<실험 id 또는 new>`(scoresA/B/C · chart · runs · evidence · results · fails) / `image:<프로젝트 id 또는 new>`(group.core/detail · fold.params/sheet/refs/errors · example.<단계 id>). 새 실험·새 설계를 저장하면 `new` scope의 상태를 새 id scope로 옮기고, 삭제 시 그 scope를 정리한다.
+  - 토글할 때마다 저장하고, 화면을 열 때(또는 새로고침 뒤 다시 열 때) 복원한다.
+- **「모두 펼치기 / 모두 접기」 한 줄 도구** (Experiment Lab · Image Engine)
+  - 접이식 구역 바로 위 `.fold-toolbar`에 버튼 하나(`exp-folds-toggle` / `img-folds-toggle`). 전부 펼쳐졌을 때만 「모두 접기」(`aria-expanded="true"`), 일부만 펼친 혼합 상태나 전부 접힘이면 「모두 펼치기」. 옆에 `N/M 펼침` 수를 함께 보여 준다.
+  - Experiment는 8개 접이식 전부, Image는 두 묶음 + 선택 카드 4개 + 켜진 단계의 「좋은 예 · 나쁜 예」 접이식 전부를 대상으로 한다.
+- **Image Engine 단계 번호 칩** (`js/views/image.js`)
+  - 17단계 카드의 진행률 바로 아래에 1~17 번호 칩(`data-step-chip`, 44×44px↑)을 둔다. 상태별 색: **완료**(ok-soft) / **비어 있음**(warn-soft — 활성인데 내용 미입력) / **꺼짐**(중립). 입력하는 동안 칩이 즉시 「완료」로 바뀐다.
+  - 칩을 누르면 해당 단계가 속한 묶음을 먼저 펼치고(영속 저장) 단계 카드로 스크롤·단계 머리로 포커스한다.
+- **Secret Code Lab 「보기 쉽게」** (`js/views/codes.js`)
+  - 0건 빈 상태의 주 버튼은 「첫 코드 추가」 하나(헤더 「코드 추가」는 `btn-soft`, 「JSON·CSV로 가져오기」 ghost 보조 경로로 가져오기 구역으로 스크롤). 데이터가 있으면 「코드 추가」가 유일한 채운 주 버튼, 가져오기 미리보기의 「선택 항목 반영」은 `btn-soft`.
+  - 코드 카드: 머리(`코드 id + 분류·검증·충돌 배지 → 이름`, 도구 3개는 오른쪽 위 한 줄 44px) → 설명 → 별칭 → 충돌 안내 → 출처·사용·최근 사용 사실 줄 → 태그 → 사용 이력 접이식(요약 줄 44px). 320px에서도 삭제 버튼만 아래 줄로 떨어지지 않는다.
+- **Research Center 「보기 쉽게」** (`js/views/research.js`)
+  - 0건 빈 상태 주 버튼은 「첫 자료 등록」 하나(헤더 「자료 등록」 soft, 「템플릿·가져오기」 ghost 보조 경로). 데이터가 있으면 헤더 「자료 등록」이 유일한 채운 주 버튼.
+  - 리서치 카드: 머리(`유형·판정(+중복) 배지 → 제목`, 도구 3개 오른쪽 위) → 출처·수집일·URL 사실 줄 → `검증·가치·비용` 태그 → 핵심 기술 태그 → 메모 순으로 Library 카드와 같은 위계로 정돈.
+- **History 「보기 쉽게」** (`js/views/history.js`)
+  - 카드를 타임라인(왼쪽 색 점 + 세로선)으로 바꾸고 `유형 배지 · 동작 · 시각(오른쪽 정렬, tabular-nums)` → 대상(굵은 제목) → 요약 → `스냅숏 복원 가능 · 미리보기 후 복원` + 「복원」 버튼(soft) 순으로 정리. 카드마다 길게 반복하던 안내 문구를 없애 긴 내역도 한눈에 스캔된다. 스냅숏이 없으면 「스냅숏 없음」/「오래된 기록 · 스냅숏 정리됨」.
+- **현재 버전 한눈에 표기 (사용자 요청 「버전표기해줘 알수있게」)** (`js/app.js` · `js/views/dashboard.js` · `css/styles.css`)
+  - 상단 헤더(topbar) 제목 옆에 중립 톤 알약 **`v2.6.0`**(`data-testid="app-version-badge"`, `APP_VERSION` 단일 소스 연동)을 두어 모든 화면·모든 폭(320·360·390·1280)에서 스크롤 없이 보인다. 홈 히어로 배지 줄에도 **`v2.6.0`**(`data-testid="home-version-badge"`)을 추가했고, 기존 사이드바 하단·더보기 시트 하단 버전 표기는 그대로다.
+  - 버전 알약은 `--surface-3` 바탕 + `--ink-2` 글자 + `--border` 테두리의 중립 톤으로, warn 톤인 「로컬 규칙 기반 · AI 미연결」 배지와 구분되고 배지 개수(화면당 정확히 1곳)에도 잡히지 않는다.
+  - 320~420px 좁은 헤더에서는 상단바 브랜드 마크를 숨겨 제목(필요 시 말줄임)·버전 알약·44px 아이콘 버튼 3개가 한 줄에 겹침·넘침 없이 들어간다.
+  - `index.html` `<title>`·`og:title`·`og:description`·`manifest.webmanifest` `name`에는 **버전을 넣지 않는다**(채팅 링크 미리보기 고착 방지 — 버전은 오직 앱 내부 UI에만).
+- **공통 디테일**: 새 CSS는 모두 기존 토큰만 사용(라이트/다크 4.5:1↑), `word-break: keep-all`, 터치 44px↑, 320·360·390·1280 넘침 0. 화면당 「로컬 규칙 기반 · AI 미연결」 배지 1곳 유지.
+- **버전**: 앱 `2.6.0`(`js/store.js`), `index.html` 자산 쿼리 `?v=2.6.0`, `sw.js` 캐시 `noah-prompt-lab-v2.6.0-r1`(셸 32개 — `js/folds.js` 추가, `schemaVersion: 1`·기존 백업·8종 임포터·6.6 원본 150 무손실 유지 — 신규 상태 필드 없음). `<title>`·`og:*`·`manifest.name`은 버전 없음 유지. 신규 테스트 `test_27_v26_folds_persist_and_remaining_views` 추가(총 27개). 기존 테스트의 버전 문자열을 `2.6.0`으로, SW 캐시 키 수를 32로, `live_verify.py`의 Experiment 접힘 기본 상태 점검은 저장 전 「모두 접기」로 닫아 두는 흐름으로 정직하게 갱신.
+- **한계**: 접힘 상태는 이 브라우저(localStorage)에만 남는다 — 다른 기기·다른 브라우저에는 넘어가지 않으며, 전체 JSON 백업에도 포함되지 않는다(화면 표시 설정 성격). 데이터가 0건이어도 History의 내역 비우기로 남은 기록을 지우면 복원할 스냅숏도 사라진다(v2.5와 동일). 실기기(안드로이드 크롬·iOS 사파리) 미검증 — Chromium 뷰포트 320·360·390·1280으로만 확인했다. 인스타그램은 로그인 셸만 반환(485,094·485,089바이트, 캡션 0건)되어 자료를 얻지 못했다.
+
 ## 8. 접근성 · 반응형
 
 - 모바일(기본): 상단 바 + **하단 내비게이션 5칸 고정 균등**(v2.3: 홈·스튜디오·코드 랩·라이브러리·더보기 — 가로 스크롤 없음, 나머지 5개는 더보기 시트), 카드형 레이아웃
@@ -487,4 +521,5 @@ v2.2 라이브 스크린샷에서 직접 잡은 결함 3가지(데스크톱 중�
 - alertdialog(v2.1): 확인 창·전체 초기화 모달 `role="alertdialog"` · `aria-describedby` 본문 연결 · 처음 포커스 「취소」 · 배경 클릭·Esc·X는 모두 취소 · 도움말·상세·IO 모달은 `dialog` 유지
 - Studio·Library 보기 쉽게(v2.4): 선택 입력·조립 근거는 네이티브 `<details>` 접이식(요약 줄 48px↑, 이름 붙은 토글) · 결과 카드 주 버튼 「복사」 1개(복사 직후 「복사됨」 피드백 즉시) · Library 툴바는 좁은 화면에서 select 전체 폭(라벨 잘림 0) · 카드 제목 줄간격 1.3·설명 1.55 · 상세 결과 구역으로 생성 직후 스크롤 · 320·360·390·1280 × 라이트/다크 넘침 0·대비 4.5:1↑·터치 44px↑·단어 중간 줄바꿈 0
 - Experiment·Image 보기 쉽게(v2.5): 변형별 점수표·비교 차트·반복 실행·근거 메모·반복 결과·실패 원인은 `<details>` 접이식(요약 줄에 합계·평균·N/7 입력됨·완료 / 실행 수·평균 합계·건수), 17단계는 필수(핵심) 7·선택(디테일) 10 두 묶음으로 기본 접힘(요약 줄에 활성·입력 수, 「비어 있는 첫 단계로」는 묶음을 먼저 펼침), 좋은 예·나쁜 예 기본 접힘, 선택 카드 4개(파라미터·시트·레퍼런스·오류 유형) 접이식, 화면당 채운 주 버튼 1개(Experiment 「실험 저장」 / Image 「조합 프롬프트 생성」) · 390px 실측 Experiment 6,150→3,182px · Image 7,952→3,084px · Library 검색 placeholder 320px 안 잘림 · 320px대 단계 머리 그리드로 영문 단어 중간 줄바꿈 0
+- 접힘 영속·나머지 화면 보기 쉽게(v2.6): 접이식 열림 상태는 `noah.promptlab.ui.folds.v1`(앱 데이터와 분리)에 scope별 저장 → 새로고침 뒤 복원 · Experiment/Image 「모두 펼치기/접기」 한 줄 버튼(`aria-expanded`·`N/M 펼침`) · Image 단계 번호 칩 17개(완료·비어 있음·꺼짐, 누르면 묶음을 펼치고 해당 단계로 포커스, 44×44px↑) · Secret Code Lab·Research Center 카드 머리(배지 → 제목 → 도구)와 0건 빈 상태 주 버튼 1개 · History 타임라인 카드(유형·동작·시각 → 대상 → 요약 → 스냅숏 표시 + 복원)
 - 배지 1곳·하단 바 5칸(v2.3): 화면마다 「로컬 규칙 기반 · AI 미연결」 배지 정확히 1곳(홈=히어로 알약, 타 화면=상단 바, 모바일=상단 바 대신 화면 맨 위 슬림 안내 줄) · 사이드바 배지 제거 · 하단 바 `repeat(5, 1fr)` 균등(320·360·390에서 잘림 0·스크롤 0·44px↑) · 더보기 시트 `role="dialog"`·`aria-haspopup="dialog"`·`aria-expanded`·`aria-current="page"`·Esc 닫기·포커스 복귀

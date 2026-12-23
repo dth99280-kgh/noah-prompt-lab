@@ -2,7 +2,7 @@
 // 빠른 실행 칩 · 최근 작업 1열 리스트 · 컴팩트 상태 요약 · 접이식 전체 자산 현황 · 백업 스트립
 import { LIBRARY66 } from '../data-library66.js';
 import { ROUTES, VERIFICATION_LEVELS } from '../constants.js';
-import { getState, buildBackup, markBackup } from '../store.js';
+import { getState, buildBackup, markBackup, APP_VERSION } from '../store.js';
 import { icon, esc, toast, downloadFile, fmtDateTime, relTime, daysSince } from '../ui.js';
 import { rerender, navigate } from '../router.js';
 import { stageStudioRequest, openStudioVersion } from './studio.js';
@@ -149,6 +149,7 @@ export function renderDashboard(root) {
       <p class="hero-sub">하고 싶은 일을 한 문장으로 적어 보세요. 목적·유형을 분석해 구조화된 프롬프트로 조립합니다.</p>
       <div class="hero-pill-row">
         <span class="ai-pill" data-testid="ai-disclaimer">${icon('shield', 13)} 로컬 규칙 기반 · AI 미연결</span>
+        <span class="version-pill" data-testid="home-version-badge" title="앱 버전 v${esc(APP_VERSION)}" aria-label="앱 버전 v${esc(APP_VERSION)}">v${esc(APP_VERSION)}</span>
         <span class="hero-note">실제 AI 모델에 연결하지 않고, 모든 처리는 이 기기 안에서만 합니다.</span>
       </div>
       <form class="composer" id="commandForm" data-testid="command-form" aria-label="프롬프트 설계 요청">

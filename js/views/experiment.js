@@ -5,6 +5,7 @@ import { getState, mutate, restoreDeletedItem, APP_VERSION } from '../store.js';
 import { icon, esc, toast, toastUndoDelete, uid, nowISO, fmtDateTime, confirmModal, clampNum, downloadFile } from '../ui.js';
 import { rerender, navigate, currentRoute } from '../router.js';
 import { buildCSV, datedFilename } from '../csv.js';
+import { loadFoldMap, saveFoldMap, setFoldValue, clearFoldScope } from '../folds.js';
 
 function emptyScores() { const o = {}; for (const c of EXP_CRITERIA) o[c.id] = ''; return o; }
 
@@ -79,8 +80,30 @@ function fromExperiment(e) {
 function newFolds() {
   return { scoresA: false, scoresB: false, scoresC: false, chart: false, runs: false, evidence: false, results: false, fails: false };
 }
-const ui = { editing: false, expId: null, draft: newDraft(), q: '', filter: 'all', sort: 'updated', compare: false, runLabel: '', folds: newFolds() };
+// v2.6: 열림 상태를 localStorage(noah.promptlab.ui.folds.v1)에 실험별 scope로 저장 — 새로고침 뒤에도 유지
+export const EXP_FOLD_SCOPE = (id) => `experiment:${id || 'new'}`;
+function foldsFromStorage(id) {
+  const saved = loadFoldMap(EXP_FOLD_SCOPE(id));
+  const base = newFolds();
+  for (const k of Object.keys(base)) if (typeof saved[k] === 'boolean') base[k] = saved[k];
+  return base;
+}
+const ui = { editing: false, expId: null, draft: newDraft(), q: '', filter: 'all', sort: 'updated', compare: false, runLabel: '', folds: foldsFromStorage(null) };
 const foldAttr = (k) => (ui.folds[k] ? ' open' : '');
+function persistExpFolds() { saveFoldMap(EXP_FOLD_SCOPE(ui.expId), ui.folds); }
+
+/** v2.6: 「모두 펼치기 / 모두 접기」 버튼의 라벨·aria-expanded와 펼침 수를 지금 상태에 맞춘다. */
+function syncExpFoldsToggle(root) {
+  const btn = root.querySelector('[data-testid="exp-folds-toggle"]');
+  if (!btn) return;
+  const keys = Object.keys(newFolds());
+  const openN = keys.filter((k) => ui.folds[k]).length;
+  const allOpen = openN === keys.length;
+  btn.setAttribute('aria-expanded', String(allOpen));
+  btn.textContent = allOpen ? '모두 접기' : '모두 펼치기';
+  const cnt = root.querySelector('[data-testid="exp-fold-open-count"]');
+  if (cnt) cnt.textContent = `${openN}/${keys.length} 펼침`;
+}
 
 export function computeExperiment(draft) {
   const per = {};
@@ -423,7 +446,7 @@ export function exportExperimentsCSV(experiments) {
 function openExperiment(id) {
   const e = getState().experiments.find((x) => x.id === id);
   if (!e) return;
-  ui.expId = id; ui.draft = fromExperiment(e); ui.editing = true; ui.runLabel = ''; ui.folds = newFolds();
+  ui.expId = id; ui.draft = fromExperiment(e); ui.editing = true; ui.runLabel = ''; ui.folds = foldsFromStorage(id);
 }
 
 /* v2.2 A안: 홈 최근 작업에서 저장된 실험을 바로 연다. */
@@ -436,7 +459,7 @@ export function openExperimentById(id) {
 }
 
 function startNew() {
-  ui.expId = null; ui.draft = newDraft(); ui.editing = true; ui.runLabel = ''; ui.folds = newFolds(); rerender();
+  ui.expId = null; ui.draft = newDraft(); ui.editing = true; ui.runLabel = ''; ui.folds = foldsFromStorage(null); rerender();
   requestAnimationFrame(() => document.getElementById('expTitle')?.focus());
 }
 
@@ -556,10 +579,17 @@ export function renderExperiment(root) {
       : '아직 저장한 실행 없음';
     const evidenceCount = EXP_CRITERIA.filter((c) => String((d.evidence || {})[c.id] || '').trim()).length;
     const chartMeta = calc.active.length ? `입력 ${calc.active.length}개 변형 · 최고 ${calc.best || '—'}` : '점수 입력 시 레이더 표시';
+    const foldKeys = Object.keys(newFolds());
+    const foldOpenN = foldKeys.filter((k) => ui.folds[k]).length;
+    const foldAllOpen = foldOpenN === foldKeys.length;
     return `<section class="card card-elev" data-testid="exp-editor">
       <div class="card-head">
         <div><h2 class="card-title">${icon('edit', 19)} ${ui.expId ? '실험 편집' : '새 비교 실험'}</h2><p class="card-sub">A(간결 일반형) · B(외부 상세 원본형) · C(NOAH 최적화형) 세 프롬프트를 같은 조건에서 비교합니다.</p></div>
         <div class="btn-row"><button type="button" class="btn btn-ghost btn-sm" data-act="close">닫기</button></div>
+      </div>
+      <div class="fold-toolbar" data-testid="exp-fold-toolbar">
+        <span class="fold-toolbar-label">점수표·차트·기록 접이식 <span class="fold-toolbar-count" data-testid="exp-fold-open-count">${foldOpenN}/${foldKeys.length} 펼침</span></span>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="toggle-folds" data-testid="exp-folds-toggle" aria-expanded="${foldAllOpen}">${foldAllOpen ? '모두 접기' : '모두 펼치기'}</button>
       </div>
       <div class="stack">
         <div class="field"><label class="field-label" for="expTitle">실험 제목 <span class="opt">필수</span></label><input class="input" id="expTitle" type="text" value="${esc(d.title)}" placeholder="예: 카페 인물 화보 — A/B/C 비교 1차" data-testid="exp-title"></div>
@@ -754,8 +784,13 @@ export function renderExperiment(root) {
 
   const $ = (sel) => root.querySelector(sel);
   // v2.5: 접이식 열림 상태를 기억 — 점수 추가·초안 생성 같은 리렌더 뒤에도 펼침 유지
+  // v2.6: 토글할 때마다 localStorage에 실험별로 저장(새로고침 뒤에도 복원) + 「모두 펼치기/접기」 라벨 동기화
   root.querySelectorAll('[data-exp-fold]').forEach((det) => {
-    det.addEventListener('toggle', () => { ui.folds[det.dataset.expFold] = det.open; });
+    det.addEventListener('toggle', () => {
+      ui.folds[det.dataset.expFold] = det.open;
+      setFoldValue(EXP_FOLD_SCOPE(ui.expId), det.dataset.expFold, det.open);
+      syncExpFoldsToggle(root);
+    });
   });
 
   root.querySelectorAll('[data-act="new"]').forEach((b) => b.addEventListener('click', startNew));
@@ -782,6 +817,7 @@ export function renderExperiment(root) {
     const idx = getState().experiments.findIndex((x) => x.id === e.id);
     mutate('experiment', '실험 삭제', e.title, '점수·반복 결과·실패 원인 함께 삭제', (st) => { st.experiments = st.experiments.filter((x) => x.id !== e.id); });
     if (ui.expId === e.id) { ui.editing = false; ui.expId = null; }
+    clearFoldScope(EXP_FOLD_SCOPE(e.id));
     rerender();
     toastUndoDelete(`「${e.title}」 실험을 삭제했습니다.`, () => {
       const res = restoreDeletedItem('experiments', e, idx);
@@ -802,6 +838,15 @@ export function renderExperiment(root) {
   $('#expFilter')?.addEventListener('change', (e) => { ui.filter = e.target.value; rerender(); });
   $('#expSort')?.addEventListener('change', (e) => { ui.sort = e.target.value; rerender(); });
   $('[data-act="toggle-compare"]')?.addEventListener('click', () => { ui.compare = !ui.compare; rerender(); });
+  // v2.6: 접이식 모두 펼치기 / 모두 접기 (한 줄 버튼 하나 — 전부 펼쳐졌을 때만 「모두 접기」)
+  $('[data-act="toggle-folds"]')?.addEventListener('click', () => {
+    const keys = Object.keys(newFolds());
+    const next = !(keys.every((k) => ui.folds[k]));
+    root.querySelectorAll('[data-exp-fold]').forEach((det) => { det.open = next; ui.folds[det.dataset.expFold] = next; });
+    keys.forEach((k) => { ui.folds[k] = next; });
+    persistExpFolds();
+    syncExpFoldsToggle(root);
+  });
 
   if (!ui.editing) return;
   const d = ui.draft;
@@ -943,6 +988,9 @@ export function renderExperiment(root) {
     } else {
       const id = uid('exp');
       mutate('experiment', '실험 생성', d.title, summary, (st) => { st.experiments.unshift({ id, ...payload, createdAt: now }); });
+      // v2.6: 새 실험의 접힘 상태를 이 실험 id의 scope로 옮기고, 공용 'new' scope는 정리한다.
+      saveFoldMap(EXP_FOLD_SCOPE(id), ui.folds);
+      clearFoldScope(EXP_FOLD_SCOPE(null));
       ui.expId = id;
       toast('새 실험을 저장했습니다.', 'success');
     }

@@ -85,21 +85,24 @@ export function renderHistory(root) {
       </div>
     </section>
 
-    ${list.length ? `<section class="list" data-testid="history-list">${list.map((h) => {
+    ${list.length ? `<section class="hist-list" data-testid="history-list" aria-label="변경 이력 목록">${list.map((h) => {
       const k = HISTORY_KINDS[h.kind] || { label: h.kind, color: 'neutral' };
       const can = !!h.snapshot;
-      return `<article class="list-item" data-history-id="${h.id}">
-        <div class="list-item-main">
-          <div class="row-wrap" style="gap:6px">
+      return `<article class="hist-item hist-tone-${k.color || 'neutral'}" data-history-id="${esc(h.id)}">
+        <div class="hist-rail" aria-hidden="true"><span class="hist-dot"></span></div>
+        <div class="hist-main">
+          <div class="hist-top">
             <span class="badge badge-${k.color}">${esc(k.label)}</span>
-            <span class="strong" style="font-size:.9rem">${esc(h.action)}</span>
-            <span class="muted nowrap" style="font-size:.76rem">${esc(fmtDateTime(h.at))}</span>
+            <span class="hist-action">${esc(h.action)}</span>
+            <time class="hist-time" datetime="${esc(h.at || '')}">${esc(fmtDateTime(h.at))}</time>
           </div>
-          <div class="list-item-title" style="margin-top:3px">${esc(h.target || '-')}</div>
-          <div class="list-item-sub">${esc(h.summary || '')}</div>
-          <div class="hint mt-1">${can ? '이 변경 직전 상태의 스냅숏이 있습니다. 복원 전에 바뀌는 내용을 미리 보여 줍니다.' : (h.snapshotTrimmed ? '오래된 기록이라 스냅숏이 정리되었습니다.' : '스냅숏 없는 기록입니다.')}</div>
+          <div class="hist-target">${esc(h.target || '-')}</div>
+          ${h.summary ? `<div class="hist-summary">${esc(h.summary)}</div>` : ''}
+          <div class="hist-foot">
+            <span class="hist-snap ${can ? 'is-ok' : 'is-muted'}">${can ? `${icon('refresh', 13)} 스냅숏 복원 가능 · 미리보기 후 복원` : (h.snapshotTrimmed ? '오래된 기록 · 스냅숏 정리됨' : '스냅숏 없음')}</span>
+            ${can ? `<button type="button" class="btn btn-sm btn-soft" data-restore="${h.id}" data-testid="history-restore" aria-label="${esc(h.action)} 이전 상태로 복원 (미리보기)">${icon('refresh', 15)} 복원</button>` : ''}
+          </div>
         </div>
-        <div class="li-actions">${can ? `<button type="button" class="btn btn-sm btn-soft" data-restore="${h.id}" data-testid="history-restore" aria-label="${esc(h.action)} 이전 상태로 복원 (미리보기)">${icon('refresh', 15)} 복원</button>` : ''}</div>
       </article>`;
     }).join('')}</section>` : (s.history.length ? `<div class="empty" data-testid="history-empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 이력이 없습니다</div><div class="empty-desc">검색어를 지우거나 유형 필터를 ‘전체’로 바꿔 보세요. 저장된 이력은 ${s.history.length}건 있습니다.</div></div>` : `<div class="empty" data-testid="history-empty"><span class="empty-icon">${icon('history', 24)}</span><div class="empty-title">아직 변경 이력이 없습니다</div><div class="empty-desc">프롬프트·코드·이미지 설계·실험·리서치를 저장하거나 수정하면 여기에 기록됩니다. 기록이 쌓이면 최근 30건은 스냅숏으로 되돌릴 수 있습니다.</div></div>`)}
   </div>`;

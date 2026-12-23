@@ -1362,3 +1362,102 @@ html[data-theme="dark"] [data-view="library"] .lib-card:hover { box-shadow: none
   .step-status { grid-area: badge; justify-self: start; margin-left: 35px; }
   .step-en { overflow-wrap: normal; word-break: normal; }
 }
+
+/* ───────────── v2.6: 접힘 영속 · 나머지 화면(Secret Code Lab · Research Center · History) 「보기 쉽게」 ───────────── */
+/* (레퍼런스: research/noah-prompt-lab-v2.6-refs.md — T170~T176 · G163~G170 · W151~W160) */
+
+/* 공용: 접이식 모두 펼치기 / 모두 접기 한 줄 도구 */
+.fold-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 6px 10px; margin: 0 0 12px; padding: 6px 8px 6px 12px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); min-width: 0;
+}
+.fold-toolbar-label { font-size: 0.78rem; font-weight: 700; color: var(--muted); min-width: 0; }
+.fold-toolbar-count { font-weight: 800; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.fold-toolbar .btn { flex: 0 0 auto; }
+
+/* Image Engine: 빠른 이동용 단계 번호 칩 — 완료(ok) / 비어 있음(warn) / 꺼짐(neutral) */
+.step-chip-nav {
+  margin: 10px 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface-2); display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
+.step-chip-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.step-chip-title { font-size: 0.78rem; font-weight: 800; color: var(--ink-2); }
+.step-chip-legend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 0.72rem; color: var(--muted); }
+.step-chip-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; border: 1px solid transparent; }
+.step-chip-dot.is-done { background: var(--ok-soft); border-color: var(--ok); }
+.step-chip-dot.is-empty { background: var(--warn-soft); border-color: var(--warn); }
+.step-chip-dot.is-off { background: var(--surface); border-color: var(--border-strong); }
+.step-chip-legend .step-chip-dot:not(:first-child) { margin-left: 6px; }
+.step-chip-list { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.step-chip {
+  min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: 11px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: 0.86rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-2);
+}
+.step-chip:hover { border-color: var(--accent); }
+.step-chip.is-done { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); color: var(--ok); }
+.step-chip.is-empty { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); color: var(--warn); }
+.step-chip.is-off { color: var(--muted); }
+
+/* Secret Code Lab · Research Center: 카드 머리(배지·제목·도구) · 사실 행 · 태그 */
+.code-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; min-width: 0; }
+.code-head-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.code-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; min-width: 0; }
+.code-tools { display: flex; align-items: center; gap: 0; flex: 0 0 auto; margin: -4px -6px -4px 0; }
+.code-tags { gap: 5px 6px; }
+.code-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.code-fact { font-size: 0.76rem; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.code-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+[data-view="codes"] .code-card, [data-view="research"] .code-card { padding: 14px; border-radius: 14px; gap: 9px; }
+[data-view="codes"] .code-name, [data-view="research"] .code-name { font-size: 0.98rem; line-height: 1.35; letter-spacing: -0.015em; margin: 0; }
+[data-view="codes"] .code-desc, [data-view="research"] .code-desc { font-size: 0.82rem; }
+.code-log-fold > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
+/* History: 타임라인 카드(시각·유형·동작·대상·요약·복원) — 긴 내역도 한눈에 스캔 */
+.hist-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hist-item {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px;
+  padding: 12px 12px 12px 8px; border: 1px solid var(--border); border-radius: 14px;
+  background: var(--surface); min-width: 0; box-shadow: var(--shadow-sm);
+}
+.hist-rail { position: relative; display: flex; justify-content: center; }
+.hist-rail::before { content: ""; position: absolute; top: 16px; bottom: -24px; width: 2px; left: 50%; transform: translateX(-50%); background: var(--border); }
+.hist-item:last-child .hist-rail::before { display: none; }
+.hist-dot { width: 11px; height: 11px; margin-top: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--surface); position: relative; z-index: 1; }
+.hist-tone-cyan .hist-dot { background: var(--cyan); }
+.hist-tone-violet .hist-dot { background: var(--violet); }
+.hist-tone-warn .hist-dot { background: var(--warn); }
+.hist-tone-ok .hist-dot { background: var(--ok); }
+.hist-tone-neutral .hist-dot { background: var(--neutral); }
+.hist-tone-bad .hist-dot { background: var(--bad); }
+.hist-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.hist-top { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; min-width: 0; }
+.hist-action { font-size: 0.84rem; font-weight: 750; color: var(--ink-2); min-width: 0; }
+.hist-time { margin-left: auto; font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hist-target { font-size: 0.96rem; font-weight: 800; color: var(--ink); line-height: 1.35; overflow-wrap: anywhere; word-break: keep-all; }
+.hist-summary { font-size: 0.8rem; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+.hist-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; margin-top: 4px; }
+.hist-snap { display: inline-flex; align-items: center; gap: 4px; font-size: 0.74rem; font-weight: 700; min-width: 0; }
+.hist-snap.is-ok { color: var(--ok); }
+.hist-snap.is-muted { color: var(--muted); }
+
+/* ───────────── v2.6: 상단 헤더 · 홈 히어로 현재 버전 배지 (APP_VERSION 단일 소스 · 중립 톤) ───────────── */
+/* AI 미연결 배지(warn 톤)와 구분되는 중립(ink-2 on surface-3) 알약. 문서 title·og·manifest에는 버전을 넣지 않는다. */
+.topbar-title-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.topbar-title-row .topbar-title { min-width: 0; flex: 0 1 auto; }
+.version-pill {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  padding: 2px 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; line-height: 1.35;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  background: var(--surface-3); color: var(--ink-2); border: 1px solid var(--border);
+}
+.hero-pill-row .version-pill { font-size: 0.72rem; padding: 5px 10px; }
+@media (max-width: 420px) {
+  /* 320~390 좁은 헤더: 상단바 마크를 숨겨 제목·버전 배지·아이콘 버튼이 한 줄에 깔끔히 들어가게 */
+  .topbar .brand-mark { display: none; }
+  .topbar-title-row { gap: 5px; }
+  .version-pill { font-size: 0.66rem; padding: 2px 6px; }
+  .hero-pill-row .version-pill { font-size: 0.72rem; padding: 4px 9px; }
+}

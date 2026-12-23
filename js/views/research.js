@@ -182,7 +182,7 @@ export function renderResearch(root) {
       <div class="card-head"><div><h2 class="card-title">${icon('research', 19)} 리서치 자료 <span class="badge badge-neutral">${s.research.length}건</span></h2><p class="card-sub">도입 ${counts.도입} · 부분 도입 ${counts['부분 도입']} · 보류 ${counts.보류} · 불필요 ${counts.불필요}</p></div>
         <div class="btn-row">
           <button type="button" class="btn btn-ghost" data-act="io" data-testid="research-io">${icon('file', 17)} 템플릿·가져오기</button>
-          <button type="button" class="btn" data-act="new" data-testid="research-new">${icon('plus', 17)} 자료 등록</button>
+          <button type="button" class="btn ${s.research.length === 0 || ui.editing ? 'btn-soft' : ''}" data-act="new" data-testid="research-new">${icon('plus', 17)} 자료 등록</button>
         </div>
       </div>
       <div class="lib-toolbar">
@@ -209,27 +209,35 @@ export function renderResearch(root) {
 
     ${formHTML}
 
-    ${list.length ? `<section class="stack">${list.map((r) => `<article class="code-card" data-research-id="${esc(r.id)}">
-        <div class="code-top">
-          <span class="badge badge-accent">${esc(r.type)}</span>
-          <span class="badge badge-${VERDICT_CLS[r.verdict] || 'neutral'}">${esc(r.verdict)}</span>
+    ${list.length ? `<section class="stack">${list.map((r) => `<article class="code-card research-card" data-research-id="${esc(r.id)}">
+        <div class="code-head">
+          <div class="code-head-main">
+            <div class="code-kicker">
+              <span class="badge badge-accent">${esc(r.type)}</span>
+              <span class="badge badge-${VERDICT_CLS[r.verdict] || 'neutral'}">${esc(r.verdict)}</span>
+              ${r.duplicate && r.duplicate !== '신규' ? `<span class="badge badge-warn">${esc(r.duplicate)}</span>` : ''}
+            </div>
+            <h3 class="code-name">${esc(r.title)}</h3>
+          </div>
+          <div class="code-tools">
+            <button type="button" class="icon-btn" data-detail="${esc(r.id)}" aria-label="자료 상세" title="자료 상세" data-testid="research-detail-btn">${icon('eye', 18)}</button>
+            <button type="button" class="icon-btn" data-edit="${esc(r.id)}" aria-label="자료 수정" title="수정">${icon('edit', 18)}</button>
+            <button type="button" class="icon-btn" data-del="${esc(r.id)}" aria-label="자료 삭제" title="삭제">${icon('trash', 18)}</button>
+          </div>
+        </div>
+        <div class="code-meta code-facts">
+          <span class="code-fact">출처: ${esc(r.source || '미기록')}</span>
+          <span class="code-fact">수집일: ${esc(r.collectedAt || '-')}</span>
+          ${r.url ? `<a class="code-fact code-link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.url.length > 48 ? r.url.slice(0, 48) + '…' : r.url)}</a>` : ''}
+        </div>
+        <div class="row-wrap research-facts">
           <span class="tag">검증: ${esc(r.verifyLevel)}</span>
           <span class="tag">가치: ${esc(r.value)}</span>
           <span class="tag">비용: ${esc(r.cost)}</span>
-          ${r.duplicate && r.duplicate !== '신규' ? `<span class="badge badge-warn">${esc(r.duplicate)}</span>` : ''}
-          <span class="grow"></span>
-          <button type="button" class="icon-btn" data-detail="${esc(r.id)}" aria-label="자료 상세" title="자료 상세" data-testid="research-detail-btn">${icon('eye', 18)}</button>
-          <button type="button" class="icon-btn" data-edit="${esc(r.id)}" aria-label="자료 수정">${icon('edit', 18)}</button>
-          <button type="button" class="icon-btn" data-del="${esc(r.id)}" aria-label="자료 삭제">${icon('trash', 18)}</button>
         </div>
-        <div class="code-name">${esc(r.title)}</div>
-        <div class="code-meta">
-          <span>출처: ${esc(r.source || '미기록')}</span><span>·</span><span>수집일: ${esc(r.collectedAt || '-')}</span>
-          ${r.url ? `<span>·</span><a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.url.length > 48 ? r.url.slice(0, 48) + '…' : r.url)}</a>` : ''}
-        </div>
-        ${r.keyTech ? `<div class="row-wrap">${splitTags(r.keyTech).map((x) => `<span class="tag">${icon('tag', 12)} ${esc(x)}</span>`).join('')}</div>` : ''}
+        ${r.keyTech ? `<div class="row-wrap code-tags">${splitTags(r.keyTech).map((x) => `<span class="tag">${icon('tag', 12)} ${esc(x)}</span>`).join('')}</div>` : ''}
         ${r.memo ? `<p class="code-desc">${esc(r.memo)}</p>` : ''}
-      </article>`).join('')}</section>` : (s.research.length ? `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 자료가 없습니다</div><div class="empty-desc">검색어를 지우거나 판정·유형·태그 필터를 ‘전체’로 바꿔 보세요.</div></div>` : `<div class="empty" data-testid="research-empty"><span class="empty-icon">${icon('research', 24)}</span><div class="empty-title">등록된 리서치 자료 0건</div><div class="empty-desc">외부에서 찾은 프롬프트·이미지·PDF·강의·문서를 등록하고, 검증 수준과 도입 판정을 기록해 보세요. 초기 예시 자료는 넣지 않았습니다.</div><div class="btn-row mt-2"><button type="button" class="btn" data-act="new">${icon('plus', 17)} 첫 자료 등록</button></div></div>`)}
+      </article>`).join('')}</section>` : (s.research.length ? `<div class="empty"><span class="empty-icon">${icon('search', 22)}</span><div class="empty-title">조건에 맞는 자료가 없습니다</div><div class="empty-desc">검색어를 지우거나 판정·유형·태그 필터를 ‘전체’로 바꿔 보세요.</div></div>` : `<div class="empty" data-testid="research-empty"><span class="empty-icon">${icon('research', 24)}</span><div class="empty-title">등록된 리서치 자료 0건</div><div class="empty-desc">외부에서 찾은 프롬프트·이미지·PDF·강의·문서를 등록하고, 검증 수준과 도입 판정을 기록해 보세요. 초기 예시 자료는 넣지 않았습니다.</div><div class="btn-row mt-2"><button type="button" class="btn" data-act="new" data-testid="research-empty-add">${icon('plus', 17)} 첫 자료 등록</button><button type="button" class="btn btn-ghost" data-act="io">${icon('file', 16)} 템플릿·가져오기</button></div></div>`)}
   </div>`;
 
   const $ = (sel) => root.querySelector(sel);
