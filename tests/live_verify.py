@@ -377,7 +377,7 @@ def main():
                 and csv_txt.count("미작성") == 1 and len([l for l in csv_txt.split("\r\n") if l]) == 4 and no_ep_id in csv_txt):
             report["errors"].append(f"별표 모음 MD/CSV 파일 이상: {report['fav_export_files_desktop']}")
         wait_toast_gone(page)
-        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"codes-607-fav-export\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 80); }")
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); const el = document.querySelector('[data-testid=\"codes-607-fav-export\"]'); const th = (document.querySelector('.topbar') || { getBoundingClientRect: () => ({ height: 64 }) }).getBoundingClientRect().height; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - th - 14); }")
         page.wait_for_timeout(250)
         check_a11y(page, report, "codes-fav-export-desktop", 1280)
         shot = shots / "noah-prompt-lab-v30-live-desktop-codes-fav-export.png"
@@ -498,7 +498,7 @@ def main():
         report["fav_export_390"] = fav_exp_390
         if not (fav_exp_390["visible"] and "3개" in fav_exp_390["count"] and len(fav_exp_390["favs"]) == 3):
             report["errors"].append(f"390 별표 모음 내보내기 칸 이상: {fav_exp_390}")
-        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"codes-607-fav-export\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 74); }")
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); const el = document.querySelector('[data-testid=\"codes-607-fav-export\"]'); const th = (document.querySelector('.topbar') || { getBoundingClientRect: () => ({ height: 64 }) }).getBoundingClientRect().height; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - th - 12); }")
         page.wait_for_timeout(250)
         check_a11y(page, report, "codes-fav-export-390", 390, midword=True)
         check_rail(page, report, 390, 844, "codes-fav-export")

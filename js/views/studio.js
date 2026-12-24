@@ -61,13 +61,13 @@ export function describeRecoExcluded(keys, state) {
     if (k.startsWith('b:')) {
       const id = k.slice(2);
       const c = CODES_607.find((x) => x.id === id);
-      if (c) return { key: k, kind: 'builtin', codeId: c.id, name: c.name, meta: `내장 607건 · ${c.field}`, desc: c.desc || '' };
+      if (c) return { key: k, kind: 'builtin', codeId: c.id, name: c.name, meta: `${c.field} 분야`, desc: c.desc || '' };
       return { key: k, kind: 'missing', codeId: id, name: '찾을 수 없는 코드', meta: '내장 607건에 없는 ID', desc: '' };
     }
     if (k.startsWith('m:')) {
       const ref = k.slice(2);
       const c = (st.codes || []).find((x) => x.id === ref || x.code === ref);
-      if (c) return { key: k, kind: 'mine', codeId: c.code || c.id, name: c.name, meta: `내 코드 · ${c.category || '기타'}`, desc: c.description || '' };
+      if (c) return { key: k, kind: 'mine', codeId: c.code || c.id, name: c.name, meta: `${c.category || '기타'} 분류`, desc: c.description || '' };
       return { key: k, kind: 'missing', codeId: ref, name: '찾을 수 없는 코드', meta: '내 코드에서 삭제된 코드', desc: '' };
     }
     return { key: k, kind: 'missing', codeId: k, name: '찾을 수 없는 코드', meta: '알 수 없는 키', desc: '' };
