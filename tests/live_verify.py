@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""NOAH AI PROMPT LAB — GitHub Pages 라이브 검증 + 대표 스크린샷 (v2.8)
+"""NOAH AI PROMPT LAB — GitHub Pages 라이브 검증 + 대표 스크린샷 (v2.9)
 사용:
   LD_LIBRARY_PATH=... python3 tests/live_verify.py [--url https://dth99280-kgh.github.io/noah-prompt-lab/]
     [--shots-dir /workspace/downloads/art] [--report /workspace/work/live-report.json]
-검사 항목(v2.8):
+검사 항목(v2.9):
   1) 핵심 파일 + js/data/*.js HTTP 200 및 로컬 파일과 SHA-256 일치 (배포·캐시 정합성)
-  2) 라이브 페이지: 9개 메뉴 이동 · 콘솔 오류 0 · 원본 150개 로드 · 앱 버전 2.8.0 · 링크 미리보기(제목·OG에 버전 없음)
-  3) Service Worker: 캐시 이름 `noah-prompt-lab-v2.8.0-r1` · 캐시 키 36개(쿼리 ?v= 없음) ·
-     index.html의 버전 쿼리 자산(`css/styles.css?v=2.8.0`·`js/app.js?v=2.8.0`) SHA-256 일치
+  2) 라이브 페이지: 9개 메뉴 이동 · 콘솔 오류 0 · 원본 150개 로드 · 앱 버전 2.9.0 · 링크 미리보기(제목·OG에 버전 없음)
+  3) Service Worker: 캐시 이름 `noah-prompt-lab-v2.9.0-r1` · 캐시 키 36개(쿼리 ?v= 없음) ·
+     index.html의 버전 쿼리 자산(`css/styles.css?v=2.9.0`·`js/app.js?v=2.9.0`) SHA-256 일치
   4) 607건 무손실 이식: 브라우저에서 607/375/300/78/150 · 분야 497/100/10 · 정의 원문 미검증 607
      + 비밀 코드 화면 기본 탭(607) 검색/필터/복사/상세 · 300개 대조표 · 78그룹 · 150건 탭
   5) Prompt Studio 자동 추천: 607건에서 최대 4개 추천 + [참조 코드 규칙] + 원문 정의 확인 전 배지
   6) 모바일 E안(390·360·320): 하단 탭 바 없음 · 왼쪽 초슬림 아이콘 레일 9개(44px↑·활성 1개·aria-label/title)
-     · 상단 헤더 v2.8.0 배지 · 9개 화면 × 320/360/390/1280 × 라이트/다크 넘침 0 · 대비 4.5:1↑ · 단어 중간 줄바꿈 0
+     · 상단 헤더 v2.9.0 배지 · 9개 화면 × 320/360/390/1280 × 라이트/다크 넘침 0 · 대비 4.5:1↑ · 단어 중간 줄바꿈 0
      · 「로컬 규칙 기반 · AI 미연결」 배지 화면당 1곳
-  7) v2.8: 홈 「한눈에 보기」 보조 설명 둘째 줄 잘림 0(390·360·320) · 607건 별표/최근 복사 칩(별도 localStorage 키)
-     · 「내 코드로 복사해 편집」 · Prompt Studio 추천 「빼기 / 다시 넣기」
-  8) 대표 스크린샷: noah-prompt-lab-v28-live-{mobile390-home,mobile320-home,mobile390-codes-fav,
-     mobile390-studio-reco-toggle,desktop-home}.png (+ 보조: mobile390-home-dark, mobile360-home,
-     mobile390-codes-607, mobile390-studio-recommend, desktop-codes-607)
+  7) v2.9: 607건 별표·최근 복사가 JSON 전체 백업(codes607Prefs)에 포함되고 복원 미리보기에서 새 별표·최근 복사 수를 안내
+     · 「내 코드」 쉬운 검색(공백·하이픈 무시·초성) · 사본 「원본 사본 · NOAH-####」 배지 · 상세 원본 비교(달라진 항목)
+     · Studio 추천 「빼기」 기억 — 다시 조립해도 안 나오고 「제외 초기화」로 복귀
+  8) 대표 스크린샷: noah-prompt-lab-v29-live-{mobile390-my-codes-diff,mobile390-settings-backup,
+     mobile390-studio-reco-memory,desktop-settings-backup,mobile390-home}.png
 """
 import argparse
 import hashlib
@@ -34,8 +34,8 @@ sys.path.insert(0, str(HERE))
 from test_prompt_lab import CONTRAST_JS, OVERFLOW_JS, TOUCH_JS, MIDWORD_JS, CHROME_ARGS  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
-VER = "2.8.0"
-CACHE_NAME = "noah-prompt-lab-v2.8.0-r1"
+VER = "2.9.0"
+CACHE_NAME = "noah-prompt-lab-v2.9.0-r1"
 FILES = [
     "index.html", "manifest.webmanifest", "sw.js", "css/styles.css",
     "js/app.js", "js/router.js", "js/appearance.js", "js/constants.js", "js/store.js", "js/ui.js", "js/audit.js", "js/idb.js", "js/diff.js",
@@ -48,11 +48,11 @@ FILES = [
 ROUTES = ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]
 RAIL_ROUTES = ROUTES
 REQUIRED_SHOTS = [
-    "noah-prompt-lab-v28-live-mobile390-home.png",
-    "noah-prompt-lab-v28-live-mobile320-home.png",
-    "noah-prompt-lab-v28-live-mobile390-codes-fav.png",
-    "noah-prompt-lab-v28-live-mobile390-studio-reco-toggle.png",
-    "noah-prompt-lab-v28-live-desktop-home.png",
+    "noah-prompt-lab-v29-live-mobile390-my-codes-diff.png",
+    "noah-prompt-lab-v29-live-mobile390-settings-backup.png",
+    "noah-prompt-lab-v29-live-mobile390-studio-reco-memory.png",
+    "noah-prompt-lab-v29-live-desktop-settings-backup.png",
+    "noah-prompt-lab-v29-live-mobile390-home.png",
 ]
 SUM_JS = r"""
 () => {
@@ -88,7 +88,7 @@ RAIL_JS = r"""
 
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/2.8", "Cache-Control": "no-cache"})
+    req = urllib.request.Request(url, headers={"User-Agent": "noah-prompt-lab-live-verify/2.9", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.status, dict(r.headers), r.read()
 
@@ -297,7 +297,7 @@ def main():
         check_a11y(page, report, "desktop-home", 1280)
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
-        shot = shots / "noah-prompt-lab-v28-live-desktop-home.png"
+        shot = shots / "noah-prompt-lab-v29-live-desktop-home.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
 
         # 비밀 코드 607 — 데스크톱 대표 스크린샷 + 복사/상세
@@ -318,7 +318,7 @@ def main():
         check_a11y(page, report, "codes-607-desktop", 1280)
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
-        shot = shots / "noah-prompt-lab-v28-live-desktop-codes-607.png"
+        shot = shots / "noah-prompt-lab-v29-live-desktop-codes-607.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # 보조 탭(대조표·묶음·대기) 존재·건수 확인
         for tab, panel, needle in [("codes-tab-recon", "recon-panel", "300건"), ("codes-tab-merge", "merge-panel", "78그룹"), ("codes-tab-pending", "pending-panel", "150건")]:
@@ -327,6 +327,27 @@ def main():
             txt = page.locator(f'[data-testid="{panel}"]').inner_text()
             if needle not in txt:
                 report["errors"].append(f"{tab} 건수 문구 누락: {needle} / {txt[:120]}")
+        # v2.9: JSON 전체 백업에 607건 별표·최근 복사(codes607Prefs) 포함 + 복원 미리보기 안내
+        backup_json = page.evaluate("async () => { const m = await import('./js/store.js'); return JSON.stringify(m.buildBackup()); }")
+        bj = json.loads(backup_json)
+        report["backup_codes607_desktop"] = bj.get("codes607Prefs")
+        if not (bj.get("app") == "noah-ai-prompt-lab" and "codes607Prefs" in bj and "NOAH-0001" in (bj.get("codes607Prefs") or {}).get("recent", []) and "codes607Prefs" not in bj.get("data", {})):
+            report["errors"].append(f"백업 codes607Prefs 이상: {bj.get('codes607Prefs')} / data keys {list(bj.get('data', {}).keys())[:8]}")
+        goto(page, "settings")
+        page.fill("#restoreText", backup_json)
+        page.click('[data-testid="restore-preview-btn"]')
+        page.wait_for_selector('[data-testid="restore-preview"]')
+        page.wait_for_timeout(250)
+        r607 = page.locator('[data-testid="restore-codes607"]').inner_text()
+        report["restore_codes607_desktop"] = r607[:240]
+        if not ("비밀 코드 607건 별표·최근 복사" in r607 and "최근 복사 1개" in r607 and "병합" in r607):
+            report["errors"].append(f"복원 미리보기 607 안내 이상: {r607[:200]}")
+        wait_toast_gone(page)
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"restore-codes607\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 90); }")
+        page.wait_for_timeout(250)
+        check_a11y(page, report, "settings-backup-desktop", 1280)
+        shot = shots / "noah-prompt-lab-v29-live-desktop-settings-backup.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         if errs:
             report["errors"].extend([f"desktop {e}" for e in errs]); errs.clear()
         ctx.close()
@@ -356,7 +377,7 @@ def main():
         if len(sum_390) != 5 or any(r.get("error") or not r["metaBelow"] or r["titleClip"] or r["metaClip"] or r["textOverflow"] == "ellipsis" or r["metaWhiteSpace"] == "nowrap" for r in sum_390):
             report["errors"].append(f"390 홈 요약 줄바꿈/잘림 이상: {sum_390}")
         check_a11y(page, report, "home-linear", 390, midword=True)
-        shot = shots / "noah-prompt-lab-v28-live-mobile390-home.png"
+        shot = shots / "noah-prompt-lab-v29-live-mobile390-home.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
 
         # 390 다크 홈
@@ -368,7 +389,7 @@ def main():
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(250)
         check_a11y(page, report, "home-dark", 390, midword=True)
-        shot = shots / "noah-prompt-lab-v28-live-mobile390-home-dark.png"
+        shot = shots / "noah-prompt-lab-v29-live-mobile390-home-dark.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         goto(page, "settings")
         page.click('[data-testid="theme-light"]')
@@ -384,7 +405,7 @@ def main():
         page.wait_for_timeout(250)
         check_a11y(page, report, "codes-607-390", 390, midword=True)
         check_rail(page, report, 390, 844, "codes")
-        shot = shots / "noah-prompt-lab-v28-live-mobile390-codes-607.png"
+        shot = shots / "noah-prompt-lab-v29-live-mobile390-codes-607.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # v2.8: 별표 + 복사 → 최근 복사 칩 · 별도 localStorage 키
         page.locator('[data-testid="code607-fav"]').first.click()
@@ -399,8 +420,36 @@ def main():
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
         check_a11y(page, report, "codes-fav-390", 390, midword=True)
-        shot = shots / "noah-prompt-lab-v28-live-mobile390-codes-fav.png"
+        shot = shots / "noah-prompt-lab-v29-live-mobile390-codes-fav.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+
+        # v2.9: 「내 코드로 복사해 편집」 → 「원본 사본 · NOAH-0001」 배지 + 상세 원본 비교(달라진 항목)
+        page.locator('[data-testid="code607-detail"]').first.click()
+        page.wait_for_selector('[data-testid="code607-detail-modal"]')
+        page.click('[data-testid="code607-copy-to-mine"]')
+        page.wait_for_timeout(500)
+        page.wait_for_selector("#codeForm")
+        page.fill("#cfName", "내 사본 이름")
+        page.click('[data-testid="code-save"]')
+        page.wait_for_timeout(450)
+        wait_toast_gone(page)
+        copy_state = page.evaluate("""() => { const b=document.querySelector('[data-testid="copy-origin-badge"]'); return { tab: document.querySelector('[data-testid="codes-tab-mine"]').getAttribute('aria-selected'), badge: b ? b.innerText.trim() : '', diffCount: (document.querySelector('[data-testid="copy-diff-count"]')||{}).innerText || '', hint: (document.querySelector('[data-testid="codes-mine-search-hint"]')||{}).innerText || '' }; }""")
+        report["my_codes_copy_390"] = copy_state
+        if not (copy_state["tab"] == "true" and copy_state["badge"].startswith("원본 사본 · NOAH-0001") and "1개" in copy_state["diffCount"] and "초성" in copy_state["hint"]):
+            report["errors"].append(f"390 내 코드 사본 배지 이상: {copy_state}")
+        page.locator('[data-testid="code-detail-btn"]').first.click()
+        page.wait_for_selector('[data-testid="copy-origin-compare"]')
+        page.wait_for_timeout(300)
+        diff_rows = page.locator('[data-testid="copy-diff-row"]').count()
+        diff_txt = page.locator('[data-testid="copy-origin-compare"]').inner_text()
+        report["my_codes_diff_390"] = {"rows": diff_rows, "text": diff_txt[:260]}
+        if not (diff_rows >= 1 and "이름" in diff_txt and "HUMAN" in diff_txt and "내 사본 이름" in diff_txt):
+            report["errors"].append(f"390 사본 원본 비교 이상: rows={diff_rows} / {diff_txt[:200]}")
+        check_a11y(page, report, "my-codes-diff-modal", 1280, check_overflow=False)
+        shot = shots / "noah-prompt-lab-v29-live-mobile390-my-codes-diff.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(250)
 
         # 390 Prompt Studio 자동 추천
         goto(page, "studio")
@@ -418,7 +467,7 @@ def main():
         page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"studio-recs\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); }")
         page.wait_for_timeout(250)
         check_a11y(page, report, "studio-recs-390", 390, midword=True)
-        shot = shots / "noah-prompt-lab-v28-live-mobile390-studio-recommend.png"
+        shot = shots / "noah-prompt-lab-v29-live-mobile390-studio-recommend.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
         # v2.8: 추천 코드 「빼기」 → [참조 코드 규칙]에서 빠지고 라벨이 「다시 넣기」로 바뀐다
         page.locator('[data-testid="rec-toggle-0"]').click()
@@ -439,11 +488,70 @@ def main():
         page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"studio-recs\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); }")
         page.wait_for_timeout(250)
         check_a11y(page, report, "studio-reco-toggle-390", 390, midword=True)
-        shot = shots / "noah-prompt-lab-v28-live-mobile390-studio-reco-toggle.png"
+        shot = shots / "noah-prompt-lab-v29-live-mobile390-studio-reco-toggle.png"
         page.screenshot(path=str(shot)); report["shots"].append(str(shot))
-        # 되돌리기(다시 넣기) 후 다음 루프로
-        page.locator('[data-testid="rec-toggle-0"]').click()
+        # v2.9: 「빼기」 기억 — 새로고침(새 세션) 뒤 다시 조립해도 뺀 코드가 추천에 나오지 않는다
+        excluded_code = page.evaluate("() => { const el = document.querySelector('[data-testid=\"rec-item-0\"] .code-id'); return el ? el.innerText.trim() : ''; }")
+        mem_store = page.evaluate("() => JSON.stringify(window.NOAH_LAB.getState().studioRecoExcluded)")
+        page.reload(wait_until="load")
+        page.wait_for_timeout(700)
+        goto(page, "studio")
+        page.fill("#studioRequest", "인스타그램 인물 화보 4컷 프롬프트 설계")
+        page.click('[data-testid="studio-assemble"]')
+        page.wait_for_selector("#studioResult")
+        page.wait_for_selector('[data-testid="studio-recs"]')
+        page.wait_for_timeout(500)
+        wait_toast_gone(page)
+        mem_check = page.evaluate("""() => {
+          const ids = [...document.querySelectorAll('[data-testid="studio-recs"] .rec-item .code-id')].map(e => e.innerText.trim());
+          const note = document.querySelector('[data-testid="reco-memory-note"]');
+          const res = document.querySelector('#studioResult').value;
+          const tail = res.split('[참조 코드 규칙]')[1] || '';
+          const nl = String.fromCharCode(10);
+          const block = tail.split(nl + nl)[0];
+          return { ids, note: note ? note.innerText.trim() : '', items: document.querySelectorAll('[data-testid="studio-recs"] .rec-item').length, refs: (block.match(/^- /gm) || []).length, res, state: window.NOAH_LAB.getState().studioRecoExcluded };
+        }""")
+        mem_in_res = bool(excluded_code) and (excluded_code in mem_check.get("res", ""))
+        report["reco_memory_390"] = {**{k: v for k, v in mem_check.items() if k != "res"}, "in_result": mem_in_res, "excluded_code": excluded_code, "mem_store": mem_store}
+        if not (excluded_code and excluded_code not in mem_check["ids"] and not mem_in_res and mem_check["items"] >= 3 and mem_check["refs"] == mem_check["items"] and "기억한 코드 1개" in mem_check["note"] and len(mem_check["state"]) == 1):
+            report["errors"].append(f"390 추천 제외 기억 이상: excluded={excluded_code} / in_res={mem_in_res} / {report['reco_memory_390']}")
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"studio-recs\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); }")
         page.wait_for_timeout(250)
+        check_a11y(page, report, "studio-reco-memory-390", 390, midword=True)
+        shot = shots / "noah-prompt-lab-v29-live-mobile390-studio-reco-memory.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        # 「제외 초기화」 → 뺐던 코드가 다시 추천에 돌아온다
+        page.locator('[data-testid="reco-memory-reset"]').click()
+        page.wait_for_timeout(550)
+        wait_toast_gone(page)
+        reset_check = page.evaluate("""() => ({ items: document.querySelectorAll('[data-testid="studio-recs"] .rec-item').length, note: !!document.querySelector('[data-testid="reco-memory-note"]'), state: window.NOAH_LAB.getState().studioRecoExcluded, ids: [...document.querySelectorAll('[data-testid="studio-recs"] .rec-item .code-id')].map(e => e.innerText.trim()) })""")
+        report["reco_memory_reset_390"] = {**reset_check, "excluded_code": excluded_code}
+        if not (reset_check["items"] == 4 and not reset_check["note"] and reset_check["state"] == [] and excluded_code in reset_check["ids"]):
+            report["errors"].append(f"390 제외 초기화 이상: {reset_check}")
+
+        # v2.9: 390 설정 — JSON 백업(607 기록 포함) 복원 미리보기
+        goto(page, "settings")
+        bak_390 = page.evaluate("async () => { const m = await import('./js/store.js'); return JSON.stringify(m.buildBackup()); }")
+        bj390 = json.loads(bak_390)
+        report["backup_codes607_390"] = bj390.get("codes607Prefs")
+        if not (bj390.get("codes607Prefs", {}).get("favorites") == ["NOAH-0001"] and bj390.get("codes607Prefs", {}).get("recent") == ["NOAH-0001"]):
+            report["errors"].append(f"390 백업 codes607Prefs 이상: {bj390.get('codes607Prefs')}")
+        page.fill("#restoreText", bak_390)
+        page.click('[data-testid="restore-preview-btn"]')
+        page.wait_for_selector('[data-testid="restore-preview"]')
+        page.wait_for_timeout(250)
+        r607_390 = page.locator('[data-testid="restore-codes607"]').inner_text()
+        report["restore_codes607_390"] = r607_390[:240]
+        if not ("별표 1개" in r607_390 and "최근 복사 1개" in r607_390 and "백업 값으로 맞춰집니다" in r607_390):
+            report["errors"].append(f"390 복원 미리보기 607 안내 이상: {r607_390[:200]}")
+        wait_toast_gone(page)
+        page.evaluate("() => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector('[data-testid=\"restore-codes607\"]'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 90); }")
+        page.wait_for_timeout(250)
+        check_a11y(page, report, "settings-backup-390", 390, midword=True)
+        shot = shots / "noah-prompt-lab-v29-live-mobile390-settings-backup.png"
+        page.screenshot(path=str(shot)); report["shots"].append(str(shot))
+        page.click('[data-act="cancel-restore"]')
+        page.wait_for_timeout(200)
 
         # 390: 9개 메뉴 레일 이동 + 대비/터치/넘침
         for r in ROUTES:
@@ -468,7 +576,7 @@ def main():
         ctx.close()
 
         # ── 360 · 320: 홈 스크린샷 · 헤더 배지 · 레일 · 9개 화면 넘침/대비/터치/단어 ──
-        for (w, h, shotname) in [(360, 800, "noah-prompt-lab-v28-live-mobile360-home.png"), (320, 568, "noah-prompt-lab-v28-live-mobile320-home.png")]:
+        for (w, h, shotname) in [(360, 800, "noah-prompt-lab-v29-live-mobile360-home.png"), (320, 568, "noah-prompt-lab-v29-live-mobile320-home.png")]:
             ctx, page, errs = open_ctx(w, h, dsf=2)
             page.goto(base, wait_until="load", timeout=60000)
             page.wait_for_selector('#main [data-view="dashboard"]', timeout=30000)

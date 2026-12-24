@@ -33,6 +33,25 @@ function persistStudioFolds() {
 /* v2.8: 자동 추천 코드 중 원하지 않는 코드는 [참조 코드 규칙]에서 뺄 수 있다. ui.recs의 각 항목에 excluded 플래그. */
 function activeRecs() { return ui.recs.filter((r) => !r.excluded); }
 
+/* v2.9: 추천 「빼기」 기억 — 뺀 코드 키를 앱 상태(studioRecoExcluded)에 남겨 다시 조립해도 추천에 나오지 않게 한다.
+   내장 607건은 b:NOAH-#### · 내 코드는 m:code-… 키. 「다시 넣기」·「제외 초기화」로 언제든 되돌린다. */
+function recoKey(r) {
+  const c = r && r.code ? r.code : r;
+  if (!c) return null;
+  return c.builtIn ? `b:${c.id}` : `m:${c.id || c.code}`;
+}
+function recoExcludedSet() { return new Set(getState().studioRecoExcluded || []); }
+function rememberRecoExcluded(key) {
+  if (!key) return;
+  if ((getState().studioRecoExcluded || []).includes(key)) return;
+  update((st) => { st.studioRecoExcluded = [...new Set([...(st.studioRecoExcluded || []), key])].slice(0, 200); });
+}
+function forgetRecoExcluded(key) {
+  if (!key) return;
+  if (!(getState().studioRecoExcluded || []).includes(key)) return;
+  update((st) => { st.studioRecoExcluded = (st.studioRecoExcluded || []).filter((k) => k !== key); });
+}
+
 /* v2.4: 접힌 「선택 입력」 줄에 현재 입력 상태를 한 줄로 보여 준다(무엇이 들어 있는지 잃지 않게). */
 function optionalStateText() {
   const vals = [ui.audience, ui.context, ui.constraints, ui.format].map((x) => String(x || '').trim()).filter(Boolean);
@@ -146,7 +165,12 @@ export function recommendCodes(request, max = 4) {
     return { code: c, score, matched: [...new Set(matched)].slice(0, 5) };
   }).filter((x) => x.score > 0).map((x) => ({ ...x, score: x.score + 4 })); // 내가 만든 코드를 먼저
 
-  return [...mine, ...builtIn].sort((a, b) => b.score - a.score || String(a.code.code).localeCompare(String(b.code.code))).slice(0, max);
+  // v2.9: 「빼기」로 기억한 코드는 추천에서 빼고 고른다(기억은 상태·백업에 포함, 「제외 초기화」로 해제).
+  const excludedKeys = recoExcludedSet();
+  return [...mine, ...builtIn]
+    .filter((x) => !excludedKeys.has(recoKey(x)))
+    .sort((a, b) => b.score - a.score || String(a.code.code).localeCompare(String(b.code.code)))
+    .slice(0, max);
 }
 
 /* 블록 나누기·합치기(splitPromptBlocks/joinPromptBlocks)는 버전 비교와 함께 쓰도록 js/diff.js로 옮겼습니다. */
@@ -433,12 +457,14 @@ export function renderStudio(root) {
     let recReason;
     const totalCodes = CODES_607.length + state.codes.length;
     const actRecs = activeRecs();
+    const memCount = (state.studioRecoExcluded || []).length;
+    const memNote = memCount ? ` <span class="muted">· 기억한 제외 ${memCount}개는 추천에서 뺍니다</span>` : '';
     if (ui.recs.length === 0) {
-      recReason = `비밀 코드 ${totalCodes}건(내장 607 · 내 코드 ${state.codes.length}) 중 요청 문장의 단어와 겹치는 코드가 없어 [참조 코드 규칙] 블록을 넣지 않았습니다.`;
+      recReason = `비밀 코드 ${totalCodes}건(내장 607 · 내 코드 ${state.codes.length}) 중 요청 문장의 단어와 겹치는 코드가 없어 [참조 코드 규칙] 블록을 넣지 않았습니다.${memNote}`;
     } else if (actRecs.length === 0) {
-      recReason = `추천 코드 ${ui.recs.length}개를 모두 「빼기」로 참조에서 뺐습니다. [참조 코드 규칙] 블록 없이 조립했습니다.`;
+      recReason = `추천 코드 ${ui.recs.length}개를 모두 「빼기」로 참조에서 뺐습니다. [참조 코드 규칙] 블록 없이 조립했습니다.${memNote}`;
     } else {
-      recReason = ui.recs.map((r, i) => `${i + 1}. <strong>${esc(r.code.code)}</strong> ${esc(r.code.name)}${r.code.builtIn ? ' <span class="badge badge-warn">원문 정의 확인 전</span>' : ''}${r.excluded ? ' <span class="badge badge-neutral">참조에서 뺌</span>' : ''} — ${r.pinned ? '직접 고른 코드' : `점수 ${r.score} (겹친 단어: ${r.matched.length ? r.matched.map((m) => `'${esc(m)}'`).join(', ') : '없음'})`}`).join('<br>');
+      recReason = ui.recs.map((r, i) => `${i + 1}. <strong>${esc(r.code.code)}</strong> ${esc(r.code.name)}${r.code.builtIn ? ' <span class="badge badge-warn">원문 정의 확인 전</span>' : ''}${r.excluded ? ' <span class="badge badge-neutral">참조에서 뺌</span>' : ''} — ${r.pinned ? '직접 고른 코드' : `점수 ${r.score} (겹친 단어: ${r.matched.length ? r.matched.map((m) => `'${esc(m)}'`).join(', ') : '없음'})`}`).join('<br>') + memNote;
     }
     const badItems = ui.audit ? ui.audit.items.filter((it) => it.severity !== 'pass').slice(0, 4) : [];
     const auditLine = ui.audit
@@ -504,9 +530,18 @@ export function renderStudio(root) {
     requestAnimationFrame(() => { const el = document.getElementById('studioResult'); if (el) el.scrollIntoView({ block: 'start' }); });
   }
 
+  function recoMemoryNote(state) {
+    const mem = state.studioRecoExcluded || [];
+    if (!mem.length) return '';
+    return `<div class="notice notice-info mt-2 reco-memory-note" data-testid="reco-memory-note" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+      <span class="grow">전에 <strong>「빼기」로 기억한 코드 ${mem.length}개</strong>는 다시 조립해도 추천에 나오지 않아요.</span>
+      <button type="button" class="btn btn-sm btn-ghost" data-act="reco-memory-reset" data-testid="reco-memory-reset">${icon('refresh', 15)} 제외 초기화</button>
+    </div>`;
+  }
+
   function renderRecs(state) {
     if (!ui.recs.length) {
-      return `<div class="notice notice-info" data-testid="code-no-match"><strong>요청과 맞는 비밀 코드를 찾지 못했어요 · 기본 규칙만으로 조립했습니다</strong><br>비밀 코드 ${CODES_607.length}건(내장)과 내 코드 ${state.codes.length}건을 살펴봤지만 겹치는 단어가 없었습니다. 요청을 조금 더 구체적으로 쓰거나, 비밀 코드 화면에서 「스튜디오에 쓰기」로 코드를 직접 고를 수 있어요.</div>`;
+      return `<div class="notice notice-info" data-testid="code-no-match"><strong>요청과 맞는 비밀 코드를 찾지 못했어요 · 기본 규칙만으로 조립했습니다</strong><br>비밀 코드 ${CODES_607.length}건(내장)과 내 코드 ${state.codes.length}건을 살펴봤지만 겹치는 단어가 없었습니다. 요청을 조금 더 구체적으로 쓰거나, 비밀 코드 화면에서 「스튜디오에 쓰기」로 코드를 직접 고를 수 있어요.</div>${recoMemoryNote(state)}`;
     }
     const builtinCount = ui.recs.filter((r) => r.code.builtIn).length;
     const actRecs = activeRecs();
@@ -524,6 +559,7 @@ export function renderStudio(root) {
         </div>
       </div>`).join('')}</div>
       ${actRecs.length === 0 ? `<div class="notice notice-info mt-2" data-testid="studio-recs-all-excluded">추천 코드를 모두 참조에서 뺐습니다 — [참조 코드 규칙] 블록 없이 조립했습니다. 「다시 넣기」로 언제든 되돌릴 수 있어요.</div>` : ''}
+      ${recoMemoryNote(state)}
       <p class="fineprint mt-2">${builtinCount ? `내장 코드 ${builtinCount}건은 원문 정의 확인 전(원문 그대로 보존)이라 참고용으로만 넣었어요. ` : ''}조립하면 내가 추가한 코드의 사용 이력이 각 코드에 기록됩니다.</p>
     </section>`;
   }
@@ -583,16 +619,26 @@ export function renderStudio(root) {
     const r = ui.recs[Number(b.dataset.recCopy)];
     if (r) copyText(r.code.code, b);
   }));
-  // v2.8: 추천 코드 「빼기 / 다시 넣기」 — [참조 코드 규칙] 블록만 다시 조립한다.
+  // v2.8: 추천 코드 「빼기 / 다시 넣기」 — [참조 코드 규칙] 블록만 다시 조립한다. v2.9: 뺀 코드는 기억한다.
   root.querySelectorAll('[data-rec-toggle]').forEach((b) => b.addEventListener('click', () => {
     const r = ui.recs[Number(b.dataset.recToggle)];
     if (!r) return;
     r.excluded = !r.excluded;
+    const key = recoKey(r);
+    if (r.excluded) rememberRecoExcluded(key); else forgetRecoExcluded(key);
     ui.result = buildStudioPrompt(ui, ui.analysis, activeRecs());
     ui.blocks = splitPromptBlocks(ui.result);
     ui.diff = null; ui.edited = false; ui.audit = null;
     rerender();
-    toast(r.excluded ? `「${r.code.name}」을(를) [참조 코드 규칙]에서 뺐습니다.` : `「${r.code.name}」을(를) [참조 코드 규칙]에 다시 넣었습니다.`, 'info');
+    toast(r.excluded
+      ? `「${r.code.name}」을(를) [참조 코드 규칙]에서 뺐습니다. 다시 조립해도 추천에 나오지 않아요 — 「제외 초기화」로 되돌릴 수 있어요.`
+      : `「${r.code.name}」을(를) [참조 코드 규칙]에 다시 넣었습니다.`, 'info');
+  }));
+  // v2.9: 「제외 초기화」 — 기억한 제외를 모두 지우고 다시 추천받는다.
+  root.querySelectorAll('[data-act="reco-memory-reset"]').forEach((b) => b.addEventListener('click', () => {
+    update((st) => { st.studioRecoExcluded = []; });
+    if (ui.request.trim().length >= 2) assemble('제외 기억을 초기화했습니다 — 뺐던 추천 코드가 다시 보입니다.');
+    else { rerender(); toast('제외 기억을 초기화했습니다.', 'info'); }
   }));
 
   function refreshCodeViews() {

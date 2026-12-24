@@ -1,11 +1,19 @@
 // Settings — 화면 · 데이터(백업·복원·6.6 가져오기) · AI 연동 · 앱 정보 · 위험 구역(맨 마지막) 5개 구역
-import { getState, update, validateBackup, applyBackup, scanLegacyKeys, previewLegacy66, applyLegacy66, resetAll, STORAGE_KEY, SCHEMA_VERSION, APP_VERSION, LEGACY_KEYS } from '../store.js';
+import { getState, update, validateBackup, applyBackup, scanLegacyKeys, previewLegacy66, applyLegacy66, resetAll, STORAGE_KEY, SCHEMA_VERSION, APP_VERSION, LEGACY_KEYS, get607Prefs } from '../store.js';
 import { icon, esc, toast, fmtDateTime, openModal, confirmModal, downloadFile } from '../ui.js';
 import { applyAppearance, FONT_LABELS } from '../appearance.js';
 import { doBackup } from './dashboard.js';
 import { rerender } from '../router.js';
 
 const ui = { restoreText: '', restorePreview: null, restoreError: '', legacyScan: null, legacyPreview: null, legacyError: '', legacyPaste: '' };
+
+// v2.9: 복원 미리보기 숫자 칸 이름을 쉬운 한국어로(예전에는 camelCase 키 그대로라 320px에서 단어가 중간에서 끊겼다).
+const COUNT_LABELS = {
+  codes: '비밀코드', customPrompts: '나만의 프롬프트', libraryFavorites: '라이브러리 별표', libraryRecent: '최근 본 라이브러리',
+  libraryDrafts: '라이브러리 초안', imageProjects: '이미지 설계', experiments: '실험', research: '리서치 자료',
+  promptVersions: '프롬프트 버전', studioSessions: '스튜디오 세션', studioRecoExcluded: '추천 제외 기억',
+  history: '히스토리', codes607Favorites: '607건 별표', codes607Recent: '607건 최근 복사',
+};
 
 function previewRestore() {
   ui.restoreError = ''; ui.restorePreview = null;
@@ -87,6 +95,7 @@ export function renderSettings(root) {
   const lp = ui.legacyPreview;
   const themeLabel = s.settings.theme === 'dark' ? '다크' : '라이트';
   const fontLabel = FONT_LABELS[s.settings.fontSize] || '보통';
+  const cur607 = get607Prefs();
 
   root.innerHTML = `<div class="view settings-view" data-view="settings">
     <div class="notice notice-top"><strong>화면과 저장 데이터를 여기서 관리합니다</strong> — 처음이라면 아래 「JSON 전체 백업」 한 번만 받아 두세요. 모든 데이터는 이 브라우저에만 있습니다.</div>
@@ -141,7 +150,7 @@ export function renderSettings(root) {
             <div><h3 class="card-title" id="settings-h-backup">${icon('download', 19)} JSON 전체 백업</h3><p class="card-sub">스키마 v${SCHEMA_VERSION} · 마지막 백업: ${s.meta.lastBackupAt ? esc(fmtDateTime(s.meta.lastBackupAt)) : '없음'}</p></div>
             <button type="button" class="btn" data-act="backup" data-testid="settings-backup">${icon('download', 17)} JSON 백업 다운로드</button>
           </div>
-          <p class="hint">백업 파일에는 비밀코드 ${s.codes.length} · 나만의 프롬프트 ${s.customPrompts.length} · 이미지 설계 ${s.imageProjects.length}(레퍼런스 이미지는 IndexedDB에만 있어 백업에 포함되지 않음) · 실험 ${s.experiments.length} · 리서치 ${s.research.length} · 프롬프트 버전 ${s.promptVersions.length} · 스튜디오 세션 ${s.studioSessions.length} · 히스토리 ${s.history.length} · 즐겨찾기 ${s.libraryFavorites.length} · 초안 ${Object.keys(s.libraryDrafts).length}이 들어 있습니다.</p>
+          <p class="hint" data-testid="settings-backup-hint">백업 파일에는 비밀코드 ${s.codes.length} · 나만의 프롬프트 ${s.customPrompts.length} · 이미지 설계 ${s.imageProjects.length}(레퍼런스 이미지는 IndexedDB에만 있어 백업에 포함되지 않음) · 실험 ${s.experiments.length} · 리서치 ${s.research.length} · 프롬프트 버전 ${s.promptVersions.length} · 스튜디오 세션 ${s.studioSessions.length} · 히스토리 ${s.history.length} · 즐겨찾기 ${s.libraryFavorites.length} · 초안 ${Object.keys(s.libraryDrafts).length}이 들어 있습니다. <strong>비밀 코드 607건 별표 ${cur607.favorites.length}개 · 최근 복사 ${cur607.recent.length}개</strong>도 선택 필드(codes607Prefs)로 함께 들어가고, 스튜디오 추천 제외 기억 ${s.studioRecoExcluded.length}개도 포함됩니다.</p>
         </section>
 
         <section class="card" aria-labelledby="settings-h-restore">
@@ -159,9 +168,15 @@ export function renderSettings(root) {
             ${rp ? `<div class="card card-flat" data-testid="restore-preview">
               <div class="card-head"><div><h3 class="card-title">${icon('shield', 18)} 복원 미리보기 <span class="badge badge-ok">검증 통과</span></h3><p class="card-sub">내보낸 시각: ${esc(rp.exportedAt ? fmtDateTime(rp.exportedAt) : '기록 없음')} · 파일 스키마 v${esc(rp.schemaVersion ?? '?')}</p></div></div>
               <div class="stat-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-                ${Object.entries(rp.counts).map(([k, n]) => `<div class="summary-cell"><div class="k">${esc(k)}</div><div class="v">${n}</div></div>`).join('')}
+                ${Object.entries(rp.counts).map(([k, n]) => `<div class="summary-cell"><div class="k">${esc(COUNT_LABELS[k] || k)}</div><div class="v">${n}</div></div>`).join('')}
               </div>
               ${rp.warnings.length ? `<div class="notice notice-warn mt-2">${rp.warnings.map(esc).join('<br>')}</div>` : ''}
+              <div class="notice notice-info mt-2" data-testid="restore-codes607">
+                <strong>비밀 코드 607건 별표·최근 복사</strong><br>
+                ${rp.codes607PrefsPresent
+                  ? `백업에 별표 ${rp.counts.codes607Favorites}개 · 최근 복사 ${rp.counts.codes607Recent}개가 들어 있습니다. 지금 내 기록은 별표 ${cur607.favorites.length}개 · 최근 복사 ${cur607.recent.length}개 → <strong>병합</strong>하면 별표 +${rp.duplicates.codes607FavNew} · 최근 복사 +${rp.duplicates.codes607RecentNew}가 더해지고(기존 기록 유지), <strong>덮어쓰기</strong>하면 백업 값으로 맞춰집니다.`
+                  : '이 백업에는 607건 별표·최근 복사 기록(codes607Prefs)이 없습니다(구버전 백업). 병합·덮어쓰기 모두 지금 기록을 그대로 둡니다.'}
+              </div>
               <div class="notice notice-info mt-2" data-testid="restore-dups">
                 <strong>현재 데이터와 겹치는 항목</strong><br>
                 비밀코드 ${rp.duplicates.codes.length}건${rp.duplicates.codes.length ? ` (${esc(rp.duplicates.codes.slice(0, 5).join(', '))})` : ''} · 나만의 프롬프트 ${rp.duplicates.customPrompts.length}개 · 리서치 ${rp.duplicates.research.length}건 · 실험 ${rp.duplicates.experiments.length}건 · 이미지 설계 ${rp.duplicates.imageProjects.length}건 · 즐겨찾기 ${rp.duplicates.favoritesOverlap}개 · 초안 ${rp.duplicates.draftsOverlap}건
@@ -314,8 +329,14 @@ export function renderSettings(root) {
     applyAppearance(getState());
     rerender();
     if (!res.ok) { toast('복원에 실패했습니다.', 'danger'); return; }
-    if (mode === 'overwrite') toast('백업 내용으로 덮어쓰기 복원했습니다.', 'success');
-    else toast(`병합 복원 완료 — 코드 +${res.added.codes} · 나만의 프롬프트 +${res.added.customPrompts} · 리서치 +${res.added.research} · 실험 +${res.added.experiments} · 이미지 +${res.added.imageProjects} · 즐겨찾기 +${res.added.libraryFavorites}`, 'success');
+    if (mode === 'overwrite') {
+      toast(res.codes607 && res.codes607.applied === 'overwrite'
+        ? `백업 내용으로 덮어쓰기 복원했습니다. (607건 별표 ${res.codes607.favorites}개 · 최근 복사 ${res.codes607.recent}개 포함)`
+        : '백업 내용으로 덮어쓰기 복원했습니다. (백업에 607건 별표·최근 복사가 없어 현재 기록은 유지)', 'success');
+    } else {
+      const extra607 = res.codes607 && res.codes607.applied === 'merge' ? ` · 607 별표 +${res.codes607.favoritesAdded} · 최근 복사 +${res.codes607.recentAdded}` : '';
+      toast(`병합 복원 완료 — 코드 +${res.added.codes} · 나만의 프롬프트 +${res.added.customPrompts} · 리서치 +${res.added.research} · 실험 +${res.added.experiments} · 이미지 +${res.added.imageProjects} · 즐겨찾기 +${res.added.libraryFavorites}${extra607}`, 'success');
+    }
   }
   $('[data-act="restore-merge"]')?.addEventListener('click', () => doRestore('merge'));
   $('[data-act="restore-overwrite"]')?.addEventListener('click', () => doRestore('overwrite'));

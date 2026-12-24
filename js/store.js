@@ -1,5 +1,5 @@
 // NOAH AI PROMPT LAB — 로컬 상태 저장소 (localStorage + 선택적 IndexedDB 이미지 보관)
-export const APP_VERSION = '2.8.0';
+export const APP_VERSION = '2.9.0';
 export const SCHEMA_VERSION = 1;
 export const STORAGE_KEY = 'noah_prompt_lab_v1';
 
@@ -41,10 +41,11 @@ export function defaultState() {
     research: [],
     history: [],
     imports66: [],
+    studioRecoExcluded: [],
   };
 }
 
-const ARRAY_KEYS = ['libraryFavorites', 'libraryRecent', 'customPrompts', 'codes', 'studioSessions', 'promptVersions', 'imageProjects', 'experiments', 'research', 'history', 'imports66'];
+const ARRAY_KEYS = ['libraryFavorites', 'libraryRecent', 'customPrompts', 'codes', 'studioSessions', 'promptVersions', 'imageProjects', 'experiments', 'research', 'history', 'imports66', 'studioRecoExcluded'];
 
 export function normalizeState(raw) {
   const base = defaultState();
@@ -72,7 +73,78 @@ export function normalizeState(raw) {
     out.libraryRecent = recent;
   }
   if (!out.libraryDrafts || typeof out.libraryDrafts !== 'object' || Array.isArray(out.libraryDrafts)) out.libraryDrafts = {};
+  // v2.9: Studio 추천 「빼기」 기억 — 문자열 키만, 중복 제거, 최대 200개. 이전 백업에 없으면 빈 배열.
+  {
+    const seen = new Set(); const list = [];
+    for (const x of out.studioRecoExcluded) {
+      if (typeof x !== 'string') continue;
+      const k = x.trim();
+      if (!k || seen.has(k)) continue;
+      seen.add(k); list.push(k);
+      if (list.length >= 200) break;
+    }
+    out.studioRecoExcluded = list;
+  }
   return out;
+}
+
+/* ───────────── v2.9: 607건 별표·최근 복사 — 전용 localStorage 키 ─────────────
+   내장 607건 원본(CODES_607)과 앱 상태(noah_prompt_lab_v1)는 건드리지 않고 별표·최근 복사만
+   전용 키에 저장한다(v2.8 그대로). v2.9부터 JSON 전체 백업의 선택 필드 codes607Prefs로 실어 나르고
+   복원 미리보기/적용에서 기존 기록과 안전하게 병합하거나 교체한다. */
+export const CODE607_STORE_KEY = 'noah_prompt_lab_codes607_v1';
+export const CODE607_RECENT_MAX = 8;
+
+export function normalize607Prefs(p) {
+  const clean = (arr) => Array.isArray(arr)
+    ? [...new Set(arr.filter((x) => typeof x === 'string').map((x) => x.trim()).filter(Boolean))]
+    : [];
+  return { favorites: clean(p && p.favorites), recent: clean(p && p.recent).slice(0, CODE607_RECENT_MAX) };
+}
+
+let prefs607 = (() => {
+  try {
+    const raw = localStorage.getItem(CODE607_STORE_KEY);
+    return normalize607Prefs(raw ? JSON.parse(raw) : null);
+  } catch (e) { return { favorites: [], recent: [] }; }
+})();
+
+/** 현재 607건 별표·최근 복사 기록(객체 참조 유지 — 값은 favorite/recent 배열을 갈아 끼워 갱신) */
+export function get607Prefs() { return prefs607; }
+
+export function save607Prefs(prefs = prefs607) {
+  try {
+    const norm = normalize607Prefs(prefs);
+    prefs607.favorites = norm.favorites;
+    prefs607.recent = norm.recent;
+    localStorage.setItem(CODE607_STORE_KEY, JSON.stringify(norm));
+    return true;
+  } catch (e) { return false; }
+}
+
+/** 병합: 현재 별표·최근 복사를 지우지 않고 백업의 새 항목만 더한다(최근 복사는 8개 상한). */
+export function merge607Prefs(incoming) {
+  const inc = normalize607Prefs(incoming);
+  const cur = prefs607;
+  let favoritesAdded = 0;
+  const favs = [...cur.favorites];
+  for (const id of inc.favorites) if (!favs.includes(id)) { favs.push(id); favoritesAdded++; }
+  const beforeRecent = cur.recent.length;
+  const recs = [...cur.recent];
+  for (const id of inc.recent) if (!recs.includes(id)) recs.push(id);
+  cur.favorites = favs;
+  cur.recent = recs.slice(0, CODE607_RECENT_MAX);
+  save607Prefs(cur);
+  return { favoritesAdded, recentAdded: Math.max(0, cur.recent.length - beforeRecent) };
+}
+
+/** 덮어쓰기: 백업의 607건 기록으로 교체한다. */
+export function replace607Prefs(incoming) {
+  const inc = normalize607Prefs(incoming);
+  prefs607.favorites = inc.favorites;
+  prefs607.recent = inc.recent;
+  save607Prefs(prefs607);
+  return { favorites: inc.favorites.length, recent: inc.recent.length };
 }
 
 let state = defaultState();
@@ -222,6 +294,8 @@ export function buildBackup() {
     appVersion: APP_VERSION,
     exportedAt: nowISO(),
     data: clone(state),
+    // v2.9: 전용 키에 있던 607건 별표·최근 복사를 선택 필드로 함께 내보낸다(구버전 백업에는 이 필드가 없다).
+    codes607Prefs: normalize607Prefs(get607Prefs()),
   };
 }
 
@@ -259,6 +333,19 @@ export function validateBackup(obj) {
     warnings.push(`스키마 버전이 다릅니다. (파일: ${data.schemaVersion ?? '없음'} / 현재: ${SCHEMA_VERSION}) 누락 항목은 빈 목록으로 정리합니다.`);
   }
   const normalized = normalizeState(clone(data));
+
+  // v2.9: 607건 별표·최근 복사(백업 최상위 선택 필드 codes607Prefs) — 없으면 구버전 백업으로 보고 0 호환.
+  let codes607Prefs = null;
+  let codes607PrefsPresent = false;
+  if (obj.codes607Prefs !== undefined && obj.codes607Prefs !== null) {
+    if (typeof obj.codes607Prefs === 'object' && !Array.isArray(obj.codes607Prefs)) {
+      codes607Prefs = normalize607Prefs(obj.codes607Prefs);
+      codes607PrefsPresent = true;
+    } else {
+      warnings.push('607건 별표·최근 복사 기록(codes607Prefs) 형식이 올바르지 않아 건너뜁니다. 기존 기록은 그대로 둡니다.');
+    }
+  }
+  const cur607 = get607Prefs();
   const counts = {
     codes: normalized.codes.length,
     customPrompts: normalized.customPrompts.length,
@@ -270,7 +357,10 @@ export function validateBackup(obj) {
     research: normalized.research.length,
     promptVersions: normalized.promptVersions.length,
     studioSessions: normalized.studioSessions.length,
+    studioRecoExcluded: normalized.studioRecoExcluded.length,
     history: normalized.history.length,
+    codes607Favorites: codes607PrefsPresent ? codes607Prefs.favorites.length : 0,
+    codes607Recent: codes607PrefsPresent ? codes607Prefs.recent.length : 0,
   };
   for (const [k, label] of COLLECTIONS) {
     if (!Array.isArray(data[k])) warnings.push(`${label}(${k}) 목록이 백업에 없어 빈 목록으로 처리합니다.`);
@@ -299,8 +389,15 @@ export function validateBackup(obj) {
     favoritesOverlap: normalized.libraryFavorites.filter((id) => curFav.has(Number(id))).length,
     draftsOverlap: Object.keys(normalized.libraryDrafts).filter((id) => state.libraryDrafts[id]).length,
     internalCodeDup,
+    codes607FavOverlap: codes607PrefsPresent ? codes607Prefs.favorites.filter((id) => cur607.favorites.includes(id)).length : 0,
+    codes607FavNew: codes607PrefsPresent ? codes607Prefs.favorites.filter((id) => !cur607.favorites.includes(id)).length : 0,
+    codes607RecentNew: codes607PrefsPresent ? codes607Prefs.recent.filter((id) => !cur607.recent.includes(id)).length : 0,
   };
-  return { ok: true, errors, warnings, data: normalized, counts, duplicates, exportedAt: obj.exportedAt || null, schemaVersion: obj.schemaVersion };
+  return {
+    ok: true, errors, warnings, data: normalized, counts, duplicates,
+    codes607Prefs, codes607PrefsPresent,
+    exportedAt: obj.exportedAt || null, schemaVersion: obj.schemaVersion,
+  };
 }
 
 export function applyBackup(validation, mode) {
@@ -313,11 +410,15 @@ export function applyBackup(validation, mode) {
     const hist = incoming.history;
     incoming.history = hist;
     state = incoming;
+    // v2.9: 백업에 607건 별표·최근 복사가 있으면 그 값으로 교체, 없으면(구버전 백업) 현재 기록을 지우지 않는다.
+    result.codes607 = validation.codes607PrefsPresent
+      ? { applied: 'overwrite', ...replace607Prefs(validation.codes607Prefs) }
+      : { applied: 'kept' };
     pushHistory(state, {
       kind: 'import',
       action: '백업 복원 (덮어쓰기)',
       target: 'JSON 전체 백업',
-      summary: `백업 시점 ${validation.exportedAt || '-'}의 상태로 덮어썼습니다.`,
+      summary: `백업 시점 ${validation.exportedAt || '-'}의 상태로 덮어썼습니다.${result.codes607.applied === 'overwrite' ? ` 607건 별표 ${result.codes607.favorites}개 · 최근 복사 ${result.codes607.recent}개도 백업 값으로 맞췄습니다.` : ' 백업에 607건 별표·최근 복사 기록이 없어 현재 기록은 그대로 두었습니다.'}`,
       snapshot: before,
     });
     result.added = { ...validation.counts };
@@ -361,6 +462,18 @@ export function applyBackup(validation, mode) {
       if (!state.libraryDrafts[id]) { state.libraryDrafts[id] = clone(d); draftAdded++; }
     }
     add.libraryDrafts = draftAdded;
+    // v2.9: Studio 추천 제외 기억은 합집합
+    let recoAdded = 0;
+    {
+      for (const k of incoming.studioRecoExcluded) {
+        if (!state.studioRecoExcluded.includes(k)) { state.studioRecoExcluded.push(k); recoAdded++; }
+      }
+    }
+    add.studioRecoExcluded = recoAdded;
+    // v2.9: 607건 별표·최근 복사 — 기존 기록 유지 + 백업의 새 항목만 더한다(없으면 그대로).
+    result.codes607 = validation.codes607PrefsPresent
+      ? { applied: 'merge', ...merge607Prefs(validation.codes607Prefs) }
+      : { applied: 'none' };
     let histAdded = 0;
     const histIds = new Set(state.history.map((h) => h.id));
     for (const h of incoming.history) {
@@ -371,7 +484,7 @@ export function applyBackup(validation, mode) {
     add.history = histAdded;
     pushHistory(state, {
       kind: 'import', action: '백업 병합', target: 'JSON 전체 백업',
-      summary: `병합: 코드 +${add.codes} · 나만의 프롬프트 +${add.customPrompts} · 리서치 +${add.research} · 실험 +${add.experiments} · 이미지 +${add.imageProjects} · 즐겨찾기 +${add.libraryFavorites}`,
+      summary: `병합: 코드 +${add.codes} · 나만의 프롬프트 +${add.customPrompts} · 리서치 +${add.research} · 실험 +${add.experiments} · 이미지 +${add.imageProjects} · 즐겨찾기 +${add.libraryFavorites}${result.codes607.applied === 'merge' ? ` · 607 별표 +${result.codes607.favoritesAdded} · 최근 복사 +${result.codes607.recentAdded}` : ''}`,
       snapshot: before,
     });
   }

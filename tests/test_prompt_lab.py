@@ -1121,7 +1121,7 @@ def test_10_settings_backup_restore_reset_legacy(browser):
     page.click('[data-testid="restore-preview-btn"]')
     page.wait_for_selector('[data-testid="restore-preview"]')
     pv = page.locator('[data-testid="restore-preview"]').inner_text()
-    assert "검증 통과" in pv and "codes" in pv and "research" in pv
+    assert "검증 통과" in pv and "비밀코드" in pv and "리서치 자료" in pv
     page.click('[data-testid="restore-overwrite"]')
     click_confirm(page)
     page.wait_for_timeout(300)
@@ -1522,7 +1522,7 @@ def test_12_v11_studio_reason_blocks_and_exp_chart_export(browser):
 def test_13_v12_studio_diff_and_image_params_sheet(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
 
     # ── 순수 함수: 빈 줄·줄 끝 공백만 다른 경우는 변경 없음, 블록/줄 diff 규칙 ──
     pure = page.evaluate("""async () => {
@@ -1810,7 +1810,7 @@ def test_13_v12_studio_diff_and_image_params_sheet(browser):
 def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
 
     # ── 순수 함수: 빈 템플릿(가짜 데이터 0) · 병합 규칙 · 검색 강조 ──
     pure = page.evaluate("""async () => {
@@ -2156,8 +2156,8 @@ def test_14_v13_codes_conflict_merge_template_and_library_recent(browser):
 def test_15_v14_history_preview_undo_and_research_tags_io(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.9.0"
     s.goto("research")
 
     # ── 자료 2건 등록 (기술 태그·판정 다르게) ──
@@ -2437,8 +2437,8 @@ def test_15_v14_history_preview_undo_and_research_tags_io(browser):
 def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.9.0"
 
     # ── 순수 함수: aggregateRuns · criterionExtremes · totalOf · shortcuts ──
     pure = page.evaluate("""async () => {
@@ -2833,8 +2833,8 @@ def test_16_v15_experiment_runs_compare_and_help_shortcuts(browser):
 def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.9.0"
 
     # ── 순수 함수: resultMeta · stepProgress · ui 자동 높이 헬퍼 ──
     pure = page.evaluate("""async () => {
@@ -3041,8 +3041,8 @@ def test_17_v16_autogrow_sticky_copy_and_image_step_progress(browser):
 def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.9.0"
 
     # ── 순수: IMAGE_STEPS 17단계 모두 good/bad 한 줄 · ui 헬퍼 export · 조합 프롬프트에 안내문이 섞이지 않음 ──
     pure = page.evaluate("""async () => {
@@ -3171,10 +3171,10 @@ def test_18_v17_mobile_toast_above_sticky_bar_and_image_step_examples(browser):
 def test_19_v18_delete_undo_and_experiment_criterion_stats(browser):
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.9.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.8.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.9.0-r1" in sw_src
 
     # ── 순수 함수: criterionRunStats · fmtStatText · aggregateRuns.sd · restoreDeletedItem · toastUndoDelete ──
     pure = page.evaluate("""async () => {
@@ -3468,12 +3468,12 @@ def test_20_v19_version_cleanup_codes_csv_export_and_toast_pause(browser):
     page = s.page
 
     # ── ① 버전·낡은 표기 점검: 1.9.0 한 곳(APP_VERSION)에서 화면 전체로 따라온다 ──
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.9.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.8.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.9.0-r1" in sw_src
     assert page.title() == "홈 · NOAH AI PROMPT LAB", page.title()
-    assert "v2.8.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.9.0" in page.locator(".side-foot-meta").inner_text()
     # v2.1: 문서 제목·manifest 이름에는 버전을 넣지 않는다(링크 미리보기 고착 방지) + OG 메타 확인
     manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert manifest["name"] == "NOAH AI PROMPT LAB", manifest["name"]
@@ -3491,7 +3491,7 @@ def test_20_v19_version_cleanup_codes_csv_export_and_toast_pause(browser):
     s.goto("settings")
     st_txt = page.locator('#main [data-view="settings"]').inner_text()
     assert "기본 비활성 · 미지원" in st_txt and "v1.0" not in st_txt
-    assert "NOAH AI PROMPT LAB v2.8.0" in st_txt
+    assert "NOAH AI PROMPT LAB v2.9.0" in st_txt
     ai_switch = page.locator('#main [data-view="settings"] .switch')
     assert ai_switch.get_attribute("aria-label") == "AI 연동"
     assert ai_switch.get_attribute("aria-checked") == "false" and ai_switch.is_disabled()
@@ -3730,12 +3730,12 @@ def test_21_v20_settings_ia_esc_toast_and_dialog_keyboard(browser):
     page = s.page
 
     # ── ① 버전 2.0.0 한 곳(APP_VERSION)에서 화면 전체로 따라온다 ──
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.9.0"
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.8.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.9.0-r1" in sw_src
     assert page.title() == "홈 · NOAH AI PROMPT LAB", page.title()
-    assert "v2.8.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.9.0" in page.locator(".side-foot-meta").inner_text()
     manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert manifest["name"] == "NOAH AI PROMPT LAB", manifest["name"]
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
@@ -3960,13 +3960,13 @@ def test_21_v20_settings_ia_esc_toast_and_dialog_keyboard(browser):
 
     # ── ⑥ Service Worker 버전 뒤섞임 수정: 캐시 무시 install · network-first · 버전 쿼리 · updateViaCache none ──
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.8.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.9.0-r1" in sw_src
     assert "new Request(u, { cache: 'reload' })" in sw_src, "install이 HTTP 캐시를 무시하지 않음"
     assert "fetch(req, { cache: 'no-cache' })" in sw_src, "network-first(HTTP 캐시 재검증)가 아님"
     assert "searchParams.delete('v')" in sw_src, "캐시 키에서 ?v= 제거 안 함"
     assert "if (cached) return cached" not in sw_src, "옛 cache-first 분기가 남아 있음"
     idx_html = (APP_DIR / "index.html").read_text(encoding="utf-8")
-    assert 'href="css/styles.css?v=2.8.0"' in idx_html and 'src="js/app.js?v=2.8.0"' in idx_html, "index.html에 버전 쿼리 누락"
+    assert 'href="css/styles.css?v=2.9.0"' in idx_html and 'src="js/app.js?v=2.9.0"' in idx_html, "index.html에 버전 쿼리 누락"
     assert "updateViaCache: 'none'" in idx_html and "controllerchange" in idx_html and "__swReloaded" in idx_html
     app_src = (APP_DIR / "js/app.js").read_text(encoding="utf-8")
     assert "updateViaCache: 'none'" in app_src and "reg.update()" in app_src and "controllerchange" in app_src and "__swReloaded" in app_src
@@ -3980,15 +3980,15 @@ def test_21_v20_settings_ia_esc_toast_and_dialog_keyboard(browser):
       const c = await caches.open(keys[0]);
       const reqs = await c.keys();
       const urls = reqs.map(r => r.url);
-      const r = await fetch('css/styles.css?v=2.8.0');
+      const r = await fetch('css/styles.css?v=2.9.0');
       return { keys, n: urls.length, hasCss: urls.some(u => u.endsWith('/css/styles.css')), hasApp: urls.some(u => u.endsWith('/js/app.js')), queryKeys: urls.filter(u => u.includes('?v=')).length, verStatus: r.status, ctrl: !!navigator.serviceWorker.controller };
     }""")
-    assert swinfo["keys"] == ["noah-prompt-lab-v2.8.0-r1"] and swinfo["n"] == 36, swinfo
+    assert swinfo["keys"] == ["noah-prompt-lab-v2.9.0-r1"] and swinfo["n"] == 36, swinfo
     assert swinfo["hasCss"] and swinfo["hasApp"] and swinfo["queryKeys"] == 0 and swinfo["verStatus"] == 200 and swinfo["ctrl"], swinfo
     sw_s.ctx.set_offline(True)
     sp.reload(wait_until="load", timeout=15000)
     sp.wait_for_selector('#main [data-view="dashboard"]', timeout=15000)
-    assert sp.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
+    assert sp.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
     sw_s.ctx.set_offline(False)
     sw_s.close()
 
@@ -4041,7 +4041,7 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
     page = s.page
 
     # ── ① (최우선) 링크 미리보기 고착 수정: 제목·manifest에 버전 없음 + OG/Twitter 메타 ──
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
     assert page.title() == "홈 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
@@ -4057,10 +4057,10 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
     manifest = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert manifest["name"] == "NOAH AI PROMPT LAB", manifest["name"]
     # 앱 안에서는 버전을 그대로 명확하게 보여 준다(APP_VERSION 단일 소스)
-    assert "v2.8.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.9.0" in page.locator(".side-foot-meta").inner_text()
     s.goto("settings")
     assert page.title() == "설정 · NOAH AI PROMPT LAB", page.title()
-    assert "NOAH AI PROMPT LAB v2.8.0" in page.locator('#main [data-view="settings"]').inner_text()
+    assert "NOAH AI PROMPT LAB v2.9.0" in page.locator('#main [data-view="settings"]').inner_text()
 
     # ── ② 순수 함수: 공용 js/csv.js(buildCSV·parseCSVTable·datedFilename) ──
     pure = page.evaluate(r"""async () => {
@@ -4106,7 +4106,7 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
         results: [], failureCauses: [], evidence: { identity: '근거' },
         runs: [{ id: 'r1', at: '2026-12-23T01:20:00.000Z', label: '1회차', totals: { A: 76, B: '', C: '' }, scores: { A: sc }, mean: 76, sd: 0, best: 'A' }],
       }];
-      const ej = JSON.parse(ex.exportExperimentsJSON(exp, { appVersion: '2.8.0', exportedAt: '2026-12-23T02:00:00.000Z' }));
+      const ej = JSON.parse(ex.exportExperimentsJSON(exp, { appVersion: '2.9.0', exportedAt: '2026-12-23T02:00:00.000Z' }));
       const ec = ex.exportExperimentsCSV(exp);
 
       const research = [{
@@ -4114,7 +4114,7 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
         keyTech: 'Identity Lock, Visual Anchoring', duplicate: '신규', verifyLevel: '교차 확인', value: '높음', cost: '무료', verdict: '도입',
         memo: '첫 줄\n둘째 줄 "따옴표"', createdAt: '2026-12-23T01:02:03.000Z', updatedAt: '2026-12-23T01:02:03.000Z',
       }];
-      const rj = rio.exportResearchJSON(research, { appVersion: '2.8.0' });
+      const rj = rio.exportResearchJSON(research, { appVersion: '2.9.0' });
       const rc = rio.exportResearchCSV(research);
       const rtj = rio.parseResearchImport(rj, []);
       const rtc = rio.parseResearchImport(rc, []);
@@ -4129,14 +4129,14 @@ def test_22_v21_link_preview_csv_module_exports_and_alertdialog(browser):
         errorTypes: ['손가락'], errorNote: '', prompt: '# 이미지 프롬프트 설계\n[시드] 4217', versions: [],
         createdAt: '2026-12-23T01:00:00.000Z', updatedAt: '2026-12-23T01:10:00.000Z',
       }];
-      const ij = img.exportImageJSON(proj, { appVersion: '2.8.0' });
+      const ij = img.exportImageJSON(proj, { appVersion: '2.9.0' });
       const ic = img.exportImageCSV(proj);
       return { ej, ec, rj, rc, rtj, rtc, dup, ij: JSON.parse(ij), ijRaw: ij, ic,
         rjBom: rj.charCodeAt(0) === 0xFEFF, rcBom: rc.charCodeAt(0) === 0xFEFF, ecBom: ec.charCodeAt(0) === 0xFEFF, icBom: ic.charCodeAt(0) === 0xFEFF };
     }""")
     ej = pure2["ej"]
     assert ej["app"] == "noah-ai-prompt-lab" and ej["kind"] == "experiment-results" and ej["schemaVersion"] == 1 and ej["count"] == 1, ej
-    assert ej["appVersion"] == "2.8.0" and ej["items"][0]["computed"]["totals"]["A"] == 76 and ej["items"][0]["runs"][0]["label"] == "1회차", ej
+    assert ej["appVersion"] == "2.9.0" and ej["items"][0]["computed"]["totals"]["A"] == 76 and ej["items"][0]["runs"][0]["label"] == "1회차", ej
     ec = pure2["ec"]
     assert pure2["ecBom"] and ec.startswith("\ufefftitle,request,a_total,b_total,c_total,mean,sd,best,runs,results,failures,updated_at\r\n"), ec[:120]
     ec_lines = ec[1:].split("\r\n")
@@ -4422,12 +4422,12 @@ def test_23_v22_command_first_redesign(browser):
     page = s.page
 
     # ── ① 버전·제목·A안 홈 구조 ──
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
     assert page.title() == "홈 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
     assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
-    assert 'href="css/styles.css?v=2.8.0"' in html and 'src="js/app.js?v=2.8.0"' in html
+    assert 'href="css/styles.css?v=2.9.0"' in html and 'src="js/app.js?v=2.9.0"' in html
 
     # 히어로: 큰 제목 · 컴팩트 알약 배지 · 큰 둥근 입력창(Command Composer) · 보내기 버튼 · 빠른 실행 칩
     assert page.locator('.view-home .hero-title').inner_text().strip() == "무엇을 설계할까요?"
@@ -4636,14 +4636,14 @@ def test_24_v23_badge_dedup_and_bottom_nav(browser):
     # ── ① 버전·메타: 버전은 앱 안에서만, 링크 미리보기 제목·OG는 버전 없음 유지 ──
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
     assert page.title() == "홈 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
     assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
-    assert 'href="css/styles.css?v=2.8.0"' in html and 'src="js/app.js?v=2.8.0"' in html
-    assert "noah-prompt-lab-v2.8.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "v2.8.0" in page.locator(".side-foot-meta").inner_text()
+    assert 'href="css/styles.css?v=2.9.0"' in html and 'src="js/app.js?v=2.9.0"' in html
+    assert "noah-prompt-lab-v2.9.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert "v2.9.0" in page.locator(".side-foot-meta").inner_text()
     assert page.locator("#bottomnav").count() == 0 and page.locator("#bnMore").count() == 0, "v2.7: 하단 탭 바·더보기 시트 제거"
 
     # ── ② 홈(데스크톱 1280): 「로컬 규칙 기반 · AI 미연결」 배지는 히어로 알약 1곳만 ──
@@ -4750,17 +4750,17 @@ def test_25_v24_studio_library_readability(browser):
     # ── ① 버전·메타: 2.6.0 · 버전 없는 title/og/manifest 유지 ──
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.9.0"
     assert page.title() == "홈 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
     assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
-    assert 'href="css/styles.css?v=2.8.0"' in html and 'src="js/app.js?v=2.8.0"' in html
-    assert "noah-prompt-lab-v2.8.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert 'href="css/styles.css?v=2.9.0"' in html and 'src="js/app.js?v=2.9.0"' in html
+    assert "noah-prompt-lab-v2.9.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
     man = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert man["name"] == "NOAH AI PROMPT LAB" and "2.5" not in man["name"] and "2.5" not in man["short_name"]
-    assert "v2.8.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.9.0" in page.locator(".side-foot-meta").inner_text()
 
     # ── ② Prompt Studio(1280): 입력 → 결과 → 보조 위계 · 점진적 공개(선택 입력·조립 근거) ──
     s.goto("studio")
@@ -5007,17 +5007,17 @@ def test_26_v25_experiment_image_readability(browser):
     # ── ① 버전·메타: 2.6.0 · 버전 없는 title/og/manifest 유지 ──
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.9.0"
     assert page.title() == "홈 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
     assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
-    assert 'href="css/styles.css?v=2.8.0"' in html and 'src="js/app.js?v=2.8.0"' in html
-    assert "noah-prompt-lab-v2.8.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert 'href="css/styles.css?v=2.9.0"' in html and 'src="js/app.js?v=2.9.0"' in html
+    assert "noah-prompt-lab-v2.9.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
     man = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert man["name"] == "NOAH AI PROMPT LAB" and "2.5" not in man["name"] and "2.5" not in man["short_name"]
-    assert "v2.8.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.9.0" in page.locator(".side-foot-meta").inner_text()
 
     # ── ② Experiment Lab(390): 점수표·보조 구역 기본 접힘 · 요약 줄 수치 · 리렌더 뒤 펼침 유지 · 주 버튼 1개 · 높이 축소 ──
     m = Session(browser, viewport={"width": 390, "height": 844})
@@ -5261,24 +5261,24 @@ def test_27_v26_folds_persist_and_remaining_views(browser):
     # ── ① 버전·메타: 2.6.0 · 버전 없는 title/og/manifest 유지 · 접힘 저장소는 앱 데이터와 분리 ──
     s = Session(browser)
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
-    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
+    assert page.evaluate("() => import('./js/store.js').then(m => m.APP_VERSION)") == "2.9.0"
     assert page.title() == "홈 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
     assert "<title>NOAH AI PROMPT LAB</title>" in html
     assert 'property="og:title" content="NOAH AI PROMPT LAB"' in html
-    assert 'href="css/styles.css?v=2.8.0"' in html and 'src="js/app.js?v=2.8.0"' in html
-    assert "noah-prompt-lab-v2.8.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert 'href="css/styles.css?v=2.9.0"' in html and 'src="js/app.js?v=2.9.0"' in html
+    assert "noah-prompt-lab-v2.9.0-r1" in (APP_DIR / "sw.js").read_text(encoding="utf-8")
     man = json.loads((APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert man["name"] == "NOAH AI PROMPT LAB" and "2.6" not in man["name"] and "2.6" not in man["short_name"]
-    assert "v2.8.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.9.0" in page.locator(".side-foot-meta").inner_text()
     # v2.6: 상단 헤더·홈 히어로 버전 배지 — APP_VERSION 단일 소스, 문서 title에는 버전 없음
     tv = page.locator('[data-testid="app-version-badge"]')
-    assert tv.count() == 1 and tv.inner_text().strip() == "v2.8.0", tv.inner_text()
+    assert tv.count() == 1 and tv.inner_text().strip() == "v2.9.0", tv.inner_text()
     assert tv.is_visible()
-    assert "2.8.0" not in page.title(), page.title()
+    assert "2.9.0" not in page.title(), page.title()
     hb = page.locator('[data-testid="home-version-badge"]')
-    assert hb.count() == 1 and hb.inner_text().strip() == "v2.8.0" and hb.is_visible()
+    assert hb.count() == 1 and hb.inner_text().strip() == "v2.9.0" and hb.is_visible()
     assert page.locator('[data-testid="app-version-badge"]').evaluate("(e) => e.closest('#topbar') !== null")
     assert page.locator('[data-testid="home-version-badge"]').evaluate("(e) => e.closest('[data-view=\"dashboard\"]') !== null")
     assert s.state().get("schemaVersion") == 1
@@ -5569,7 +5569,7 @@ def test_27_v26_folds_persist_and_remaining_views(browser):
                 noOverlap: br.right <= ar.left + 0.5 && br.left >= tr.left - 0.5,
                 topbarH: Math.round(or.height), heroVisible: !!(hr && hr.width > 0 && hr.height > 0 && hr.right <= innerWidth + 1) };
             }""")
-            assert vgeo and vgeo["badge"] == "v2.8.0" and vgeo["hero"] == "v2.8.0" and vgeo["visible"] and vgeo["inside"] and vgeo["noOverlap"] and vgeo["topbarH"] <= 84 and vgeo["heroVisible"], (w, theme, "version badge", vgeo)
+            assert vgeo and vgeo["badge"] == "v2.9.0" and vgeo["hero"] == "v2.9.0" and vgeo["visible"] and vgeo["inside"] and vgeo["noOverlap"] and vgeo["topbarH"] <= 84 and vgeo["heroVisible"], (w, theme, "version badge", vgeo)
             for route in ["codes", "research", "history"]:
                 t.goto(route)
                 tp.mouse.move(5, 5)
@@ -5689,16 +5689,16 @@ def test_28_v27_codes607_and_mobile_rail(browser):
 
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
     assert page.title() == "홈 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
-    assert 'href="css/styles.css?v=2.8.0"' in html and 'src="js/app.js?v=2.8.0"' in html
+    assert 'href="css/styles.css?v=2.9.0"' in html and 'src="js/app.js?v=2.9.0"' in html
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.8.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.9.0-r1" in sw_src
     for f in ["js/data/codes-607.js", "js/data/recon-300.js", "js/data/merge-78.js", "js/data/pending-150.js"]:
         assert f"./{f}" in sw_src, f"sw.js PRECACHE에 {f} 누락"
         assert (APP_DIR / f).exists(), f
-    assert "v2.8.0" in page.locator(".side-foot-meta").inner_text()
+    assert "v2.9.0" in page.locator(".side-foot-meta").inner_text()
 
     # ── ① 데이터 모듈: 607건 무손실(원본 CSV·HTML·XLSX 대조) ──
     data = page.evaluate("""async () => {
@@ -5919,9 +5919,9 @@ def test_28_v27_codes607_and_mobile_rail(browser):
         assert mp.locator("#rail").is_visible() and not mp.locator("#sidebar").is_visible()
         g = _assert_rail_fixed(mp, w, h, f"{w}-home")
         assert 44 <= g["right"] - g["left"] <= 52
-        # 상단 헤더: 쉬운 한글 제목 + v2.8.0 배지가 겹침·넘침 없이 보인다
+        # 상단 헤더: 쉬운 한글 제목 + v2.9.0 배지가 겹침·넘침 없이 보인다
         vb = mp.evaluate("""() => { const b=document.querySelector('[data-testid="app-version-badge"]'); const t=document.getElementById('pageTitle'); const ar=document.querySelector('.topbar-actions').getBoundingClientRect(); const br=b.getBoundingClientRect(); const tr=t.getBoundingClientRect(); return { badge:b.innerText.trim(), title:t.innerText.trim(), vis: br.width>0 && br.height>0 && br.right<=ar.left+0.5 && br.left>=tr.left-0.5 && br.right<=innerWidth+1, topbarH: Math.round(document.querySelector('.topbar').getBoundingClientRect().height) }; }""")
-        assert vb["badge"] == "v2.8.0" and vb["vis"] and vb["topbarH"] <= 84, (w, vb)
+        assert vb["badge"] == "v2.9.0" and vb["vis"] and vb["topbarH"] <= 84, (w, vb)
         # 9개 메뉴 전부 레일로 이동
         for r, easy_title in [("dashboard", "홈"), ("studio", "스튜디오"), ("codes", "비밀 코드"), ("library", "라이브러리"), ("image", "이미지"), ("experiment", "실험 랩"), ("research", "자료 조사"), ("history", "내 기록"), ("settings", "설정")]:
             mp.click(f'#rail [data-rail-route="{r}"]')
@@ -5937,7 +5937,7 @@ def test_28_v27_codes607_and_mobile_rail(browser):
         assert mp.locator('[data-testid="codes-607-panel"]').is_visible()
         m.close()
 
-    # ── ⑤ 9개 화면 전부 × 320/360/390/1280 × 라이트/다크: 넘침 0 · 대비 4.5:1↑ · 단어 중간 줄바꿈 0 · 배지 1곳 · 헤더 v2.8.0 · 콘솔 오류 0 ──
+    # ── ⑤ 9개 화면 전부 × 320/360/390/1280 × 라이트/다크: 넘침 0 · 대비 4.5:1↑ · 단어 중간 줄바꿈 0 · 배지 1곳 · 헤더 v2.9.0 · 콘솔 오류 0 ──
     routes = ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]
     for (w, h, themes) in [(320, 568, ["light", "dark"]), (360, 800, ["light", "dark"]), (390, 844, ["light", "dark"]), (1280, 800, ["light", "dark"])]:
         t = Session(browser, viewport={"width": w, "height": h})
@@ -5957,7 +5957,7 @@ def test_28_v27_codes607_and_mobile_rail(browser):
                 badges = tp.evaluate(BADGE_COUNT_JS)
                 assert len(badges) == 1, (w, theme, r, badges)
                 vb2 = tp.evaluate("""() => { const b=document.querySelector('[data-testid="app-version-badge"]'); const ar=document.querySelector('.topbar-actions').getBoundingClientRect(); const t=document.getElementById('pageTitle').getBoundingClientRect(); const br=b.getBoundingClientRect(); return { badge:b.innerText.trim(), vis: br.width>0 && br.height>0 && br.left>=0 && br.right<=innerWidth+1 && br.right<=ar.left+0.5 && br.left>=t.left-0.5 }; }""")
-                assert vb2["badge"] == "v2.8.0" and vb2["vis"], (w, theme, r, vb2)
+                assert vb2["badge"] == "v2.9.0" and vb2["vis"], (w, theme, r, vb2)
                 if w < 960:
                     tc = tp.evaluate(TOUCH_JS)
                     assert not tc, (w, theme, r, tc[:5])
@@ -6027,16 +6027,16 @@ def test_29_v28_home_wrap_codes_fav_and_reco_toggle(browser):
     # ── ① 버전·자산·링크 미리보기 ──
     s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
     page = s.page
-    assert page.evaluate("() => window.NOAH_LAB.version") == "2.8.0"
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
     assert page.title() == "홈 · NOAH AI PROMPT LAB", page.title()
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
-    assert 'href="css/styles.css?v=2.8.0"' in html and 'src="js/app.js?v=2.8.0"' in html
+    assert 'href="css/styles.css?v=2.9.0"' in html and 'src="js/app.js?v=2.9.0"' in html
     sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
-    assert "noah-prompt-lab-v2.8.0-r1" in sw_src
+    assert "noah-prompt-lab-v2.9.0-r1" in sw_src
     head_no_asset_q = "\n".join(l for l in html.split("<body>")[0].splitlines() if "styles.css?v=" not in l)
-    assert "2.8.0" not in head_no_asset_q, "title·og에 버전이 들어가면 안 됨"
-    assert "2.8.0" not in (APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8")
-    assert "v2.8.0" in page.locator(".side-foot-meta").inner_text()
+    assert "2.9.0" not in head_no_asset_q, "title·og에 버전이 들어가면 안 됨"
+    assert "2.9.0" not in (APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8")
+    assert "v2.9.0" in page.locator(".side-foot-meta").inner_text()
 
     # ── ② 홈 「한눈에 보기」: 보조 설명이 제목 아래 둘째 줄, 320·360·390·1280 잘림 0 ──
     for (w, h) in [(320, 568), (360, 800), (390, 844), (1280, 800)]:
@@ -6178,7 +6178,7 @@ def test_29_v28_home_wrap_codes_fav_and_reco_toggle(browser):
     assert excluded_code not in pv[0]["recCodes"], (excluded_code, pv[0]["recCodes"])
     s.close()
 
-    # ── ⑦ 전 화면 × 320/360/390/1280 × 라이트/다크: 넘침 0 · 대비 4.5:1↑ · 터치 44px↑ · 단어 중간 줄바꿈 0 · 배지 1곳 · 헤더 v2.8.0 · 콘솔 오류 0 ──
+    # ── ⑦ 전 화면 × 320/360/390/1280 × 라이트/다크: 넘침 0 · 대비 4.5:1↑ · 터치 44px↑ · 단어 중간 줄바꿈 0 · 배지 1곳 · 헤더 v2.9.0 · 콘솔 오류 0 ──
     def assert_screen(tp, w, theme, tag, mobile_touch):
         _wait_no_toast(tp)
         ov = tp.evaluate(OVERFLOW_JS); cf = tp.evaluate(CONTRAST_JS); mw = tp.evaluate(MIDWORD_JS)
@@ -6188,7 +6188,7 @@ def test_29_v28_home_wrap_codes_fav_and_reco_toggle(browser):
         badges = tp.evaluate(BADGE_COUNT_JS)
         assert len(badges) == 1, (w, theme, tag, badges)
         vb = tp.evaluate("""() => { const b=document.querySelector('[data-testid="app-version-badge"]'); const ar=document.querySelector('.topbar-actions').getBoundingClientRect(); const t=document.getElementById('pageTitle').getBoundingClientRect(); const br=b.getBoundingClientRect(); return { badge:b.innerText.trim(), vis: br.width>0 && br.height>0 && br.left>=0 && br.right<=innerWidth+1 && br.right<=ar.left+0.5 && br.left>=t.left-0.5 }; }""")
-        assert vb["badge"] == "v2.8.0" and vb["vis"], (w, theme, tag, vb)
+        assert vb["badge"] == "v2.9.0" and vb["vis"], (w, theme, tag, vb)
         if mobile_touch:
             tc = tp.evaluate(TOUCH_JS)
             assert not tc, (w, theme, tag, tc[:4])
@@ -6224,6 +6224,303 @@ def test_29_v28_home_wrap_codes_fav_and_reco_toggle(browser):
             assert_screen(tp, w, theme, "studio-reco-toggle", w < 960)
             if w < 960:
                 _assert_rail_fixed(tp, w, h, f"{w}-{theme}-studio-reco-toggle")
+        t.close()
+
+
+@test
+def test_30_v29_backup_prefs_copy_diff_and_reco_memory(browser):
+    ROUTES = ["dashboard", "studio", "codes", "library", "image", "experiment", "research", "history", "settings"]
+
+    # ── ① 버전·자산·링크 미리보기 ──
+    s = Session(browser, permissions=["clipboard-read", "clipboard-write"])
+    page = s.page
+    assert page.evaluate("() => window.NOAH_LAB.version") == "2.9.0"
+    assert page.title() == "홈 · NOAH AI PROMPT LAB", page.title()
+    html = (APP_DIR / "index.html").read_text(encoding="utf-8")
+    assert 'href="css/styles.css?v=2.9.0"' in html and 'src="js/app.js?v=2.9.0"' in html
+    sw_src = (APP_DIR / "sw.js").read_text(encoding="utf-8")
+    assert "noah-prompt-lab-v2.9.0-r1" in sw_src
+    head_no_asset_q = "\n".join(l for l in html.split("<body>")[0].splitlines() if "styles.css?v=" not in l)
+    assert "2.9.0" not in head_no_asset_q, "title·og에 버전이 들어가면 안 됨"
+    assert "2.9.0" not in (APP_DIR / "manifest.webmanifest").read_text(encoding="utf-8")
+    assert "v2.9.0" in page.locator(".side-foot-meta").inner_text()
+    assert page.evaluate("() => window.NOAH_LAB.getState().studioRecoExcluded") == []
+
+    # ── ② 607건 별표·최근 복사: 백업에 선택 필드 codes607Prefs 포함, 복원 미리보기/병합/덮어쓰기, 구버전 백업 호환 ──
+    s.goto("codes")
+    page.wait_for_selector('[data-testid="codes-607-panel"]')
+    page.locator('[data-testid="code607-fav"]').first.click(); page.wait_for_timeout(200)
+    page.locator('[data-testid="code607-copy"]').first.click(); page.wait_for_timeout(350)
+    prefs_key = "noah_prompt_lab_codes607_v1"
+    prefs0 = json.loads(page.evaluate("() => localStorage.getItem('" + prefs_key + "')"))
+    assert prefs0 == {"favorites": ["NOAH-0001"], "recent": ["NOAH-0001"]}, prefs0
+
+    bak_txt = page.evaluate("async () => { const m = await import('./js/store.js'); return JSON.stringify(m.buildBackup()); }")
+    bak = json.loads(bak_txt)
+    assert bak["app"] == "noah-ai-prompt-lab" and bak["schemaVersion"] == 1, (bak.get("app"), bak.get("schemaVersion"))
+    assert bak["codes607Prefs"] == {"favorites": ["NOAH-0001"], "recent": ["NOAH-0001"]}, bak.get("codes607Prefs")
+    assert bak["data"]["schemaVersion"] == 1
+    assert "codes607Prefs" not in bak["data"] and not any("607" in k for k in bak["data"].keys()), list(bak["data"].keys())
+    assert bak["data"].get("studioRecoExcluded") == [], bak["data"].get("studioRecoExcluded")
+    # 전용 키(localStorage)에는 그대로, 앱 상태에는 607 키가 없음
+    st_raw0 = json.loads(page.evaluate("() => localStorage.getItem('noah_prompt_lab_v1') || '{}'"))
+    assert st_raw0.get("schemaVersion", 1) == 1 and not any("607" in k for k in st_raw0.keys()), list(st_raw0.keys())
+
+    # 현재 기록을 다르게 바꿔 둔 뒤(별표: NOAH-0002, NOAH-0001 · 최근: NOAH-0002, NOAH-0001)
+    page.locator('[data-testid="code607-fav"]').nth(1).click(); page.wait_for_timeout(200)
+    page.locator('[data-testid="code607-copy"]').nth(1).click(); page.wait_for_timeout(350)
+    prefs_cur = json.loads(page.evaluate("() => localStorage.getItem('" + prefs_key + "')"))
+    assert prefs_cur == {"favorites": ["NOAH-0002", "NOAH-0001"], "recent": ["NOAH-0002", "NOAH-0001"]}, prefs_cur
+
+    # 백업에 새 항목(NOAH-0003)을 하나 더해 병합 미리보기·병합 복원
+    bak2 = json.loads(json.dumps(bak))
+    bak2["codes607Prefs"] = {"favorites": ["NOAH-0001", "NOAH-0003"], "recent": ["NOAH-0003", "NOAH-0001"]}
+    s.goto("settings")
+    page.fill("#restoreText", json.dumps(bak2, ensure_ascii=False))
+    page.click('[data-testid="restore-preview-btn"]')
+    page.wait_for_selector('[data-testid="restore-codes607"]')
+    page.wait_for_timeout(200)
+    r607 = page.locator('[data-testid="restore-codes607"]').inner_text()
+    assert "백업에 별표 2개" in r607 and "최근 복사 2개" in r607, r607
+    assert "별표 +1" in r607 and "최근 복사 +1" in r607, r607
+    page.click('[data-testid="restore-merge"]')
+    click_confirm(page)
+    page.wait_for_timeout(300)
+    prefs_merged = json.loads(page.evaluate("() => localStorage.getItem('" + prefs_key + "')"))
+    assert prefs_merged == {"favorites": ["NOAH-0002", "NOAH-0001", "NOAH-0003"], "recent": ["NOAH-0002", "NOAH-0001", "NOAH-0003"]}, prefs_merged
+    assert s.state()["studioRecoExcluded"] == []
+
+    # 구버전 백업(codes607Prefs 없음): 경고 없이 호환, 병합·덮어쓰기 모두 현재 607 기록 유지
+    bak_old = json.loads(json.dumps(bak2))
+    bak_old.pop("codes607Prefs")
+    page.fill("#restoreText", json.dumps(bak_old, ensure_ascii=False))
+    page.click('[data-testid="restore-preview-btn"]')
+    page.wait_for_selector('[data-testid="restore-codes607"]')
+    page.wait_for_timeout(200)
+    r_old = page.locator('[data-testid="restore-codes607"]').inner_text()
+    assert "구버전 백업" in r_old and "그대로 둡니다" in r_old, r_old
+    assert page.locator('[data-testid="restore-preview"] .notice-warn').count() == 0, "구버전 백업에 경고가 나오면 안 됨"
+    page.click('[data-testid="restore-merge"]')
+    click_confirm(page)
+    page.wait_for_timeout(300)
+    assert json.loads(page.evaluate("() => localStorage.getItem('" + prefs_key + "')")) == prefs_merged, "구버전 병합이 현재 607 기록을 바꾸면 안 됨"
+    # 구버전 백업으로 덮어쓰기 → 현재 607 기록 유지
+    page.fill("#restoreText", json.dumps(bak_old, ensure_ascii=False))
+    page.click('[data-testid="restore-preview-btn"]')
+    page.wait_for_selector('[data-testid="restore-codes607"]')
+    page.wait_for_timeout(200)
+    page.click('[data-testid="restore-overwrite"]')
+    click_confirm(page)
+    page.wait_for_timeout(350)
+    assert json.loads(page.evaluate("() => localStorage.getItem('" + prefs_key + "')")) == prefs_merged, "구버전 덮어쓰기가 현재 607 기록을 지우면 안 됨"
+    assert "현재 기록은 유지" in page.locator("#toast-root").inner_text()
+
+    # 새 백업으로 덮어쓰기 → 607 기록이 백업 값으로 교체
+    page.fill("#restoreText", bak_txt)
+    page.click('[data-testid="restore-preview-btn"]')
+    page.wait_for_selector('[data-testid="restore-codes607"]')
+    page.wait_for_timeout(200)
+    page.click('[data-testid="restore-overwrite"]')
+    click_confirm(page)
+    page.wait_for_timeout(350)
+    prefs_ow = json.loads(page.evaluate("() => localStorage.getItem('" + prefs_key + "')"))
+    assert prefs_ow == {"favorites": ["NOAH-0001"], "recent": ["NOAH-0001"]}, prefs_ow
+    assert "607건 별표 1개" in page.locator("#toast-root").inner_text()
+    # 화면에도 바로 반영: 607 탭 첫 카드 별표 켜짐 · 최근 복사 칩 1개
+    s.goto("codes")
+    page.wait_for_selector('[data-testid="codes-607-panel"]')
+    page.wait_for_timeout(250)
+    assert page.locator('[data-testid="code607-fav"]').first.get_attribute("aria-pressed") == "true"
+    assert page.locator('[data-testid="code607-recent-chip"]').count() == 1
+
+    # ── ③ 「내 코드」 쉬운 검색 + 사본 「원본 사본 · NOAH-####」 배지 + 상세 원본 비교 ──
+    orig_builtin = page.evaluate("async () => JSON.stringify((await import('./js/data/codes-607.js')).CODES_607)")
+    assert len(orig_builtin) > 100000
+    page.locator('[data-testid="code607-detail"]').first.click()
+    page.wait_for_selector('[data-testid="code607-detail-modal"]')
+    page.click('[data-testid="code607-copy-to-mine"]'); page.wait_for_timeout(500)
+    assert page.locator("#codeForm").count() == 1 and page.input_value("#cfCode") == "NOAH-0001"
+    page.fill("#cfName", "내 사본 이름")
+    page.fill("#cfDesc", "내가 고친 설명")
+    page.click('[data-testid="code-save"]'); page.wait_for_timeout(450)
+    st = s.state()
+    assert len(st["codes"]) == 1 and st["codes"][0]["copyOf"] == "NOAH-0001" and st["codes"][0]["name"] == "내 사본 이름", st["codes"]
+    copy_id = st["codes"][0]["id"]
+    card = page.locator('.code-card[data-code-id="%s"]' % copy_id)
+    assert card.locator('[data-testid="copy-origin-badge"]').inner_text().strip() == "원본 사본 · NOAH-0001"
+    assert "2개" in card.locator('[data-testid="copy-diff-count"]').inner_text()
+    assert "초성" in page.locator('[data-testid="codes-mine-search-hint"]').inner_text()
+
+    def mine_count():
+        return page.locator('section[aria-label="코드 목록"] article.code-card').count()
+
+    # 검색: 하이픈 무시(noah0001) · 공백 무시(내사본) · 초성(ㅅㅂ → 사본)
+    page.fill("#codeSearch", "noah0001"); page.wait_for_timeout(300)
+    assert mine_count() == 1, mine_count()
+    page.fill("#codeSearch", "내사본"); page.wait_for_timeout(300)
+    assert mine_count() == 1, mine_count()
+    page.fill("#codeSearch", "ㅅㅂ"); page.wait_for_timeout(300)
+    assert mine_count() == 1 and "내 사본 이름" in page.locator('section[aria-label="코드 목록"]').inner_text(), mine_count()
+    page.fill("#codeSearch", ""); page.wait_for_timeout(300)
+    # 일반 코드 하나 추가해 초성 검색을 다시 확인(TEST-01 · 테스트 코드)
+    page.click('[data-testid="code-add-toggle"]'); page.wait_for_timeout(200)
+    page.fill("#cfCode", "TEST-01"); page.fill("#cfName", "테스트 코드"); page.fill("#cfDesc", "검색 확인용")
+    page.click('[data-testid="code-save"]'); page.wait_for_timeout(350)
+    assert len(s.state()["codes"]) == 2
+    page.fill("#codeSearch", "ㅌㅅㅌ"); page.wait_for_timeout(300)
+    assert mine_count() == 1 and "테스트 코드" in page.locator('section[aria-label="코드 목록"]').inner_text(), mine_count()
+    page.fill("#codeSearch", "noah0001"); page.wait_for_timeout(300)
+    assert mine_count() == 1, mine_count()
+    page.fill("#codeSearch", ""); page.wait_for_timeout(300)
+    assert mine_count() == 2
+
+    # 상세 보기: 원본과 달라진 점(이름·설명 2개) + 원본 자세히 보기로 607 원본 모달
+    page.locator('.code-card[data-code-id="%s"] [data-testid="code-detail-btn"]' % copy_id).click()
+    page.wait_for_selector('[data-testid="copy-origin-compare"]'); page.wait_for_timeout(200)
+    rows = page.locator('[data-testid="copy-diff-row"]')
+    assert rows.count() == 2, rows.count()
+    diff_txt = page.locator('[data-testid="copy-origin-compare"]').inner_text()
+    assert "HUMAN" in diff_txt and "내 사본 이름" in diff_txt and "내가 고친 설명" in diff_txt, diff_txt
+    assert page.locator('[data-testid="code-detail-copy-badge"]').inner_text().strip() == "원본 사본 · NOAH-0001"
+    page.click('[data-testid="copy-origin-open"]')
+    page.wait_for_selector('[data-testid="code607-detail-modal"]'); page.wait_for_timeout(200)
+    assert "NOAH-0001" in page.locator('[data-testid="code607-detail-modal"]').inner_text()
+    page.keyboard.press("Escape"); page.wait_for_timeout(200)
+    assert page.locator(".modal-backdrop").count() == 0
+
+    # 원본 그대로 복사한 사본(NOAH-0002)은 「달라진 점 없음」
+    page.click('[data-testid="codes-tab-all"]'); page.wait_for_selector('[data-testid="codes-607-panel"]'); page.wait_for_timeout(200)
+    page.locator('.code-card[data-code-id="NOAH-0002"] [data-testid="code607-detail"]').click()
+    page.wait_for_selector('[data-testid="code607-detail-modal"]')
+    page.click('[data-testid="code607-copy-to-mine"]'); page.wait_for_timeout(450)
+    page.click('[data-testid="code-save"]'); page.wait_for_timeout(400)
+    same_copy = [c for c in s.state()["codes"] if c["code"] == "NOAH-0002"][0]
+    assert same_copy["copyOf"] == "NOAH-0002"
+    same_card = page.locator('.code-card[data-code-id="%s"]' % same_copy["id"])
+    assert same_card.locator('[data-testid="copy-origin-badge"]').inner_text().strip() == "원본 사본 · NOAH-0002"
+    assert "0개" in same_card.locator('[data-testid="copy-diff-count"]').inner_text()
+    same_card.locator('[data-testid="code-detail-btn"]').click()
+    page.wait_for_selector('[data-testid="copy-diff-none"]'); page.wait_for_timeout(200)
+    assert "달라진 점이 없습니다" in page.locator('[data-testid="copy-origin-compare"]').inner_text()
+    page.keyboard.press("Escape"); page.wait_for_timeout(200)
+    after_builtin = page.evaluate("async () => JSON.stringify((await import('./js/data/codes-607.js')).CODES_607)")
+    assert after_builtin == orig_builtin, "내장 607건 원본이 바뀌면 안 됨"
+
+    # ── ④ Studio 추천 「빼기」 기억 — 다시 조립해도 안 나오고, 「제외 초기화」로 복귀 ──
+    s.goto("studio")
+    page.fill("#studioRequest", "인스타그램 인물 화보 4컷 프롬프트 설계")
+    page.click('[data-testid="studio-assemble"]')
+    page.wait_for_selector("#studioResult"); page.wait_for_selector('[data-testid="studio-recs"]'); page.wait_for_timeout(400)
+    res0 = page.input_value("#studioResult")
+    ids0 = page.evaluate("() => [...document.querySelectorAll('[data-testid=\"studio-recs\"] .rec-item .code-id')].map(e => e.innerText.trim())")
+    assert len(ids0) == 4, ids0
+    excluded_id = ids0[0]
+    key0 = "b:" + excluded_id
+    page.locator('[data-testid="rec-toggle-0"]').click(); page.wait_for_timeout(350)
+    assert s.state()["studioRecoExcluded"] == [key0], s.state()["studioRecoExcluded"]
+    assert excluded_id not in page.input_value("#studioResult")
+    assert "제외 초기화" in page.locator("#toast-root").inner_text()
+    assert page.locator('[data-testid="reco-memory-note"]').count() == 1
+    assert "기억한 코드 1개" in page.locator('[data-testid="reco-memory-note"]').inner_text()
+    # 다시 조립해도 뺀 코드가 나오지 않는다
+    page.click('[data-testid="studio-assemble"]'); page.wait_for_timeout(450)
+    res1 = page.input_value("#studioResult")
+    ids1 = page.evaluate("() => [...document.querySelectorAll('[data-testid=\"studio-recs\"] .rec-item .code-id')].map(e => e.innerText.trim())")
+    assert excluded_id not in ids1 and excluded_id not in res1, (excluded_id, ids1)
+    assert len(ids1) == 4 and ids1 != ids0, ids1
+    assert page.locator('[data-testid="reco-memory-note"]').is_visible()
+    # 새로고침(새 세션) 뒤에도 기억이 남아 다시 조립 시 빠진다
+    page.reload(wait_until="load")
+    page.wait_for_selector('#main [data-view]', timeout=15000); page.wait_for_timeout(600)
+    s.goto("studio")
+    page.fill("#studioRequest", "인스타그램 인물 화보 4컷 프롬프트 설계")
+    page.click('[data-testid="studio-assemble"]')
+    page.wait_for_selector("#studioResult"); page.wait_for_selector('[data-testid="studio-recs"]'); page.wait_for_timeout(450)
+    assert s.state()["studioRecoExcluded"] == [key0]
+    ids2 = page.evaluate("() => [...document.querySelectorAll('[data-testid=\"studio-recs\"] .rec-item .code-id')].map(e => e.innerText.trim())")
+    assert excluded_id not in ids2 and excluded_id not in page.input_value("#studioResult"), (excluded_id, ids2)
+    # 백업에 추천 제외 기억도 포함된다
+    bak_mem = json.loads(page.evaluate("async () => { const m = await import('./js/store.js'); return JSON.stringify(m.buildBackup()); }"))
+    assert bak_mem["data"]["studioRecoExcluded"] == [key0], bak_mem["data"].get("studioRecoExcluded")
+    # 「제외 초기화」 → 뺐던 코드가 다시 추천에 돌아오고 결과도 처음과 같다
+    page.click('[data-testid="reco-memory-reset"]'); page.wait_for_timeout(500)
+    assert s.state()["studioRecoExcluded"] == []
+    assert page.locator('[data-testid="reco-memory-note"]').count() == 0
+    ids3 = page.evaluate("() => [...document.querySelectorAll('[data-testid=\"studio-recs\"] .rec-item .code-id')].map(e => e.innerText.trim())")
+    assert len(ids3) == 4 and excluded_id in ids3, ids3
+    assert page.input_value("#studioResult") == res0
+    # 「다시 넣기」는 기억도 함께 지운다
+    page.locator('[data-testid="rec-toggle-0"]').click(); page.wait_for_timeout(300)
+    assert s.state()["studioRecoExcluded"] == [key0]
+    page.locator('[data-testid="rec-toggle-0"]').click(); page.wait_for_timeout(300)
+    assert s.state()["studioRecoExcluded"] == []
+    assert page.input_value("#studioResult") == res0
+    s.close()
+
+    # ── ⑤ 전 화면 × 320/360/390/1280 × 라이트/다크: 넘침 0 · 대비 4.5:1↑ · 터치 44px↑ · 단어 중간 줄바꿈 0 · 배지 1곳 · 헤더 v2.9.0 + v2.9 새 상태 ──
+    def assert_screen(tp, w, theme, tag, mobile_touch):
+        _wait_no_toast(tp)
+        ov = tp.evaluate(OVERFLOW_JS); cf = tp.evaluate(CONTRAST_JS); mw = tp.evaluate(MIDWORD_JS)
+        assert ov["scrollWidth"] <= ov["innerWidth"] + 1 and ov["bodyScroll"] <= ov["innerWidth"] + 1 and not ov["offenders"], (w, theme, tag, ov)
+        assert not cf, (w, theme, tag, cf[:4])
+        assert not mw, (w, theme, tag, mw[:4])
+        badges = tp.evaluate(BADGE_COUNT_JS)
+        assert len(badges) == 1, (w, theme, tag, badges)
+        vb = tp.evaluate("""() => { const b=document.querySelector('[data-testid="app-version-badge"]'); const ar=document.querySelector('.topbar-actions').getBoundingClientRect(); const t=document.getElementById('pageTitle').getBoundingClientRect(); const br=b.getBoundingClientRect(); return { badge:b.innerText.trim(), vis: br.width>0 && br.height>0 && br.left>=0 && br.right<=innerWidth+1 && br.right<=ar.left+0.5 && br.left>=t.left-0.5 }; }""")
+        assert vb["badge"] == "v2.9.0" and vb["vis"], (w, theme, tag, vb)
+        if mobile_touch:
+            tc = tp.evaluate(TOUCH_JS)
+            assert not tc, (w, theme, tag, tc[:4])
+
+    for (w, h, themes) in [(320, 568, ["light", "dark"]), (360, 800, ["light", "dark"]), (390, 844, ["light", "dark"]), (1280, 800, ["light", "dark"])]:
+        t = Session(browser, viewport={"width": w, "height": h}, permissions=["clipboard-read", "clipboard-write"])
+        tp = t.page
+        # 준비: 607건 첫 코드를 내 코드 사본으로 복사해 편집(NOAH-0001 → 내 사본 이름)
+        t.goto("codes")
+        tp.wait_for_selector('[data-testid="codes-607-panel"]')
+        tp.locator('[data-testid="code607-detail"]').first.click()
+        tp.wait_for_selector('[data-testid="code607-detail-modal"]')
+        tp.click('[data-testid="code607-copy-to-mine"]'); tp.wait_for_timeout(450)
+        tp.fill("#cfName", "내 사본 이름")
+        tp.click('[data-testid="code-save"]'); tp.wait_for_timeout(350)
+        for theme in themes:
+            t.goto("settings")
+            tp.click(f'[data-testid="theme-{theme}"]'); tp.wait_for_timeout(150)
+            _wait_no_toast(tp)
+            for r in ROUTES:
+                t.goto(r)
+                assert_screen(tp, w, theme, r, w < 960)
+                if w < 960:
+                    _assert_rail_fixed(tp, w, h, f"{w}-{theme}-{r}")
+            # 새 UI 상태 ①: 내 코드 탭 — 사본 배지·다른 항목 수
+            t.goto("codes")
+            tp.click('[data-testid="codes-tab-mine"]')
+            tp.wait_for_selector('[data-testid="copy-origin-badge"]')
+            assert_screen(tp, w, theme, "codes-mine-copy", w < 960)
+            if w < 960:
+                _assert_rail_fixed(tp, w, h, f"{w}-{theme}-codes-mine-copy")
+            # 새 UI 상태 ②: 설정 복원 미리보기 — 607건 별표·최근 복사 안내
+            t.goto("settings")
+            bak_txt = tp.evaluate("async () => { const m = await import('./js/store.js'); return JSON.stringify(m.buildBackup()); }")
+            tp.fill("#restoreText", bak_txt)
+            tp.click('[data-testid="restore-preview-btn"]')
+            tp.wait_for_selector('[data-testid="restore-codes607"]'); tp.wait_for_timeout(250)
+            assert_screen(tp, w, theme, "settings-restore-607", w < 960)
+            if w < 960:
+                _assert_rail_fixed(tp, w, h, f"{w}-{theme}-settings-restore-607")
+            tp.click('[data-act="cancel-restore"]'); tp.wait_for_timeout(150)
+            # 새 UI 상태 ③: Studio 추천 제외 기억 안내
+            t.goto("studio")
+            tp.fill("#studioRequest", "인스타그램 인물 화보 4컷 프롬프트 설계")
+            tp.click('[data-testid="studio-assemble"]')
+            tp.wait_for_selector("#studioResult"); tp.wait_for_selector('[data-testid="studio-recs"]'); tp.wait_for_timeout(350)
+            tp.locator('[data-testid="rec-toggle-0"]').click(); tp.wait_for_timeout(300)
+            tp.click('[data-testid="studio-assemble"]'); tp.wait_for_timeout(450)
+            assert tp.locator('[data-testid="reco-memory-note"]').count() == 1
+            assert_screen(tp, w, theme, "studio-reco-memory", w < 960)
+            if w < 960:
+                _assert_rail_fixed(tp, w, h, f"{w}-{theme}-studio-reco-memory")
+            tp.locator('[data-testid="reco-memory-reset"]').click(); tp.wait_for_timeout(400)
         t.close()
 
 

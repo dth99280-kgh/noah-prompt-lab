@@ -553,6 +553,25 @@ v2.2 라이브 스크린샷에서 직접 잡은 결함 3가지(데스크톱 중�
 - **버전**: `APP_VERSION = '2.8.0'`, `index.html` 자산 쿼리 `?v=2.8.0`, `sw.js` 캐시 `noah-prompt-lab-v2.8.0-r1`(셸 36개 유지). `<title>`·`og:*`·`manifest.name`에는 버전 없음 유지. 신규 `test_29_v28_home_wrap_codes_fav_and_reco_toggle` 추가(총 29개) + 기존 01~28의 버전 문자열 갱신, `live_verify.py`를 v2.8 검증·대표 스크린샷(`noah-prompt-lab-v28-live-{mobile390-home,mobile320-home,mobile390-codes-fav,mobile390-studio-reco-toggle,desktop-home}.png`)으로 갱신.
 - **한계**: 607건 별표·최근 복사 기록은 앱 백업 JSON(`noah_prompt_lab_v1`)에 포함되지 않는 별도 기기 로컬 키다(다른 기기로 넘어가지 않음). 사본 편집은 내 코드 탭의 사본만 바꾸며 원본 607건의 정의 원문 미검증 상태는 그대로다. 초성 검색은 이름·별칭·설명의 한글 낱말 첫 자음 기준이며 로마자·오타 보정은 하지 않는다. 추천 「빼기」는 현재 조립 회차에만 적용되고 다시 조립하면 초기화된다. 실기기(안드로이드 크롬·iOS 사파리) 미검증(Chromium 뷰포트 320·360·390·1280 에뮬레이션만).
 
+## 7-19. v2.9 변경 사항 (2026-12-24)
+
+607건 별표·최근 복사를 JSON 전체 백업에 연결 + 「내 코드」 쉬운 검색·사본 원본 비교 + Studio 추천 「빼기」 기억. 원본 7개 파일과 `js/data/*.js`(607건 등)는 한 글자도 수정하지 않음.
+
+- **① 607건 별표·최근 복사 백업/복원 (`js/store.js` · `js/views/settings.js` · `js/views/codes.js`)**
+  - `buildBackup()`이 최상위 **선택 필드 `codes607Prefs: { favorites, recent }`** 를 함께 내보낸다. 앱 상태(`data`, `schemaVersion: 1`)와 전용 키(`noah_prompt_lab_codes607_v1`) 구조는 그대로.
+  - `validateBackup()`이 `codes607Prefs`를 정규화(문자열만·중복 제거·최근 8개)하고 미리보기 숫자 칸(607건 별표 · 607건 최근 복사)과 **새 별표/최근 복사 수**를 계산한다. 필드가 없는 구버전 백업은 경고 없이 호환(현재 기록 유지).
+  - 병합: 별표 합집합(기존 유지 + 새 별표), 최근 복사 합치고 8개 상한. 덮어쓰기: 백업에 필드가 있으면 교체, 없으면 현재 기록 유지. 복원 미리보기의 숫자 칸 이름은 쉬운 한국어로 바꿔 320px에서도 단어가 중간에서 끊기지 않는다.
+  - 상태에 `studioRecoExcluded`(추천 제외 기억) 추가 — 병합은 합집합·덮어쓰기는 교체(구버전 백업이면 빈 배열)·백업 포함.
+- **② 「내 코드」 쉬운 검색 + 사본 배지·원본 비교 (`js/views/codes.js`)**
+  - 공용 `matchesCodeSearch()`(ID·코드·이름·별칭·설명·분류·출처·태그, 공백·하이픈 무시, 한글 초성)를 내 코드 탭에도 적용.
+  - 607건에서 복사한 사본은 `copyOf`를 저장하고 카드에 **「원본 사본 · NOAH-####」** 배지 + 「원본과 다른 항목 N개」 표시. 상세 모달 맨 위에 **「원본과 달라진 점」** 표(바뀐 항목만 원본 → 사본, 달라진 것이 없으면 「달라진 점이 없습니다」)와 「원본 자세히 보기」 버튼. 내장 607건 원본은 불변(테스트로 확인).
+- **③ Prompt Studio 추천 「빼기」 기억 (`js/views/studio.js` · `js/store.js`)**
+  - 「빼기」로 뺀 추천 코드 키(`b:NOAH-####` · `m:code-…`)를 `studioRecoExcluded`에 저장해 다시 조립·새로고침 뒤에도 추천에 나오지 않는다. 「다시 넣기」는 기억에서도 제거.
+  - 추천 카드 아래에 「전에 「빼기」로 기억한 코드 N개 … **제외 초기화**」 안내와 버튼. 초기화하면 뺐던 코드가 다시 추천되어 처음 조립 결과와 같아진다.
+- **④ 레퍼런스 수집**: `/workspace/research/noah-prompt-lab-v2.9-refs.md` — Threads(T189~T202) · GitHub(G197~G217) · 공개 문서(W168~W174). 인스타그램은 로그인 셸만 반환(484,775·484,783바이트, 캡션 0건)되어 새 자료 0건.
+- **버전**: `APP_VERSION = '2.9.0'`, `index.html` 자산 쿼리 `?v=2.9.0`, `sw.js` 캐시 `noah-prompt-lab-v2.9.0-r1`(셸 36개 유지). `<title>`·`og:*`·`manifest.name`에는 버전 없음 유지. 신규 `test_30_v29_backup_prefs_copy_diff_and_reco_memory` 추가(총 30개) + 기존 01~29의 버전 문자열 갱신, `live_verify.py`를 v2.9 검증·대표 스크린샷(`noah-prompt-lab-v29-live-{mobile390-my-codes-diff,mobile390-settings-backup,mobile390-studio-reco-memory,desktop-settings-backup,mobile390-home}.png`)으로 갱신.
+- **한계**: 추천 제외 기억은 코드 단위 전역 기억이다(요청 키워드별로 나누지 않음). 607건 별표·최근 복사는 여전히 전용 localStorage 키에 있고, 다른 기기로 옮기려면 JSON 전체 백업의 `codes607Prefs`를 써야 한다. 사본 비교는 이름·설명·별칭·분류·출처·검증 등급 6개 항목만 본다(실행 문구·태그 비교는 하지 않음). 실기기(안드로이드 크롬·iOS 사파리) 미검증.
+
 ## 8. 접근성 · 반응형
 
 - 모바일(v2.7 E안): 상단 바 + **왼쪽 고정 48px 아이콘 레일**(9개 메뉴 세로 한 줄 · 44×44px · 활성 1개 인디고 알약 · 화면보다 길면 레일 안 스크롤), 하단 탭 바 없음, 카드형 레이아웃
