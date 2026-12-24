@@ -772,6 +772,56 @@ const RECON_CLS = { '신규 등록(검증 대기)': 'badge-warn', '기존 등록
 function statusShort(st) { return CODE_STATUS_SHORT[st] || st; }
 function statusEasy(st) { return CODE_STATUS_EASY[st] || ''; }
 
+/* ───────────── v3.0: 별표 모음 복사 · Markdown · CSV 내보내기 ─────────────
+   내장 607건 중 별표(★)한 코드만 ID·이름·분야·확인 상태·한 줄 설명·실행 문구 순으로 모은다.
+   실행 문구(ep)는 원본 CODE_FINDER v1.3 매칭 375건만 그대로 싣고, 없는 코드는 「미작성」으로
+   표시한다(지어내지 않음). 순서는 비밀 코드 목록과 같은 CODES_607 순서다.
+   CSV는 공용 js/csv.js의 buildCSV를 써서 UTF-8 BOM · CRLF · 수식 보호를 그대로 따른다. */
+export const FAV_CSV_HEADERS = ['ID', '이름', '분야', '확인 상태', '한 줄 설명', '실행 문구'];
+export const FAV_NO_EXEC_LABEL = '미작성';
+export function favCollection607() { return CODES_607.filter((c) => isFav607(c.id)); }
+export function favStatusLabel(c) { return `${statusShort(c.status)} (${c.status})`; }
+function favDay(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+/** 별표한 코드 목록 → 사람이 읽고 ChatGPT 등에 붙여 넣기 좋은 Markdown 모음. */
+export function buildFavCollectionMarkdown(codes, date = new Date()) {
+  const list = Array.isArray(codes) ? codes : [];
+  const withEp = list.filter((c) => c.ep).length;
+  const L = [];
+  L.push(`# 별표한 비밀 코드 모음 (${list.length}개)`);
+  L.push('');
+  L.push('NOAH AI PROMPT LAB · 비밀 코드 607건 중 별표(★)한 코드만 모았습니다.');
+  L.push(`내보낸 날짜 ${favDay(date)} · 실행 문구 있음 ${withEp}개 · 실행 문구 미작성 ${list.length - withEp}개`);
+  L.push('');
+  list.forEach((c, i) => {
+    L.push(`## ${i + 1}. ${c.name}`);
+    L.push('');
+    L.push(`- ID: ${c.id}`);
+    L.push(`- 이름: ${c.name}`);
+    L.push(`- 분야: ${c.field}`);
+    L.push(`- 확인 상태: ${favStatusLabel(c)}`);
+    L.push(`- 한 줄 설명: ${c.desc || ''}`);
+    L.push(c.ep
+      ? `- 실행 문구: ${String(c.ep).trim()}`
+      : `- 실행 문구: ${FAV_NO_EXEC_LABEL} (원본 CODE_FINDER v1.3에 실행 문구가 없어 빈 값으로 둠)`);
+    L.push('');
+  });
+  return L.join('\n') + '\n';
+}
+/** 별표한 코드 목록 → CSV(UTF-8 BOM, 헤더 1줄 + 코드당 1줄, CRLF). */
+export function buildFavCollectionCSV(codes) {
+  const list = Array.isArray(codes) ? codes : [];
+  const rows = list.map((c) => [
+    c.id, c.name, c.field, favStatusLabel(c), c.desc || '', c.ep ? String(c.ep).trim() : FAV_NO_EXEC_LABEL,
+  ]);
+  return buildCSV(FAV_CSV_HEADERS, rows);
+}
+/** 별표 모음 파일 이름 — noah-fav-codes-YYYYMMDD.(md|csv) (기기 현지 날짜). */
+export function favExportFilename(ext, date = new Date()) { return datedFilename('noah-fav-codes', ext, date); }
+
 function codeIntroHTML(s) {
   const tabs = [
     ['all', `비밀 코드 <span class="tab-count">${CODES_607.length}</span>`, 'codes-tab-all', '내장된 비밀 코드 607개를 찾아봅니다'],
@@ -833,7 +883,9 @@ function builtInCardHTML(c) {
 }
 
 function builtInAllHTML() {
-  const favCount = prefs607().favorites.length;
+  const favItems = favCollection607();
+  const favCount = favItems.length;
+  const exportable = favCount > 0 || ui.favOnly607;
   const list = CODES_607.filter((c) => {
     if (ui.favOnly607 && !isFav607(c.id)) return false;
     if (ui.field607 !== '전체' && c.field !== ui.field607) return false;
@@ -858,6 +910,17 @@ function builtInAllHTML() {
       </div>
     </div>
     <p class="hint mt-2" data-testid="codes-607-count">표시 ${shown.length} / ${list.length}건 (전체 ${CODES_607.length}건) · 원문 정의 확인 전 ${CODES_607_META.flags['정의 원문 미검증']}건</p>
+    <div class="fav-export" data-testid="codes-607-fav-export" ${exportable ? '' : 'hidden'}>
+      <div class="fav-export-row">
+        <span class="fav-export-label">${icon('star', 13)} 별표 모음 <span class="badge badge-neutral" data-testid="codes-607-fav-export-count">${favCount}개</span></span>
+        <div class="fav-export-actions">
+          <button type="button" class="btn btn-sm btn-soft" data-act="fav-export-copy" data-testid="codes-607-fav-copy" aria-label="별표한 비밀 코드 모음 복사">${icon('copy', 15)} 모음 복사</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-act="fav-export-md" data-testid="codes-607-fav-md" aria-label="별표한 비밀 코드를 Markdown 파일로 내려받기">${icon('download', 15)} MD</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-act="fav-export-csv" data-testid="codes-607-fav-csv" aria-label="별표한 비밀 코드를 CSV 파일로 내려받기">${icon('download', 15)} CSV</button>
+        </div>
+      </div>
+      <p class="hint fav-export-hint" data-testid="codes-607-fav-export-hint">별표한 코드만 ID·이름·분야·확인 상태·한 줄 설명·실행 문구 순으로 모았습니다. 실행 문구가 없는 코드는 「미작성」으로 표시합니다.</p>
+    </div>
     <div class="code-recent-row mt-2" data-testid="codes-607-recent-row">
       <span class="code-recent-label">${icon('clock', 13)} 최근 복사</span>
       <div class="code-recent-scroll" data-testid="codes-607-recent">${recentChipsHTML()}</div>
@@ -1111,11 +1174,43 @@ function renderBuiltInTab(root) {
       b.setAttribute('aria-pressed', String(on));
       b.title = on ? '별표 해제' : '즐겨찾기(별표)';
       const card = b.closest('.code-607-card'); if (card) card.classList.toggle('is-fav', on);
+      // v3.0: 별표 수가 0↔1로 바뀔 때도 스크롤을 유지하도록 모음 내보내기 칸만 바로 갱신한다.
+      const box = root.querySelector('[data-testid="codes-607-fav-export"]');
+      const favN = favCollection607().length;
+      if (box) {
+        box.hidden = !(favN > 0 || ui.favOnly607);
+        const cnt = box.querySelector('[data-testid="codes-607-fav-export-count"]');
+        if (cnt) cnt.textContent = `${favN}개`;
+      }
       const filterBtn = root.querySelector('[data-act="fav-filter607"]');
-      if (filterBtn) filterBtn.innerHTML = `${icon('star', 14)} 별표한 코드만${prefs607().favorites.length ? ` (${prefs607().favorites.length})` : ''}`;
+      if (filterBtn) filterBtn.innerHTML = `${icon('star', 14)} 별표한 코드만${favN ? ` (${favN})` : ''}`;
       toast(on ? '별표했습니다 — 「별표한 코드만」으로 모아 볼 수 있어요.' : '별표를 해제했습니다.', 'info');
       if (ui.favOnly607) rerender();
     }));
+    // v3.0: 별표 모음 복사 · Markdown · CSV — 별표한 코드가 0개면 내보내지 않고 안내만 남긴다.
+    const favListNow = () => favCollection607();
+    const favEmptyNote = () => toast('별표한 코드가 없습니다 — 코드 카드의 ★(별표)를 눌러 먼저 모아 주세요.', 'warn');
+    root.querySelector('[data-act="fav-export-copy"]')?.addEventListener('click', (e) => {
+      const items = favListNow();
+      if (!items.length) { favEmptyNote(); return; }
+      copyText(buildFavCollectionMarkdown(items), e.currentTarget).then((ok) => {
+        if (ok) toast(`별표한 비밀 코드 ${items.length}개를 모음으로 복사했습니다.`, 'success');
+      });
+    });
+    root.querySelector('[data-act="fav-export-md"]')?.addEventListener('click', () => {
+      const items = favListNow();
+      if (!items.length) { favEmptyNote(); return; }
+      const name = favExportFilename('md');
+      downloadFile(name, buildFavCollectionMarkdown(items), 'text/markdown;charset=utf-8');
+      toast(`별표한 비밀 코드 ${items.length}개를 Markdown 파일로 내려받았습니다: ${name}`, 'success');
+    });
+    root.querySelector('[data-act="fav-export-csv"]')?.addEventListener('click', () => {
+      const items = favListNow();
+      if (!items.length) { favEmptyNote(); return; }
+      const name = favExportFilename('csv');
+      downloadFile(name, buildFavCollectionCSV(items), 'text/csv;charset=utf-8');
+      toast(`별표한 비밀 코드 ${items.length}개를 CSV 파일로 내려받았습니다: ${name}`, 'success');
+    });
     root.querySelector('[data-act="fav-filter607"]')?.addEventListener('click', () => { ui.favOnly607 = !ui.favOnly607; ui.limit607 = 40; rerender(); });
     bindRecentChips(root);
   } else if (ui.tab === 'recon') {

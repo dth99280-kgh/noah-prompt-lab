@@ -572,6 +572,23 @@ v2.2 라이브 스크린샷에서 직접 잡은 결함 3가지(데스크톱 중�
 - **버전**: `APP_VERSION = '2.9.0'`, `index.html` 자산 쿼리 `?v=2.9.0`, `sw.js` 캐시 `noah-prompt-lab-v2.9.0-r1`(셸 36개 유지). `<title>`·`og:*`·`manifest.name`에는 버전 없음 유지. 신규 `test_30_v29_backup_prefs_copy_diff_and_reco_memory` 추가(총 30개) + 기존 01~29의 버전 문자열 갱신, `live_verify.py`를 v2.9 검증·대표 스크린샷(`noah-prompt-lab-v29-live-{mobile390-my-codes-diff,mobile390-settings-backup,mobile390-studio-reco-memory,desktop-settings-backup,mobile390-home}.png`)으로 갱신.
 - **한계**: 추천 제외 기억은 코드 단위 전역 기억이다(요청 키워드별로 나누지 않음). 607건 별표·최근 복사는 여전히 전용 localStorage 키에 있고, 다른 기기로 옮기려면 JSON 전체 백업의 `codes607Prefs`를 써야 한다. 사본 비교는 이름·설명·별칭·분류·출처·검증 등급 6개 항목만 본다(실행 문구·태그 비교는 하지 않음). 실기기(안드로이드 크롬·iOS 사파리) 미검증.
 
+## 7-20. v3.0 변경 사항 (2026-12-24)
+
+607건 별표 모음 내보내기(모음 복사 · MD · CSV) + Studio 추천 제외 목록 보기·개별 해제. 원본 7개 파일과 `js/data/*.js`(607건 등)는 한 글자도 수정하지 않음.
+
+- **① 607건 별표 모음 복사 · Markdown · CSV (`js/views/codes.js` · 공용 `js/csv.js`)**
+  - 「별표한 코드만 (N)」 필터가 켜졌거나 별표한 코드가 있을 때만 「별표 모음」 칸(`codes-607-fav-export`)이 보인다(별표 0↔1 변화는 rerender 없이 칸만 갱신해 스크롤 유지).
+  - 버튼 3개: **모음 복사**(클립보드로 Markdown) · **MD**(`noah-fav-codes-YYYYMMDD.md`) · **CSV**(`noah-fav-codes-YYYYMMDD.csv`). CSV는 공용 `buildCSV()`로 **UTF-8 BOM · CRLF · 헤더 1줄 + 코드당 1줄 · 수식 보호**.
+  - 내용: ID·이름·분야·확인 상태(쉬운 라벨+원문, 예: `뜻 추정 (의미 추정·원문 미대조)`)·한 줄 설명·실행 문구. 순서는 목록과 같은 `CODES_607` 순. 실행 문구가 없는 232건은 **「미작성 (원본 CODE_FINDER v1.3에 실행 문구가 없어 빈 값으로 둠)」**으로 지어내지 않고 표시.
+  - 별표가 0개인데 필터만 켜져 있으면 내보내지 않고 「별표한 코드가 없습니다 — 코드 카드의 ★(별표)를 눌러 먼저 모아 주세요.」 안내만 남긴다(빈 파일을 만들지 않음).
+- **② Studio 추천 제외 목록 보기 · 개별 해제 (`js/views/studio.js`)**
+  - 「제외 초기화」 옆에 **「제외 목록 보기」** 버튼 → `reco-excluded-manager` 모달. `describeRecoExcluded()`가 기억한 키(`b:NOAH-####` · `m:code-…`)를 풀어 코드 ID·이름·「내장 607건 / 내 코드」 배지·분야·설명을 보여 준다.
+  - 행마다 **「다시 추천에 넣기」** → `forgetRecoExcluded(key)` 후 요청이 있으면 다시 조립해 추천 목록·조립 결과를 즉시 갱신. 남은 항목이 있으면 모달 유지, 0개가 되면 모달 자동 닫힘.
+  - 내 코드에서 삭제돼 **찾을 수 없는 키**는 「찾을 수 없음」 배지 + 「내 코드에서 삭제된 코드」 안내로 정직하게 보여 주고 개별 정리(조용히 지우지 않음).
+- **③ 레퍼런스 수집**: `/workspace/research/noah-prompt-lab-v3.0-refs.md` — Threads(T203~T218) · GitHub(G218~G239) · 공개 문서(W175~W182). 인스타그램은 HTTP 403 + 검색 결과 0건으로 새 자료 0건.
+- **버전**: `APP_VERSION = '3.0.0'`, `index.html` 자산 쿼리 `?v=3.0.0`, `sw.js` 캐시 `noah-prompt-lab-v3.0.0-r1`(셸 36개 유지). `<title>`·`og:*`·`manifest.name`에는 버전 없음 유지. 신규 `test_31_v30_favorites_export_and_excluded_manager` 추가(총 31개) + 기존 01~30의 버전 문자열 갱신, `live_verify.py`를 v3.0 검증·대표 스크린샷(`noah-prompt-lab-v30-live-{mobile390-codes-fav-export,mobile390-studio-excluded-list,desktop-codes-fav-export,mobile390-home}.png` 등)으로 갱신.
+- **한계**: 별표 모음 내보내기는 내장 607건 별표만 대상이다(내 코드·최근 복사·최근 본 등은 포함하지 않음). CSV는 다시 가져오기용 형식이 아니라 사람이 읽는 모음(헤더가 한글)이다. 제외 목록 모달에는 검색·일괄 선택·페이지 나눔이 없다(제외 기억 상한 200개). 실기기(안드로이드 크롬·iOS 사파리) 미검증.
+
 ## 8. 접근성 · 반응형
 
 - 모바일(v2.7 E안): 상단 바 + **왼쪽 고정 48px 아이콘 레일**(9개 메뉴 세로 한 줄 · 44×44px · 활성 1개 인디고 알약 · 화면보다 길면 레일 안 스크롤), 하단 탭 바 없음, 카드형 레이아웃

@@ -4,7 +4,7 @@ import { CODES_607 } from '../data/codes-607.js';
 import { getState, mutate, update, restoreDeletedItem } from '../store.js';
 import { icon, esc, toast, toastUndoDelete, copyText, uid, nowISO, fmtDateTime, initAutoGrow } from '../ui.js';
 import { auditPrompt, renderAuditHTML } from '../audit.js';
-import { confirmModal } from '../ui.js';
+import { confirmModal, openModal } from '../ui.js';
 import { rerender, navigate, currentRoute } from '../router.js';
 import { splitPromptBlocks, joinPromptBlocks, diffPromptText } from '../diff.js';
 import { loadFoldMap, saveFoldMap } from '../folds.js';
@@ -50,6 +50,28 @@ function forgetRecoExcluded(key) {
   if (!key) return;
   if (!(getState().studioRecoExcluded || []).includes(key)) return;
   update((st) => { st.studioRecoExcluded = (st.studioRecoExcluded || []).filter((k) => k !== key); });
+}
+
+/* v3.0: 「제외 목록 보기」 — 기억한 키(b:NOAH-#### · m:code-…)를 코드 이름·분야와 함께 풀어 보여 준다.
+   내 코드에서 삭제되는 등 찾을 수없는 키는 종류를 밝히고 목록에서 정리할 수 있게 남긴다(조용히 지우지 않음). */
+export function describeRecoExcluded(keys, state) {
+  const st = state || getState();
+  return (Array.isArray(keys) ? keys : []).map((key) => {
+    const k = String(key || '');
+    if (k.startsWith('b:')) {
+      const id = k.slice(2);
+      const c = CODES_607.find((x) => x.id === id);
+      if (c) return { key: k, kind: 'builtin', codeId: c.id, name: c.name, meta: `내장 607건 · ${c.field}`, desc: c.desc || '' };
+      return { key: k, kind: 'missing', codeId: id, name: '찾을 수 없는 코드', meta: '내장 607건에 없는 ID', desc: '' };
+    }
+    if (k.startsWith('m:')) {
+      const ref = k.slice(2);
+      const c = (st.codes || []).find((x) => x.id === ref || x.code === ref);
+      if (c) return { key: k, kind: 'mine', codeId: c.code || c.id, name: c.name, meta: `내 코드 · ${c.category || '기타'}`, desc: c.description || '' };
+      return { key: k, kind: 'missing', codeId: ref, name: '찾을 수 없는 코드', meta: '내 코드에서 삭제된 코드', desc: '' };
+    }
+    return { key: k, kind: 'missing', codeId: k, name: '찾을 수 없는 코드', meta: '알 수 없는 키', desc: '' };
+  });
 }
 
 /* v2.4: 접힌 「선택 입력」 줄에 현재 입력 상태를 한 줄로 보여 준다(무엇이 들어 있는지 잃지 않게). */
@@ -535,8 +557,56 @@ export function renderStudio(root) {
     if (!mem.length) return '';
     return `<div class="notice notice-info mt-2 reco-memory-note" data-testid="reco-memory-note" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
       <span class="grow">전에 <strong>「빼기」로 기억한 코드 ${mem.length}개</strong>는 다시 조립해도 추천에 나오지 않아요.</span>
-      <button type="button" class="btn btn-sm btn-ghost" data-act="reco-memory-reset" data-testid="reco-memory-reset">${icon('refresh', 15)} 제외 초기화</button>
+      <div class="reco-memory-actions">
+        <button type="button" class="btn btn-sm btn-soft" data-act="reco-memory-list" data-testid="reco-memory-list">${icon('eye', 15)} 제외 목록 보기</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-act="reco-memory-reset" data-testid="reco-memory-reset">${icon('refresh', 15)} 제외 초기화</button>
+      </div>
     </div>`;
+  }
+
+  /* v3.0: 「제외 목록 보기」 모달 — 기억한 제외 코드를 하나씩 확인하고, 한 개만 골라 「다시 추천에 넣기」.
+     전체를 날리는 「제외 초기화」 옆에 두어, 하나만 되돌리고 싶을 때 전체를 초기화하지 않아도 되게 한다. */
+  function openRecoExcludedModal() {
+    const items0 = describeRecoExcluded(getState().studioRecoExcluded, getState());
+    if (!items0.length) { toast('기억한 제외 코드가 없습니다.', 'info'); return; }
+    const body = `<div class="stack" data-testid="reco-excluded-manager">
+      <div class="notice notice-info" data-testid="reco-excluded-summary"><strong>지금 추천에서 뺀 코드 <span data-testid="reco-excluded-count">${items0.length}</span>개</strong><br>「다시 추천에 넣기」를 누른 코드만 다시 추천에 나옵니다. 나머지는 그대로 제외된 채로 남습니다.</div>
+      <div data-testid="reco-excluded-body"></div>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-modal-close>닫기</button></div>
+    </div>`;
+    const api = openModal({ title: '추천 제외 목록', subtitle: '「빼기」로 기억한 코드를 하나씩 확인하고, 원하는 코드만 다시 추천에 넣습니다.', size: 'md', body });
+    const bodyEl = api.body.querySelector('[data-testid="reco-excluded-body"]');
+    const paint = () => {
+      const items = describeRecoExcluded(getState().studioRecoExcluded, getState());
+      const cnt = api.body.querySelector('[data-testid="reco-excluded-count"]');
+      if (cnt) cnt.textContent = String(items.length);
+      bodyEl.innerHTML = items.length
+        ? `<div class="list" data-testid="reco-excluded-list">${items.map((it) => `<div class="list-item reco-excluded-item" data-testid="reco-excluded-item" data-excluded-key="${esc(it.key)}" data-excluded-kind="${it.kind}">
+            <div class="list-item-main">
+              <div class="list-item-title"><span class="code-id">${esc(it.codeId)}</span> · ${esc(it.name)} <span class="badge ${it.kind === 'missing' ? 'badge-warn' : it.kind === 'mine' ? 'badge-cyan' : 'badge-neutral'}">${it.kind === 'missing' ? '찾을 수 없음' : it.kind === 'mine' ? '내 코드' : '내장 607건'}</span></div>
+              <div class="list-item-sub">${esc(it.meta)}${it.desc ? ` · ${esc(it.desc)}` : ''}</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-soft" data-reco-excluded-restore="${esc(it.key)}" data-testid="reco-excluded-restore" aria-label="${esc(it.name)} 다시 추천에 넣기">${icon('refresh', 15)} 다시 추천에 넣기</button>
+          </div>`).join('')}</div>`
+        : `<div class="empty" data-testid="reco-excluded-empty"><span class="empty-icon">${icon('check', 22)}</span><div class="empty-title">제외한 코드가 없습니다</div><div class="empty-desc">모든 추천 코드가 다시 추천에 나올 수 있어요.</div></div>`;
+      bodyEl.querySelectorAll('[data-reco-excluded-restore]').forEach((b) => b.addEventListener('click', () => {
+        const key = b.dataset.recoExcludedRestore;
+        const one = describeRecoExcluded([key], getState())[0];
+        const name = one ? one.name : key;
+        forgetRecoExcluded(key);
+        const remain = (getState().studioRecoExcluded || []).length;
+        const note = `「${name}」을(를) 추천 제외에서 뺐습니다 — ${remain ? '다음 추천에 다시 나옵니다.' : '제외 목록이 비었어요. 다시 추천에 나옵니다.'}`;
+        if (remain === 0) { api.close(); syncRecsAfterExcludedChange(note); return; }
+        paint();
+        syncRecsAfterExcludedChange(note);
+      }));
+    };
+    paint();
+  }
+  /* 제외를 하나 되돌리면 현재 요청이 있으면 다시 조립해 추천 목록·조립 결과를 바로 갱신한다. */
+  function syncRecsAfterExcludedChange(note) {
+    if (ui.request.trim().length >= 2) assemble(note);
+    else { rerender(); toast(note, 'info'); }
   }
 
   function renderRecs(state) {
@@ -634,6 +704,8 @@ export function renderStudio(root) {
       ? `「${r.code.name}」을(를) [참조 코드 규칙]에서 뺐습니다. 다시 조립해도 추천에 나오지 않아요 — 「제외 초기화」로 되돌릴 수 있어요.`
       : `「${r.code.name}」을(를) [참조 코드 규칙]에 다시 넣었습니다.`, 'info');
   }));
+  // v3.0: 「제외 목록 보기」 — 뺀 코드를 하나씩 확인하고 개별로 다시 추천에 넣는다.
+  root.querySelectorAll('[data-act="reco-memory-list"]').forEach((b) => b.addEventListener('click', () => openRecoExcludedModal()));
   // v2.9: 「제외 초기화」 — 기억한 제외를 모두 지우고 다시 추천받는다.
   root.querySelectorAll('[data-act="reco-memory-reset"]').forEach((b) => b.addEventListener('click', () => {
     update((st) => { st.studioRecoExcluded = []; });
