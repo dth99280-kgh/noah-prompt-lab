@@ -547,6 +547,7 @@ export function renderStudio(root) {
     const actRecs = activeRecs();
     return `<section class="card" data-testid="studio-recs">
       <div class="card-head"><div><h2 class="card-title">${icon('codes', 19)} 요청에 맞는 비밀 코드 <span class="badge badge-accent">최대 4개</span></h2><p class="card-sub">요청 문장과 코드 이름·별칭·설명의 단어가 겹치는지 보는 <strong>로컬 규칙</strong>으로 골랐어요. 지금 <strong>${actRecs.length}개</strong>가 조립된 프롬프트의 [참조 코드 규칙]에 들어갑니다. 원하지 않는 코드는 <strong>「빼기」</strong>로 바로 뺄 수 있어요.</p></div></div>
+      ${recoMemoryNote(state)}
       <div class="list">${ui.recs.map((r, i) => `<div class="list-item rec-item${r.excluded ? ' is-excluded' : ''}" data-testid="rec-item-${i}" data-rec-excluded="${!!r.excluded}">
         <span class="step-no">${i + 1}</span>
         <div class="list-item-main">
@@ -559,7 +560,6 @@ export function renderStudio(root) {
         </div>
       </div>`).join('')}</div>
       ${actRecs.length === 0 ? `<div class="notice notice-info mt-2" data-testid="studio-recs-all-excluded">추천 코드를 모두 참조에서 뺐습니다 — [참조 코드 규칙] 블록 없이 조립했습니다. 「다시 넣기」로 언제든 되돌릴 수 있어요.</div>` : ''}
-      ${recoMemoryNote(state)}
       <p class="fineprint mt-2">${builtinCount ? `내장 코드 ${builtinCount}건은 원문 정의 확인 전(원문 그대로 보존)이라 참고용으로만 넣었어요. ` : ''}조립하면 내가 추가한 코드의 사용 이력이 각 코드에 기록됩니다.</p>
     </section>`;
   }
